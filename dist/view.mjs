@@ -42,7 +42,7 @@ export function hud(s) {
 }
 export function strip(s) {
   return `<div class="strip"><div class="sky">${img('scene-farm', 'bg')}</div>${hud(s)}
-<button type="button" class="hero" data-act="open:dress" aria-label="แต่งตัวและสัตว์เลี้ยง">${aura(heroAura(s), 'a1')}${farmer(s.on)}${aura(petAura(s), 'a2')}${pet(s.on.pet, s.on.neck)}</button>
+<button type="button" class="hero" data-act="open:dress" aria-label="แต่งตัวและสัตว์เลี้ยง"><span class="one">${aura(heroAura(s))}${farmer(s.on)}</span>${s.on.pet ? `<span class="one">${aura(petAura(s))}${pet(s.on.pet, s.on.neck)}</span>` : ''}</button>
 <button type="button" class="home" data-act="open:up" aria-label="อัปเกรดบ้านและแปลง">${img('house-' + s.house)}</button>
 ${s.at < s.rainUntil ? `<div class="rainy" aria-label="สปริงเกลอร์ทำงานอีก ${clock((s.rainUntil - s.at) / 1000)}">${img('item-rain')}<b>${clock((s.rainUntil - s.at) / 1000)}</b></div>` : ''}</div>`;
 }
@@ -57,9 +57,8 @@ export function plotView(s, i) {
   const p = s.plots[i];
   const max = D.HOUSES[s.house - 1].plots;
   if (!p) {
-    const next = i === s.plots.length;
-    if (i >= max) return { cls: 'shut far', html: `${img('item-lock', 'lock')}<span class="price">บ้านขั้น ${D.HOUSES.findIndex((h) => h.plots > i) + 1}</span>`, label: `แปลง ${i + 1} ต้องอัปบ้านก่อน` };
-    return next ? { cls: 'shut next', html: `<span class="plus">+</span>${coin(D.plotCost(i + 1), 'price')}`, label: `เปิดแปลงที่ ${i + 1} ราคา ${D.plotCost(i + 1)} เหรียญ` } : { cls: 'shut', html: img('item-lock', 'lock'), label: `แปลง ${i + 1} ยังไม่เปิด` };
+    if (i >= max) return { cls: 'shut', html: `${img('item-lock', 'lock')}<span class="price">อัปบ้าน</span>`, label: `แปลง ${i + 1} ต้องอัปบ้านก่อน` };
+    return { cls: 'shut next', html: `<span class="plus">+</span>${coin(D.plotCost(i + 1), 'price')}`, label: `เปิดแปลงที่ ${i + 1} ราคา ${D.plotCost(i + 1)} เหรียญ` };
   }
   const wet = E.isWet(s, p), soil = img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil');
   if (!p.k) return { cls: 'empty', html: soil + (wet ? '' : '') + '<span class="tag idle">ว่าง</span>', label: `แปลง ${i + 1} ว่าง` };
@@ -71,11 +70,12 @@ export function plotView(s, i) {
     label: `แปลง ${i + 1} ${c.name} ${ripe ? 'เก็บได้' : 'อีก ' + clock(E.leftOf(s, p)) + (wet ? '' : ' ดินแห้ง')}`
   };
 }
-export function field(s, page) {
+// โชว์เฉพาะแปลงที่มีกับช่องเปิดแปลงถัดไป 1 ช่อง แปลงจะได้ใหญ่เต็มจอ
+export function field(s, page, ui) {
+  const to = Math.min(page * 12 + 12, s.plots.length + (s.plots.length < 24 ? 1 : 0));
   let h = '';
-  for (let i = page * 12; i < page * 12 + 12; i++) { const v = plotView(s, i); h += `<button type="button" class="plot ${v.cls}" data-plot="${i}" aria-label="${v.label}">${v.html}</button>`; }
-  const two = D.HOUSES[s.house - 1].plots > 12;
-  return `<div class="field"><div class="ground"></div><div class="grid" id="grid">${h}</div>${two ? `<div class="pages">${[0, 1].map((p) => `<button type="button" data-act="page:${p}" class="${p === page ? 'on' : ''}" aria-pressed="${p === page}">สวน ${p + 1}</button>`).join('')}</div>` : ''}</div>`;
+  for (let i = page * 12; i < to; i++) { const v = plotView(s, i); h += `<button type="button" class="plot ${v.cls}" data-plot="${i}" aria-label="${v.label}">${v.html}</button>`; }
+  return `<div class="field"><div class="ground"></div><div class="grid" id="grid">${h}</div><div class="say ${ui.sayOn ? '' : 'off'}" id="say" role="status" aria-live="polite">${esc(ui.msg)}</div></div>`;
 }
 const seedTime = (t) => (t < 60 ? t + ' วิ' : t < 3600 ? t / 60 + ' นาที' : t / 3600 + ' ชม.');
 export function canUp(s) { // มีเงินพอขยายแปลงหรือบ้านหรือยัง
@@ -91,8 +91,9 @@ export function dock(s, ui) {
   const row = ui.aim
     ? `<div class="aimbar">${img('item-' + ui.aim)}<span><b>${D.ITEMS[ui.aim].name} เหลือ ${s.items[ui.aim] || 0}</b><small>${ui.aim === 'fert' ? 'แตะแปลงที่กำลังโต' : 'แตะแปลงที่มีผัก'}</small></span>${btn('unaim', 'เลิกใช้', 'white')}</div>`
     : `<div class="seeds" id="seeds" role="group" aria-label="เลือกเมล็ดที่จะปลูก">${open.map((k) => `<button type="button" class="seed ${ui.seed === k ? 'on' : ''}" data-act="seed:${k}" aria-pressed="${ui.seed === k}" aria-label="ปลูก${D.CROPS[k].name} โตใน ${longClock(D.CROPS[k].time)} ${s.seeds[k] ? `มีเมล็ด ${s.seeds[k]}` : `เมล็ดละ ${D.CROPS[k].cost} เหรียญ`}">${img('icon-' + k)}<span>${s.seeds[k] ? `<span class="have">${img('item-tseed')}<b>${s.seeds[k]}</b></span>` : coin(D.CROPS[k].cost, 'cs')}<small>${seedTime(D.CROPS[k].time)}</small></span></button>`).join('')}${nextCrop ? `<div class="seed off" aria-label="ปลดล็อก${D.CROPS[nextCrop].name}ที่เลเวล ${D.CROPS[nextCrop].lv}">${img('icon-' + nextCrop)}<span><small>เลเวล</small><b>${D.CROPS[nextCrop].lv}</b></span></div>` : ''}</div>`;
-  return `<div class="dock"><div class="say" id="say" role="status" aria-live="polite">${esc(ui.msg)}</div>
-${row}
+  const two = D.HOUSES[s.house - 1].plots > 12, other = s.plots.some((p, i) => Math.floor(i / 12) !== ui.page && E.isRipe(p));
+  return `<div class="dock">
+${ui.aim || !two ? row : `<div class="row">${row}<button type="button" class="flip" data-act="page" aria-label="ไปสวน ${2 - ui.page}${other ? ' มีผักพร้อมเก็บ' : ''}">สวน<b>${ui.page + 1}/2</b>${other ? '<i class="dot soft">!</i>' : ''}</button></div>`}
 <nav class="nav">${nav.map(([k, ic, t, b]) => `<button type="button" data-act="open:${k}" id="nav-${k}">${img(ic)}<span>${t}</span>${b}</button>`).join('')}</nav></div>`;
 }
 

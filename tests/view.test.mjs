@@ -26,7 +26,7 @@ function states() {
 }
 function pages(s) {
   const got = D.SLOT_KEYS.flatMap((slot) => [0, 1, 2, 3, 4].map((r) => ({ slot, r, fresh: r % 2 === 0, paid: r === 1 ? 50 : 0, star: r })));
-  const out = [V.strip(s), V.tickets(s), V.field(s, 0), V.field(s, 1), V.dock(s, ui()), V.dock(s, ui({ aim: 'fert' })), V.shop(s, ui()), V.shop(s, ui({ tab: 'sell' })), V.shop(s, ui({ tab: 'item' })), V.orders(s, ui()), V.orders(s, ui({ swap: true })), V.bag(s), V.upgrade(s), V.dress(s, ui()), V.settings(s, ui()), V.profile(s), V.welcome({ ripe: 3 }), V.askPlot(s)];
+  const out = [V.strip(s), V.tickets(s), V.field(s, 0, ui()), V.field(s, 1, ui()), V.dock(s, ui()), V.dock(s, ui({ aim: 'fert' })), V.shop(s, ui()), V.shop(s, ui({ tab: 'sell' })), V.shop(s, ui({ tab: 'item' })), V.orders(s, ui()), V.orders(s, ui({ swap: true })), V.bag(s), V.upgrade(s), V.dress(s, ui()), V.settings(s, ui()), V.profile(s), V.welcome({ ripe: 3 }), V.askPlot(s)];
   for (const m of Object.keys(D.MACHINES)) out.push(V.gacha(s, ui({ machine: m })), V.gacha(s, ui({ machine: m, phase: 'shake', got })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(0, 10) })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(10, 20) })), ...got.map((g) => V.gacha(s, ui({ machine: m, phase: 'show', got: [g] }))));
   for (const slot of ['hat', 'shirt', 'shoes', 'pet', 'neck']) for (let r = 0; r <= 5; r++) { const on = { hat: 0, shirt: 0, shoes: 0, pet: 1, neck: 0, [slot]: r }; out.push(V.farmer(on), V.pet(on.pet, on.neck), V.strip({ ...s, on })); }
   s.plots.forEach((_, i) => out.push(V.plotSheet(s, i)));

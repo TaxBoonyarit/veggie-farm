@@ -44,9 +44,25 @@ function overHtml() {
   const sheet = x === 'bag' ? V.bag(s) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
+// เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
+let fitted = '';
+function fit() {
+  const grid = $('#grid'), w = grid.clientWidth, h = grid.clientHeight, n = grid.childElementCount, key = [w, h, n].join();
+  if (key === fitted || !w || !h) return;
+  fitted = key;
+  const u = Math.min(innerWidth, 460) / 390, gap = 8 * u;
+  let best = { pw: 0 };
+  for (const cols of n > 4 ? [3, 4] : [2, 3, 1]) {
+    const rows = Math.ceil(n / cols), pw = Math.min((w - 16 * u - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows / 0.875, 126 * u);
+    if (pw > best.pw + 2) best = { pw, cols };
+  }
+  farm.style.setProperty('--cols', Math.min(best.cols, Math.max(n, 1)));
+  farm.style.setProperty('--pw', Math.floor(best.pw) + 'px');
+}
 function render() {
   const full = !modal && ['shop', 'order', 'dress', 'draw', 'up'].includes(ui.screen);
-  if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.field(s, ui.page) + V.dock(s, ui) + tutorHtml());
+  if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
+  if (!full) fit();
   farm.inert = !!(modal || ui.screen);
   farm.classList.toggle('aiming', !!ui.aim);
   paint(over, overHtml());
@@ -77,9 +93,13 @@ function placeTutor() {
 }
 
 // ---------- ข้อความและเอฟเฟกต์ ----------
-function say(text) { ui.msg = text; clearTimeout(sayT); sayT = setTimeout(() => { ui.msg = hint(); render(); }, 5000); }
+// ข้อความลอยเหนือสวน โชว์แล้วจางหาย ไม่กินที่แปลง
+let lastHint = '';
+const told = {}; // คำแนะนำเดิมโชว์ไม่เกิน 2 ครั้งต่อการเปิดเกม
+function say(text, ms = 3200) { ui.msg = text; ui.sayOn = true; clearTimeout(sayT); sayT = setTimeout(() => { ui.sayOn = false; render(); }, ms); }
+function nudge() { const h = hint(); if (h === lastHint || ui.sayOn) return; lastHint = h; if (h && (told[h] = (told[h] || 0) + 1) <= 2) say(h, 4000); }
 function hint() {
-  if (s.tut < V.TUTOR.length && !ui.aim) return `สอนเล่น ${s.tut + 1}/${V.TUTOR.length}`;
+  if (s.tut < V.TUTOR.length && !ui.aim) return '';
   if (ui.aim) return D.ITEMS[ui.aim].does;
   if (s.orders.some((o) => E.canSend(s, o))) return 'ผักครบแล้ว แตะลูกค้าด้านบนเพื่อส่งและรับเงิน';
   if (s.plots.some(E.isRipe)) return 'มีผักพร้อมเก็บ แตะหรือลากนิ้วผ่านได้เลย';
@@ -164,7 +184,7 @@ function onPlot(kind, i, first) {
     for (let j = 0; j < Math.min(3, r.n); j++) setTimeout(() => fly('icon-' + r.k, plotEl(i), $(wanted ? `[data-order="${wanted.id}"]` : '#nav-shop')), j * 70);
     floatText(el, `+${r.n}${r.lucky ? ' โชคดี!' : ''}`, r.lucky ? 'luck' : '');
     if (r.extra) floatText($('#money'), '+' + r.extra, 'gold');
-    say(`เก็บ${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}${r.lucky ? ' โชคดีได้ 2 เท่า' : ''}${r.back ? ' แถมเมล็ดคืน' : ''}`);
+    if (r.lucky || r.back) say(`${r.lucky ? `โชคดี ได้${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}` : `ได้เมล็ด${D.CROPS[r.k].name}คืน 1 เมล็ด`}`, 1800);
     if (r.star) queue.push({ html: V.mastered(r.k, r.star), sound: 'win3' });
     levels(r.ups);
     return done();
@@ -175,14 +195,12 @@ function onPlot(kind, i, first) {
     if (!r.ok) return first ? fail(r) : undefined;
     A.play('plant');
     if (r.paid) floatText($('#money'), '-' + r.paid, 'minus');
-    say(r.wet ? `ปลูก${D.CROPS[ui.seed].name}แล้ว` : `ปลูก${D.CROPS[ui.seed].name}แล้ว แตะอีกครั้งเพื่อรดน้ำ`);
     return done();
   }
   if (kind === 'water') {
     if (!p || !p.k || E.isRipe(p) || !E.water(s, i).ok) return;
     A.play('water');
     floatText(el, '<img src="art/ui-drop.svg" alt="">', 'wet');
-    say('รดน้ำแล้ว ผักโตเต็มความเร็ว');
     return done();
   }
   if (!first) return;
@@ -240,11 +258,11 @@ const ACTS = {
     A.play('tap');
     if (modal) { next(); return; }
     if (ui.phase === 'shake') return;
-    ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false; ui.msg = hint();
+    ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
   profile() { modal = V.profile(s); A.play('tap'); },
-  skip() { s.tut = 99; ui.msg = hint(); keep(); },
-  page(p) { ui.page = +p; A.play('tap'); },
+  skip() { s.tut = 99; keep(); },
+  page() { ui.page = 1 - ui.page; A.play('tap'); },
   seed(k) { ui.seed = k; ui.aim = ''; A.play('tap'); say(`เลือก${D.CROPS[k].name}แล้ว แตะแปลงว่างเพื่อปลูก`); },
   tab(t) { if (ui.screen === 'draw') { if (ui.phase === 'shake') return; ui.machine = t; ui.phase = 'idle'; ui.got = []; } else ui.tab = t; A.play('tap'); },
   qty(q) { ui.qty = +q; A.play('tap'); },
@@ -263,7 +281,7 @@ const ACTS = {
   },
   swap(id) { const r = E.useItem(s, 'bell', +id); if (!r.ok) return fail(r); ui.swap = false; A.play('up'); toast('ลูกค้าคนใหม่มาแล้ว'); done(); },
   use(k) {
-    if (D.ITEMS[k].aim) { ui.aim = k; ui.screen = ''; ui.msg = hint(); A.play('tap'); return; }
+    if (D.ITEMS[k].aim) { ui.aim = k; ui.screen = ''; A.play('tap'); return; }
     if (k === 'bell') { ui.screen = 'order'; ui.swap = true; A.play('tap'); return; }
     const r = E.useItem(s, k);
     if (!r.ok) return fail(r);
@@ -273,7 +291,7 @@ const ACTS = {
     done();
   },
   aim(k) { useOn(k, ui.plot); },
-  unaim() { ui.aim = ''; ui.msg = hint(); },
+  unaim() { ui.aim = ''; },
   stat(k) { const v = E.power(s)[k]; ui.tip = `${D.STATS[k].name} +${v}% คือ${D.STATS[k].does}`; A.play('tap'); },
   best() { E.wearBest(s); ui.tip = 'ใส่ชิ้นที่ค่าสูงสุดให้แล้ว'; A.play('wear'); keep(); },
   soil(i) { const r = E.upgradePlot(s, +i); if (!r.ok) return fail(r); A.play('up'); toast(`แปลงที่ ${+i + 1} เป็น${D.SOILS[r.lv - 1].name}แล้ว`); done(); },
@@ -358,7 +376,7 @@ A.setSound(s.set.sound);
 const back = firstRun ? { ripe: 0, away: 0 } : E.advance(s, Date.now());
 ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1);
 if (s.tut >= 5 && back.away > 90 && back.ripe > 0) modal = V.welcome(back);
-ui.msg = hint();
+nudge();
 tutorStep();
 render();
 flush();
@@ -367,10 +385,11 @@ document.documentElement.classList.add('ready');
 setInterval(() => {
   if (document.hidden) return;
   const r = E.advance(s, Date.now());
-  if (r.ripe > 0) { A.play('ripe'); if (!ui.screen) ui.msg = hint(); }
+  if (r.ripe > 0) A.play('ripe');
   const help = E.rescue(s);
   if (help.ok) { say('ป้าแดงแบ่งเมล็ดผักบุ้งให้ 3 เมล็ด ลองใหม่อีกครั้งนะ'); keep(); }
   tutorStep();
+  if (!modal && !ui.screen) nudge();
   if (ui.phase !== 'shake' && !(ui.screen === 'set')) render();
 }, 1000);
 setInterval(flush, 15000);
