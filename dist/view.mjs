@@ -1,0 +1,231 @@
+// สร้าง HTML ของแต่ละหน้าจาก state อย่างเดียว ไม่เก็บสถานะและไม่แตะ DOM
+import * as D from './data.mjs';
+import * as E from './engine.mjs';
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const n = (v) => Math.floor(v).toLocaleString('en-US');
+export const img = (name, cls = '', alt = '') => `<img class="${cls}" src="art/${name}.svg" alt="${esc(alt)}" draggable="false">`;
+export function clock(sec) {
+  const t = Math.ceil(sec);
+  if (t < 60) return t + ' วิ';
+  if (t < 3600) return Math.ceil(t / 60) + ' นาที';
+  const h = Math.floor(t / 3600), m = Math.ceil((t % 3600) / 60);
+  return m === 60 ? h + 1 + ' ชม.' : h + ' ชม.' + (m ? ' ' + m + ' น.' : '');
+}
+export const longClock = (sec) => (sec < 60 ? sec + ' วินาที' : sec < 3600 ? sec / 60 + ' นาที' : sec / 3600 + ' ชั่วโมง');
+const coin = (v, cls = '') => `<span class="coin ${cls}">${img('item-coin')}<b>${typeof v === 'number' ? n(v) : v}</b></span>`;
+const btn = (act, label, cls = '', more = '') => `<button type="button" class="btn ${cls}" data-act="${act}" ${more}>${label}</button>`;
+const badge = (v, cls = '') => (v ? `<i class="dot ${cls}">${v > 99 ? '99+' : v}</i>` : '');
+
+// ---------- ตัวละครและสัตว์เลี้ยง ----------
+export const aura = (rank, cls = '', still = false) => (rank ? `<span class="aura ${rank} ${cls} ${still ? 'still' : ''}" aria-hidden="true">${still ? '' : ''}${img('aura-' + rank + '-1')}${img('aura-' + rank + '-2')}${img('aura-' + rank + '-3')}</span>` : '');
+export function farmer(on, cls = '') {
+  const { hat, shirt, shoes } = on;
+  const l = ['f-shade', shirt === 5 && 'f-cape', 'f-hairback', (shoes === 0 || shoes === 1 || shoes === 3) && 'f-legs', shoes === 0 && 'f-feet', 'f-arms', 'f-shirt' + shirt, shoes && 'f-shoes' + shoes, 'f-head', (hat === 0 || hat === 3) && 'f-ahoge', hat === 2 && 'f-cord', hat && 'f-hat' + hat];
+  return `<span class="stack man ${cls}" aria-hidden="true">${l.filter(Boolean).map((k) => img(k)).join('')}</span>`;
+}
+export function pet(p, neck, cls = '') {
+  if (!p) return '';
+  const l = ['p-shade', neck === 5 && 'p-neck5b', 'p-body' + p, neck && 'p-neck' + neck, 'p-head' + p];
+  return `<span class="stack pet ${cls}" aria-hidden="true">${l.filter(Boolean).map((k) => img(k)).join('')}</span>`;
+}
+const topRank = (s, slots) => { const m = Math.max(...slots.map((k) => s.on[k])); return m >= 3 ? D.RANKS[m - 1] : ''; };
+export const heroAura = (s) => topRank(s, ['hat', 'shirt', 'shoes']);
+export const petAura = (s) => (s.on.pet ? topRank(s, ['pet', 'neck']) : '');
+
+// ---------- หน้าฟาร์ม ----------
+export function hud(s) {
+  const need = D.xpNeed(s.level);
+  return `<div class="hud"><button type="button" class="pill lv" data-act="profile" aria-label="เลเวล ${s.level} อีก ${need - s.xp} แต้มถึงเลเวลถัดไป"><span class="lvnum">${s.level}</span><span class="xp"><span style="width:${(s.xp / need) * 100}%"></span></span></button>
+<button type="button" class="round" data-act="open:set" aria-label="ตั้งค่า">${img('item-tset')}</button>
+<div class="pill money" id="money" aria-label="${n(s.coins)} เหรียญ">${img('item-coin')}<b>${n(s.coins)}</b></div></div>`;
+}
+export function strip(s) {
+  return `<div class="strip"><div class="sky">${img('scene-farm', 'bg')}</div>${hud(s)}
+<button type="button" class="hero" data-act="open:dress" aria-label="แต่งตัวและสัตว์เลี้ยง">${aura(heroAura(s), 'a1')}${farmer(s.on)}${aura(petAura(s), 'a2')}${pet(s.on.pet, s.on.neck)}</button>
+<button type="button" class="home" data-act="open:up" aria-label="อัปเกรดบ้านและแปลง">${img('house-' + s.house)}</button>
+${s.at < s.rainUntil ? `<div class="rainy" aria-label="สปริงเกลอร์ทำงานอีก ${clock((s.rainUntil - s.at) / 1000)}">${img('item-rain')}<b>${clock((s.rainUntil - s.at) / 1000)}</b></div>` : ''}</div>`;
+}
+export function tickets(s) {
+  return `<div class="tickets" id="tickets">${s.orders.map((o) => {
+    const ok = E.canSend(s, o), who = D.PEOPLE[o.who];
+    const list = o.need.map((q) => `${D.CROPS[q.k].name} ${Math.min(s.basket[q.k] || 0, q.n)} จาก ${q.n}`).join(' ');
+    return `<button type="button" class="ticket ${ok ? 'ready' : ''}" data-order="${o.id}" data-act="${ok ? 'send:' + o.id : 'open:order'}" aria-label="${ok ? `ส่งผักให้${who.short} ได้ ${E.payOf(s, o)} เหรียญ` : `${who.short}อยากได้ ${list}`}"><span class="who">${img('face-' + o.who)}</span>${ok ? `<span class="go"><b>ส่งเลย</b>${coin(E.payOf(s, o))}</span>` : `<span class="needs n${o.need.length}">${o.need.map((q) => `<span class="${(s.basket[q.k] || 0) >= q.n ? 'full' : ''}">${img('icon-' + q.k)}<b>${Math.min(s.basket[q.k] || 0, q.n)}/${q.n}</b></span>`).join('')}</span>`}</button>`;
+  }).join('')}</div>`;
+}
+export function plotView(s, i) {
+  const p = s.plots[i];
+  const max = D.HOUSES[s.house - 1].plots;
+  if (!p) {
+    const next = i === s.plots.length;
+    if (i >= max) return { cls: 'shut far', html: `${img('item-lock', 'lock')}<span class="price">บ้านขั้น ${D.HOUSES.findIndex((h) => h.plots > i) + 1}</span>`, label: `แปลง ${i + 1} ต้องอัปบ้านก่อน` };
+    return next ? { cls: 'shut next', html: `<span class="plus">+</span>${coin(D.plotCost(i + 1), 'price')}`, label: `เปิดแปลงที่ ${i + 1} ราคา ${D.plotCost(i + 1)} เหรียญ` } : { cls: 'shut', html: img('item-lock', 'lock'), label: `แปลง ${i + 1} ยังไม่เปิด` };
+  }
+  const wet = E.isWet(s, p), soil = img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil');
+  if (!p.k) return { cls: 'empty', html: soil + (wet ? '' : '') + '<span class="tag idle">ว่าง</span>', label: `แปลง ${i + 1} ว่าง` };
+  const c = D.CROPS[p.k], st = E.stageOf(p), ripe = st === 3;
+  const tag = ripe ? '<span class="tag ripe">เก็บได้</span>' : `<span class="tag">${clock(E.leftOf(s, p))}</span>`;
+  return {
+    cls: ripe ? 'ripe' : wet ? 'grow' : 'grow thirsty',
+    html: `${soil}${img(st === 1 ? 'veg-sprout' : `veg-${p.k}-${st}`, 'veg')}${!ripe && !wet ? img('ui-drop', 'drop') : ''}${p.x2 ? '<span class="x2">x2</span>' : ''}${p.fed && !ripe ? img('item-fert', 'fed') : ''}${tag}`,
+    label: `แปลง ${i + 1} ${c.name} ${ripe ? 'เก็บได้' : 'อีก ' + clock(E.leftOf(s, p)) + (wet ? '' : ' ดินแห้ง')}`
+  };
+}
+export function field(s, page) {
+  let h = '';
+  for (let i = page * 12; i < page * 12 + 12; i++) { const v = plotView(s, i); h += `<button type="button" class="plot ${v.cls}" data-plot="${i}" aria-label="${v.label}">${v.html}</button>`; }
+  const two = D.HOUSES[s.house - 1].plots > 12;
+  return `<div class="field"><div class="ground"></div><div class="grid" id="grid">${h}</div>${two ? `<div class="pages">${[0, 1].map((p) => `<button type="button" data-act="page:${p}" class="${p === page ? 'on' : ''}" aria-pressed="${p === page}">สวน ${p + 1}</button>`).join('')}</div>` : ''}</div>`;
+}
+const seedTime = (t) => (t < 60 ? t + ' วิ' : t < 3600 ? t / 60 + ' นาที' : t / 3600 + ' ชม.');
+export function canUp(s) { // มีเงินพอขยายแปลงหรือบ้านหรือยัง
+  const h = D.HOUSES[s.house - 1], next = D.HOUSES[s.house];
+  return s.plots.length < h.plots ? s.coins >= D.plotCost(s.plots.length + 1) : !!next && s.coins >= next.cost;
+}
+export function dock(s, ui) {
+  const open = E.unlocked(s), nextCrop = D.CROP_KEYS.find((k) => D.CROPS[k].lv > s.level);
+  const ready = s.orders.filter((o) => E.canSend(s, o)).length;
+  const sellable = D.CROP_KEYS.reduce((a, k) => a + E.spare(s, k), 0);
+  const free = E.freeDraw(s) && s.tut >= 5;
+  const nav = [['shop', 'item-tshop', 'ร้านค้า', badge(sellable, 'soft')], ['order', 'item-torder', 'ออเดอร์', badge(ready)], ['bag', 'item-tbag', 'ไอเทม', ''], ['dress', 'item-tdress', 'แต่งตัว', free ? '<i class="dot">ฟรี</i>' : ''], ['up', 'item-tup', 'อัปเกรด', s.tut >= 5 && canUp(s) ? '<i class="dot soft">!</i>' : '']];
+  const row = ui.aim
+    ? `<div class="aimbar">${img('item-' + ui.aim)}<span><b>${D.ITEMS[ui.aim].name} เหลือ ${s.items[ui.aim] || 0}</b><small>${ui.aim === 'fert' ? 'แตะแปลงที่กำลังโต' : 'แตะแปลงที่มีผัก'}</small></span>${btn('unaim', 'เลิกใช้', 'white')}</div>`
+    : `<div class="seeds" id="seeds" role="group" aria-label="เลือกเมล็ดที่จะปลูก">${open.map((k) => `<button type="button" class="seed ${ui.seed === k ? 'on' : ''}" data-act="seed:${k}" aria-pressed="${ui.seed === k}" aria-label="ปลูก${D.CROPS[k].name} โตใน ${longClock(D.CROPS[k].time)} ${s.seeds[k] ? `มีเมล็ด ${s.seeds[k]}` : `เมล็ดละ ${D.CROPS[k].cost} เหรียญ`}">${img('icon-' + k)}<span>${s.seeds[k] ? `<span class="have">${img('item-tseed')}<b>${s.seeds[k]}</b></span>` : coin(D.CROPS[k].cost, 'cs')}<small>${seedTime(D.CROPS[k].time)}</small></span></button>`).join('')}${nextCrop ? `<div class="seed off" aria-label="ปลดล็อก${D.CROPS[nextCrop].name}ที่เลเวล ${D.CROPS[nextCrop].lv}">${img('icon-' + nextCrop)}<span><small>เลเวล</small><b>${D.CROPS[nextCrop].lv}</b></span></div>` : ''}</div>`;
+  return `<div class="dock"><div class="say" id="say" role="status" aria-live="polite">${esc(ui.msg)}</div>
+${row}
+<nav class="nav">${nav.map(([k, ic, t, b]) => `<button type="button" data-act="open:${k}" id="nav-${k}">${img(ic)}<span>${t}</span>${b}</button>`).join('')}</nav></div>`;
+}
+
+// ---------- หน้าต่างเต็มจอ ----------
+const head = (s, title, cls = '') => `<header class="top ${cls}"><button type="button" class="round" data-act="close" aria-label="กลับฟาร์ม"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10L13 17"/></svg></button><h1>${title}</h1><div class="pill money">${img('item-coin')}<b>${n(s.coins)}</b></div></header>`;
+const tabs = (list, on) => `<div class="tabs" role="group">${list.map(([k, t, ic, b]) => `<button type="button" data-act="tab:${k}" class="${k === on ? 'on' : ''}" aria-pressed="${k === on}">${ic ? img(ic) : ''}${t}${badge(b, 'soft')}</button>`).join('')}</div>`;
+
+const STAR = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.800L12.500 7L18.200 7.800L14.100 11.800L15.100 17.500L10 14.800L4.900 17.500L5.900 11.800L1.800 7.800L7.500 7Z"/></svg>';
+export function shop(s, ui) {
+  const tab = ui.tab || 'seed';
+  const have = D.CROP_KEYS.filter((k) => s.basket[k]);
+  let body = '';
+  if (tab === 'seed') {
+    body = D.CROP_KEYS.map((k) => {
+      const c = D.CROPS[k];
+      if (c.lv > s.level) return `<div class="card row shut"><span class="pic">${img('icon-' + k)}</span><div class="info"><h2>${c.name}</h2><p>ปลดล็อกที่เลเวล ${c.lv}</p></div></div>`;
+      const q = ui.qty, star = E.masterOf(s, k), goal = D.MASTER[k][star];
+      return `<div class="card row"><span class="pic">${img('icon-' + k)}<span class="stars" role="img" aria-label="ชำนาญ ${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span></span><div class="info"><h2>${c.name}</h2><p>โตใน ${longClock(c.time)} · มี ${s.seeds[k] || 0}</p><p>ขายได้ ${n(E.priceOf(s, k))} กำไร ${n(E.priceOf(s, k) - c.cost)}</p><p class="goal">${goal ? `ดาวถัดไป ${n(s.grown[k] || 0)}/${n(goal)}` : 'ชำนาญสูงสุดแล้ว'}</p></div>${btn('buy:' + k, `<span>ซื้อ ${q}</span>${coin(c.cost * q)}`, 'gold tall', s.coins < c.cost * q ? 'data-poor' : '')}</div>`;
+    }).join('');
+    body = `<div class="qty" role="group" aria-label="จำนวนที่ซื้อ">${[1, 5, 10].map((q) => `<button type="button" data-act="qty:${q}" class="${ui.qty === q ? 'on' : ''}" aria-pressed="${ui.qty === q}">ทีละ ${q}</button>`).join('')}</div>` + body + `<p class="note">เก็บผักชนิดเดิมครบจำนวนได้ดาว ดาวละ +${D.MASTER_PLUS}% ราคาขาย</p>`;
+  } else if (tab === 'sell') {
+    const all = have.reduce((a, k) => a + (E.spare(s, k) ? E.priceOf(s, k, E.spare(s, k)) : 0), 0);
+    body = have.length ? have.map((k) => {
+      const free = E.spare(s, k), held = s.basket[k] - free;
+      return `<div class="card row"><span class="pic">${img('icon-' + k)}</span><div class="info"><h2>${D.CROPS[k].name}</h2><p>มี ${s.basket[k]} ${D.CROPS[k].unit}</p><p>${held ? `ออเดอร์ใช้ ${held}` : 'ไม่มีออเดอร์ต้องใช้'}</p></div><div class="two">${btn('sell:' + k + ':1', `<span>ขาย 1</span>${coin(E.priceOf(s, k))}`, 'gold')}${s.basket[k] > 1 ? btn('sell:' + k + ':' + s.basket[k], `<span>ขาย ${s.basket[k]}</span>${coin(E.priceOf(s, k, s.basket[k]))}`, 'white') : ''}</div></div>`;
+    }).join('') + `<p class="note">ส่งออเดอร์ได้เงินมากกว่าขายที่นี่</p>` : `<div class="blank">${img('item-tbasket')}<p>ตะกร้าว่าง<br>เก็บผักจากแปลงแล้วมาขายที่นี่</p></div>`;
+    body += all ? `<div class="foot">${btn('sellall', `<span>ขายส่วนที่เหลือจากออเดอร์</span>${coin(all)}`, 'gold wide')}</div>` : '';
+  } else {
+    body = D.ITEM_KEYS.map((k) => {
+      const it = D.ITEMS[k], left = it.daily ? it.daily - (s.bought[k] || 0) : 1;
+      return `<div class="card row r-${it.rank}"><span class="pic">${it.rank === 'A' || it.rank === 'S' ? aura(it.rank, '', true) : ''}${img('item-' + k)}${img('rank-' + it.rank, 'rk')}</span><div class="info"><h2>${it.name}</h2><p>${it.does}</p><p>มี ${s.items[k] || 0}${it.daily ? ` · วันนี้ซื้อได้อีก ${left}` : ''}</p></div>${btn('item:' + k, `<span>ซื้อ</span>${coin(it.cost)}`, 'gold tall', left < 1 ? 'disabled' : s.coins < it.cost ? 'data-poor' : '')}</div>`;
+    }).join('');
+  }
+  return `<section class="screen shop" aria-label="ร้านค้า">${head(s, 'ร้านค้า')}<div class="awn">${img('scene-awning')}</div>${tabs([['seed', 'เมล็ด'], ['sell', 'ขายผัก', '', D.CROP_KEYS.reduce((a, k) => a + E.spare(s, k), 0)], ['item', 'ไอเทม']], tab)}<div class="scroll">${body}</div></section>`;
+}
+
+export function orders(s, ui) {
+  const left = Math.max(0, D.DAILY_ORDERS - s.sent);
+  return `<section class="screen orders" aria-label="ออเดอร์">${head(s, ui.swap ? 'เลือกใบที่จะเปลี่ยน' : 'ออเดอร์', 'light')}<div class="scroll">
+<div class="daily">${img('item-box')}<div><b>${s.gift ? 'รับของขวัญวันนี้แล้ว' : `ส่งอีก ${left} ใบ รับไอเทมฟรี`}</b><span class="bar"><span style="width:${Math.min(100, (s.sent / D.DAILY_ORDERS) * 100)}%"></span></span></div></div>
+${s.orders.map((o) => {
+    const ok = E.canSend(s, o), who = D.PEOPLE[o.who];
+    return `<div class="card order"><div class="cust"><span class="face">${img('face-' + o.who)}</span><div><h2>${who.name}</h2><p>${who.say[o.say]}</p></div></div>
+<div class="needs">${o.need.map((q) => { const h = s.basket[q.k] || 0; return `<span class="${h >= q.n ? 'full' : ''}" aria-label="${D.CROPS[q.k].name} มี ${h} จาก ${q.n}">${img('icon-' + q.k)}<b>${Math.min(h, q.n)}/${q.n}</b></span>`; }).join('')}</div>
+${ui.swap ? btn('swap:' + o.id, `${img('item-bell')}<span>เปลี่ยนใบนี้</span>`, 'gold wide') : btn('send:' + o.id, ok ? `<span>ส่งผัก</span>${coin(E.payOf(s, o))}<em>+${o.xp} XP</em>` : `<span>ผักยังไม่ครบ</span>${coin(E.payOf(s, o))}`, ok ? 'gold wide' : 'wide', ok ? '' : 'disabled')}</div>`;
+  }).join('')}</div></section>`;
+}
+
+export function bag(s) {
+  const any = D.ITEM_KEYS.some((k) => s.items[k]);
+  return `<section class="sheet" aria-label="กระเป๋าไอเทม"><header><h1>กระเป๋าไอเทม</h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
+<div class="items">${D.ITEM_KEYS.map((k) => {
+    const it = D.ITEMS[k], c = s.items[k] || 0;
+    return `<button type="button" class="it r-${it.rank}" data-act="use:${k}" ${c ? '' : 'disabled'} aria-label="${it.name} rank ${it.rank} ${it.does} มี ${c}">${it.rank === 'A' || it.rank === 'S' ? aura(it.rank, '', !c) : ''}${img('item-' + k, 'ic')}${img('rank-' + it.rank, 'rk')}<i class="cnt">${c}</i><b>${it.name}</b><small>${it.does}</small></button>`;
+  }).join('')}</div>${btn('open:shop:item', any ? 'ซื้อไอเทมเพิ่ม' : 'ไปซื้อไอเทม', 'gold wide')}</section>`;
+}
+
+export function plotSheet(s, i) {
+  const p = s.plots[i], c = p.k ? D.CROPS[p.k] : null, ripe = E.isRipe(p), wet = E.isWet(s, p);
+  const next = D.SOILS[p.lv];
+  const use = (k, off, why) => `<button type="button" class="mini-it r-${D.ITEMS[k].rank}" data-act="aim:${k}" ${s.items[k] && !off ? '' : 'disabled'}>${img('item-' + k)}<span><b>${D.ITEMS[k].name}</b><small>${off ? why : s.items[k] ? 'มี ' + s.items[k] : 'ยังไม่มี'}</small></span></button>`;
+  return `<section class="sheet plotinfo" aria-label="ข้อมูลแปลง"><header><h1>${c ? c.name : 'แปลงว่าง'} <small>แปลงที่ ${i + 1}</small></h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
+<div class="look"><span class="big">${img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil')}${c ? img(E.stageOf(p) === 1 ? 'veg-sprout' : `veg-${p.k}-${E.stageOf(p)}`, 'veg') : ''}</span><div>${c ? `<p class="left">${ripe ? 'เก็บได้แล้ว' : 'อีก ' + clock(E.leftOf(s, p))}</p><span class="bar"><span style="width:${(p.done / c.time) * 100}%"></span></span>` : ''}<p>${D.SOILS[p.lv - 1].name} ขั้น ${p.lv}/4</p><p>${p.lv > 1 ? D.SOILS.slice(1, p.lv).map((q) => q.does.replace('ผัก', '')).join(' · ') : 'ยังไม่มีโบนัส'}</p></div></div>
+${c && !ripe ? `<div class="pair">${use('fert', p.fed, 'ใส่แล้วรอบนี้')}${use('giant', p.x2, 'ใช้แล้วรอบนี้')}</div>` : ''}
+${next ? btn('soil:' + i, `<span>อัปเป็น${next.name}<small>${next.does}</small></span>${coin(next.cost)}`, 'gold wide', s.coins < next.cost ? 'data-poor' : '') : '<p class="note">แปลงนี้ดีที่สุดแล้ว</p>'}</section>`;
+}
+
+export function upgrade(s) {
+  const h = D.HOUSES[s.house - 1], next = D.HOUSES[s.house];
+  const lv = [1, 2, 3, 4].map((v) => s.plots.filter((p) => p.lv === v).length);
+  const more = s.plots.length < h.plots, cost = D.plotCost(s.plots.length + 1);
+  const low = s.plots.findIndex((p) => p.lv === Math.min(...s.plots.map((q) => q.lv)));
+  const nl = D.SOILS[s.plots[low].lv];
+  return `<section class="screen up" aria-label="อัปเกรด">${head(s, 'อัปเกรด')}<div class="view">${img('scene-hero', 'bg')}${img('house-' + s.house, 'hs')}</div><div class="scroll">
+<div class="card"><div class="ln"><h2>${h.name}</h2><span>บ้านขั้น ${s.house}/4</span></div><p>${next ? `ขั้นต่อไป ${next.name} มีแปลงได้ ${next.plots} แปลง` : 'บ้านสวยที่สุดแล้ว มีแปลงได้ครบ 24 แปลง'}</p>${next ? btn('house', `<span>อัปเกรดบ้าน</span>${coin(next.cost)}`, 'gold wide', s.coins < next.cost ? 'data-poor' : '') : ''}</div>
+<div class="card"><div class="ln"><h2>จำนวนแปลง</h2><span>${s.plots.length}/${h.plots}</span></div>${more ? `<p>เพิ่มพื้นที่ปลูกอีก 1 แปลง</p>${btn('plot', `<span>เปิดแปลงใหม่</span>${coin(cost)}`, 'gold wide', s.coins < cost ? 'data-poor' : '')}` : `<p>${next ? 'เต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม' : 'เปิดครบทุกแปลงแล้ว'}</p>`}</div>
+<div class="card"><div class="ln"><h2>คุณภาพดิน</h2><span>เฉลี่ยขั้น ${(s.plots.reduce((a, p) => a + p.lv, 0) / s.plots.length).toFixed(1)}</span></div><div class="soils">${D.SOILS.map((q, i) => `<div>${img(`plot-${i + 1}-${i ? 'wet' : 'dry'}`)}<b>${lv[i]}</b><small>${i ? q.does.replace('ผัก', '') : q.name}</small></div>`).join('')}</div>${nl ? btn('soil:' + low, `<span>อัปแปลงที่ ${low + 1} เป็น${nl.name}</span>${coin(nl.cost)}`, 'gold wide', s.coins < nl.cost ? 'data-poor' : '') : '<p>ทุกแปลงดีที่สุดแล้ว</p>'}</div></div></section>`;
+}
+
+// ---------- แต่งตัวและสุ่ม ----------
+const gear = (slot, r) => img(`gear-${slot}${r + 1}`, 'g-' + slot);
+export function dress(s, ui) {
+  const p = E.power(s);
+  const cells = D.SLOT_KEYS.map((slot) => D.RANKS.map((rank, r) => {
+    const star = s.own[slot + r], have = star !== undefined, on = s.on[slot] === r + 1, st = E.statOf(slot, r);
+    const v = E.powerOf(slot, r, star);
+    return `<button type="button" class="cell r-${rank} ${have ? '' : 'shut'} ${on ? 'on' : ''}" data-act="wear:${slot}:${r}" aria-pressed="${on}" aria-label="${D.SLOTS[slot].names[r]} rank ${rank} ${D.STATS[st].name} +${v}% ${have ? (on ? 'ใส่อยู่' : 'มีแล้ว') : 'ยังไม่มี'}">${have && r >= 2 ? aura(rank, '', true) : ''}<span class="gp">${gear(slot, r)}</span><span class="pw">${img('stat-' + st)}+${v}</span>${star && !(ui.news.has(slot + r) && !on) ? `<span class="st"><i>${STAR}</i>${star}</span>` : ''}${ui.news.has(slot + r) && !on ? '<i class="nw">ใหม่</i>' : ''}${on ? '<span class="ck"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1.500 5L4.500 8L10.500 1.500"/></svg></span>' : have ? '' : img('item-lock', 'lk')}</button>`;
+  }).join('')).join('');
+  return `<section class="screen dress" aria-label="แต่งตัว">${head(s, 'แต่งตัว', 'violet').replace(/<div class="pill money">.*?<\/div>/, '<button type="button" class="pill best" data-act="best">ใส่ชุดดีสุด</button>')}<div class="stage">${img('scene-room', 'bg')}${aura(heroAura(s), 'a1')}${farmer(s.on)}${aura(petAura(s), 'a2')}${pet(s.on.pet, s.on.neck)}<button type="button" class="goegg" data-act="open:draw">${img('item-egg')}<span>สุ่มของ</span>${E.freeDraw(s) ? '<i class="dot">ฟรี</i>' : ''}</button></div>
+<p class="tip" role="status">${esc(ui.tip || 'แตะของเพื่อใส่ แตะซ้ำเพื่อถอด')}</p>
+<div class="stats">${['grow', 'sell', 'luck', 'seed'].map((k) => `<button type="button" data-act="stat:${k}" aria-label="${D.STATS[k].name} +${p[k]}% ${D.STATS[k].does}"><span>${img('stat-' + k)}+${p[k]}%</span><small>${D.STATS[k].name}</small></button>`).join('')}</div>
+<div class="ranks" aria-hidden="true">${D.RANKS.map((r) => img('rank-' + r)).join('')}</div><div class="cells">${cells}</div></section>`;
+}
+const card = (s, g, big) => {
+  const st = E.statOf(g.slot, g.r), rank = D.RANKS[g.r];
+  const tag = g.fresh ? 'ใหม่!' : g.paid ? `คืน ${img('item-coin')}${n(g.paid)}` : `ดาว ${g.star}`;
+  const said = g.fresh ? 'ชิ้นใหม่' : g.paid ? `ซ้ำ คืน ${g.paid} เหรียญ` : `ได้ดาว ${g.star}`;
+  return big
+    ? `<div class="won r-${rank}">${img('rank-' + rank, 'rk')}<span class="tg ${g.fresh ? 'new' : ''}">${tag}</span><span class="gp">${gear(g.slot, g.r)}</span><h2>${D.SLOTS[g.slot].names[g.r]}</h2><p>${img('stat-' + st)}${D.STATS[st].name} +${E.powerOf(g.slot, g.r, g.star)}%</p>${s.on[g.slot] === g.r + 1 ? btn('open:dress', 'ใส่อยู่แล้ว ไปดูตัวละคร', 'green wide') : btn('wearnow', 'ใส่เลย', 'green wide')}</div>`
+    : `<div class="mini r-${rank}" role="img" aria-label="rank ${rank} ${D.SLOTS[g.slot].names[g.r]} ${said}">${g.r >= 2 ? aura(rank) : ''}<span class="gp">${gear(g.slot, g.r)}</span>${img('rank-' + rank, 'rk')}<span class="tg ${g.fresh ? 'new' : ''}">${tag}</span></div>`;
+};
+export function gacha(s, ui) {
+  const m = ui.machine, pity = s.pity[m], got = ui.got || [], one = got.length === 1, best = got.length > 1 ? got.reduce((a, b) => (b.r > a.r ? b : a)) : null;
+  const shown = ui.phase === 'show' && got.length;
+  const cost = E.drawCost(s, 1);
+  return `<section class="screen draw" aria-label="สุ่มของ">${head(s, 'สุ่มของ', 'dark').replace('aria-label="กลับฟาร์ม"', 'aria-label="กลับไปแต่งตัว"').replace('data-act="close"', 'data-act="open:dress"')}
+${tabs([['egg', 'ไข่สัตว์เลี้ยง', 'item-egg'], ['box', 'กล่องแต่งตัว', 'item-box']], m)}
+<div class="arena" id="arena" aria-live="polite">${!shown ? `${aura('A', 'mid')}<span class="prize" id="prize">${img('item-' + m)}</span><p>${ui.phase === 'shake' ? 'กำลังเปิด…' : D.MACHINES[m].about}</p>` : one ? `${got[0].r >= 2 ? aura(D.RANKS[got[0].r], 'mid') : ''}<div class="pop" id="pop">${card(s, got[0], true)}</div>` : `<div class="pop many" id="pop"><div class="ten">${got.map((g) => card(s, g)).join('')}</div><p>ดีที่สุดรอบนี้ rank ${D.RANKS[best.r]} ${D.SLOTS[best.slot].names[best.r]}</p>${btn('open:dress', 'ไปลองใส่', 'green')}</div>`}</div>
+<div class="odds"><div class="or">${D.RANKS.map((r, i) => `<div>${img('rank-' + r)}<b>${D.RATE[i]}%</b></div>`).join('')}</div>${[[D.SURE_A - pity.a, pity.a / D.SURE_A, 'A ขึ้นไป', 'a'], [D.SURE_SS - pity.ss, pity.ss / D.SURE_SS, 'SS', 'ss']].map(([l, w, t, c]) => `<div class="sure"><span class="bar ${c}"><span style="width:${w * 100}%"></span></span><span>อีก ${l} ครั้ง ได้ ${t} แน่นอน</span></div>`).join('')}</div>
+<div class="pulls">${btn('draw:1', `<span>สุ่ม 1 ครั้ง</span>${cost ? coin(cost) : '<b>ฟรีวันนี้</b>'}`, 'white', ui.phase === 'shake' ? 'disabled' : s.coins < cost ? 'data-poor' : '')}${btn('draw:10', `<span>สุ่ม 10 ครั้ง</span>${coin(D.DRAW_TEN)}`, 'gold', ui.phase === 'shake' ? 'disabled' : s.coins < D.DRAW_TEN ? 'data-poor' : '')}</div></section>`;
+}
+
+// ---------- กล่องข้อความ ----------
+export const askPlot = (s) => { const c = D.plotCost(s.plots.length + 1); return `<section class="modal" role="dialog" aria-label="เปิดแปลงใหม่"><h1>เปิดแปลงที่ ${s.plots.length + 1}</h1><span class="gift wide">${img('plot-1-dry')}</span><p>มีเงิน ${n(s.coins)} ปลูกได้เพิ่มอีก 1 แปลง</p>${btn('plot', `<span>เปิดแปลง</span>${coin(c)}`, 'gold wide', s.coins < c ? 'data-poor' : '')}${btn('close', 'ไว้ก่อน', 'plain wide')}</section>`; };
+export const mastered = (k, star) => `<section class="modal" role="dialog" aria-label="ได้ดาวชำนาญ">${aura('A', 'mid')}<p class="big">ชำนาญ${D.CROPS[k].name}</p><span class="gift">${img('icon-' + k)}</span><span class="stars lg" role="img" aria-label="${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span><p>ขาย${D.CROPS[k].name}ได้เพิ่มเป็น +${star * D.MASTER_PLUS}%</p>${btn('close', 'เยี่ยมเลย', 'gold wide')}</section>`;
+export function levelUp(u) {
+  const c = u.crop && D.CROPS[u.crop];
+  return `<section class="modal lvup" role="dialog" aria-label="เลเวลอัป">${aura('S', 'mid')}<p class="big">เลเวล ${u.level}</p>${c ? `<span class="gift">${img('icon-' + u.crop)}</span><h1>ปลูก${c.name}ได้แล้ว</h1><p>โตใน ${longClock(c.time)} ขายได้ ${n(c.sell)}</p>` : `<span class="gift">${img('item-box')}</span><h1>เก่งมาก</h1>`}<div class="loot">${coin('+' + u.coins)}<span>${img('item-' + u.item)}<b>${D.ITEMS[u.item].name} +1</b></span></div>${btn('close', 'รับเลย', 'gold wide')}</section>`;
+}
+export const welcome = (r) => `<section class="modal" role="dialog" aria-label="ยินดีต้อนรับกลับ"><span class="gift">${img('item-tbasket')}</span><h1>กลับมาแล้ว</h1><p>ระหว่างที่ไม่อยู่ มีผักโตพร้อมเก็บ ${r.ripe} แปลง</p>${btn('close', 'ไปเก็บผัก', 'gold wide')}</section>`;
+export const giftBox = (k) => `<section class="modal" role="dialog" aria-label="ของขวัญประจำวัน">${D.ITEMS[k].rank === 'A' || D.ITEMS[k].rank === 'S' ? aura(D.ITEMS[k].rank, 'mid') : ''}<span class="gift">${img('item-' + k)}</span><h1>ส่งครบ 3 ใบแล้ว</h1><p>ได้${D.ITEMS[k].name} 1 ชิ้น ${D.ITEMS[k].does}</p>${btn('close', 'รับเลย', 'gold wide')}</section>`;
+export const profile = (s) => `<section class="modal" role="dialog" aria-label="สรุปฟาร์ม"><p class="big">เลเวล ${s.level}</p><p>อีก ${D.xpNeed(s.level) - s.xp} แต้มถึงเลเวล ${s.level + 1}</p><dl><div><dt>เก็บผักแล้ว</dt><dd>${n(s.total.harvest)}</dd></div><div><dt>ส่งออเดอร์แล้ว</dt><dd>${n(s.total.orders)}</dd></div><div><dt>เงินที่หาได้</dt><dd>${n(s.total.earned)}</dd></div><div><dt>ของสะสม</dt><dd>${Object.keys(s.own).length}/25</dd></div></dl>${btn('close', 'ปิด', 'gold wide')}</section>`;
+export const settings = (s, ui) => `<section class="sheet set" aria-label="ตั้งค่า"><header><h1>ตั้งค่า</h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
+<div class="opt"><span>เสียง</span>${btn('flip:sound', s.set.sound ? 'เปิด' : 'ปิด', s.set.sound ? 'green' : 'white', `aria-pressed="${s.set.sound}"`)}</div>${ui.canBuzz ? `<div class="opt"><span>สั่นตอนเก็บผัก</span>${btn('flip:buzz', s.set.buzz ? 'เปิด' : 'ปิด', s.set.buzz ? 'green' : 'white', `aria-pressed="${s.set.buzz}"`)}</div>` : ''}
+<h2>สำรองเซฟ</h2><p>เซฟอยู่ในเครื่องนี้เท่านั้น คัดลอกรหัสเก็บไว้ เผื่อเปลี่ยนเครื่องหรือเซฟหาย</p>${btn('copy', 'คัดลอกรหัสเซฟ', 'gold wide')}
+<label for="code">วางรหัสเซฟเพื่อกู้คืน</label><textarea id="code" rows="2" spellcheck="false" autocomplete="off"></textarea>${btn('restore', 'กู้เซฟจากรหัส', 'white wide')}
+<p class="msg" role="status">${esc(ui.note || '')}</p>${btn('reset', ui.sure ? 'แตะอีกครั้งเพื่อลบเซฟทั้งหมด' : 'เริ่มเกมใหม่', 'red wide')}<p class="note">เวอร์ชัน ${D.VERSION} · สุ่มของใช้เหรียญในเกมเท่านั้น ไม่มีการเติมเงิน</p></section>`;
+
+// ---------- สอนเล่น ----------
+export const TUTOR = [
+  { at: '.plot.empty', text: 'แตะแปลงว่างเพื่อปลูกผักบุ้ง ปลูกให้ครบ 3 แปลง จะลากนิ้วผ่านก็ได้' },
+  { at: '.plot.thirsty', text: 'ดินแห้ง แตะเพื่อรดน้ำ ผักจะโตเร็วขึ้น 2 เท่า' },
+  { at: '.plot.ripe', text: 'พอขึ้นว่า “เก็บได้” แตะเพื่อเก็บผักเข้าตะกร้า' },
+  { at: '.ticket.ready', text: 'ผักครบแล้ว แตะป้าแดงเพื่อส่งผักและรับเงิน' },
+  { at: '#nav-dress', text: 'ได้สุ่มฟรีวันละครั้ง ลองไปรับสัตว์เลี้ยงตัวแรก' }
+];

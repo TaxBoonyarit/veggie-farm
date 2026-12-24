@@ -1,0 +1,93 @@
+// ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
+export const VERSION = '0.1.0';
+
+const MIN = 60, HOUR = 3600;
+
+// time = วินาที, cost = ค่าเมล็ด, sell = ราคาขาย, lv = เลเวลที่ปลดล็อก
+export const CROPS = {
+  bung: { name: 'ผักบุ้ง', unit: 'กำ', time: 30, cost: 5, sell: 9, xp: 1, lv: 1 },
+  kad: { name: 'ผักกาด', unit: 'หัว', time: 2 * MIN, cost: 12, sell: 22, xp: 3, lv: 2 },
+  chili: { name: 'พริก', unit: 'ถุง', time: 5 * MIN, cost: 20, sell: 38, xp: 6, lv: 3 },
+  tomato: { name: 'มะเขือเทศ', unit: 'ลูก', time: 10 * MIN, cost: 30, sell: 58, xp: 10, lv: 5 },
+  corn: { name: 'ข้าวโพด', unit: 'ฝัก', time: 30 * MIN, cost: 50, sell: 95, xp: 18, lv: 7 },
+  pumpkin: { name: 'ฟักทอง', unit: 'ลูก', time: HOUR, cost: 80, sell: 150, xp: 28, lv: 9 },
+  eggplant: { name: 'มะเขือม่วง', unit: 'ลูก', time: 4 * HOUR, cost: 150, sell: 280, xp: 55, lv: 12 },
+  melon: { name: 'แตงโม', unit: 'ลูก', time: 8 * HOUR, cost: 260, sell: 480, xp: 90, lv: 15 }
+};
+export const CROP_KEYS = Object.keys(CROPS);
+
+// ความชำนาญ: เก็บผักชนิดเดิมครบจำนวนได้ดาว ดาวละ +5% ราคาขายของผักชนิดนั้น
+export const MASTER = { bung: [40, 250, 1200], kad: [30, 200, 900], chili: [30, 150, 700], tomato: [20, 120, 500], corn: [20, 100, 400], pumpkin: [15, 80, 350], eggplant: [15, 80, 350], melon: [15, 80, 350] };
+export const MASTER_PLUS = 5;
+
+export const START = { coins: 40, seeds: { bung: 6 }, plots: 6 };
+
+// ประสบการณ์ที่ต้องใช้จากเลเวล n ไป n + 1
+export const xpNeed = (lv) => Math.round((12 * lv ** 1.7) / 2) * 2;
+
+export const ITEMS = {
+  can: { name: 'บัวทอง', does: 'รดน้ำทุกแปลงทันที', rank: 'C', cost: 30 },
+  fert: { name: 'ปุ๋ยเร่งโต', does: 'ลดเวลาที่เหลือครึ่งหนึ่ง', rank: 'C', cost: 40, aim: true },
+  bell: { name: 'กระดิ่งเรียกลูกค้า', does: 'เปลี่ยนออเดอร์ 1 ใบ', rank: 'B', cost: 50 },
+  seed: { name: 'ซองเมล็ดปริศนา', does: 'สุ่มเมล็ดผัก 3 เมล็ด', rank: 'B', cost: 60 },
+  rain: { name: 'สปริงเกลอร์', does: 'ดินชุ่มทุกแปลง 8 ชั่วโมง', rank: 'A', cost: 100 },
+  giant: { name: 'ยาผักยักษ์', does: 'แปลงนั้นได้ผัก 2 เท่า', rank: 'S', cost: 120, aim: true, daily: 2 }
+};
+export const ITEM_KEYS = Object.keys(ITEMS);
+export const RAIN_SECONDS = 8 * HOUR;
+
+export const HOUSES = [
+  { name: 'กระท่อม', plots: 12, cost: 0 },
+  { name: 'บ้านไม้', plots: 16, cost: 1000 },
+  { name: 'บ้านใต้ถุนสูง', plots: 20, cost: 6000 },
+  { name: 'เรือนไทย', plots: 24, cost: 30000 }
+];
+export const SOILS = [
+  { name: 'ดินธรรมดา', does: 'แปลงเริ่มต้น', cost: 0 },
+  { name: 'ดินดำ', does: 'ผักโตเร็วขึ้น 15%', cost: 250 },
+  { name: 'แปลงยกขอบ', does: 'ขายผักได้เพิ่ม 20%', cost: 1200 },
+  { name: 'ระบบน้ำหยด', does: 'ไม่ต้องรดน้ำเอง', cost: 4000 }
+];
+// ราคาเปิดแปลงที่ n (นับจาก 1) แพงขึ้นทีละ 25%
+export const plotCost = (n) => (n <= START.plots ? 0 : Math.round((100 * 1.25 ** (n - START.plots - 1)) / 5) * 5);
+
+// ---------- ของสุ่ม 5 rank ----------
+export const RANKS = ['C', 'B', 'A', 'S', 'SS'];
+export const RATE = [50, 30, 14, 5, 1];
+export const PLUS = [2, 4, 7, 11, 16];
+export const ALL_PLUS = 8; // ช้างเพิ่มทุกค่า
+export const maxStar = (slot) => (slot === 'pet' ? 10 : 3); // สัตว์เลี้ยงมีตัวละชิ้น เลยเลี้ยงให้สนิทได้นานกว่า
+export const REFUND = [30, 50, 100, 300, 1000]; // ของซ้ำที่ดาวเต็มแล้ว คืนเป็นเหรียญ
+export const SURE_A = 10; // ครบ 10 ครั้งได้ A ขึ้นไปแน่นอน
+export const SURE_SS = 80; // ครบ 80 ครั้งได้ SS แน่นอน
+export const DRAW_ONE = 200;
+export const DRAW_TEN = 1800;
+
+export const STATS = {
+  grow: { name: 'โตไว', does: 'ผักโตเร็วขึ้น' },
+  sell: { name: 'ขายดี', does: 'ขายผักและส่งออเดอร์ได้เงินเพิ่ม' },
+  luck: { name: 'โชคดี', does: 'โอกาสเก็บได้ผัก 2 เท่า' },
+  seed: { name: 'คืนเมล็ด', does: 'โอกาสได้เมล็ดคืนตอนเก็บ' },
+  all: { name: 'ทุกค่า', does: 'เพิ่มทั้งสี่ค่า' }
+};
+export const SLOTS = {
+  hat: { name: 'หมวก', stat: 'grow', names: ['หมวกฟาง', 'งอบ', 'มงกุฎดอกไม้', 'หมวกฟักทองทอง', 'มงกุฎราชาผัก'] },
+  shirt: { name: 'ชุด', stat: 'sell', names: ['เสื้อม่อฮ่อม', 'เอี๊ยมยีนส์', 'เสื้อลายดอก', 'ชุดไทยทอง', 'ชุดราชาผัก'] },
+  shoes: { name: 'รองเท้า', stat: 'seed', names: ['รองเท้าแตะ', 'บูทยาง', 'รองเท้าลายดอก', 'บูทติดปีก', 'บูทราชาผัก'] },
+  pet: { name: 'สัตว์เลี้ยง', stats: ['grow', 'luck', 'sell', 'grow', 'all'], names: ['ไก่', 'หมา', 'แมววิเชียรมาศ', 'ควายเผือก', 'ช้างทรงเครื่อง'] },
+  neck: { name: 'เครื่องประดับ', stat: 'luck', names: ['กระดิ่ง', 'ผ้าขาวม้า', 'ปลอกคอดอกไม้', 'มาลัยทอง', 'ผ้าคลุมราชา'] }
+};
+export const SLOT_KEYS = Object.keys(SLOTS);
+export const MACHINES = {
+  egg: { name: 'ไข่สัตว์เลี้ยง', slots: ['pet'], about: 'สัตว์เลี้ยง 5 ตัว ตั้งแต่ rank C ถึง SS' },
+  box: { name: 'กล่องแต่งตัว', slots: ['hat', 'shirt', 'shoes', 'neck'], about: 'หมวก ชุด รองเท้า และเครื่องประดับ 20 ชิ้น' }
+};
+
+// ---------- ลูกค้า ----------
+export const PEOPLE = {
+  a: { name: 'ป้าแดง ร้านส้มตำ', short: 'ป้าแดง', say: ['ขอผักสด ๆ ไว้แกล้มนะ', 'ลูกค้าแน่นร้านเลยจ้ะ', 'ผักสวนนี้กรอบที่สุด'] },
+  b: { name: 'ลุงชัย ร้านก๋วยเตี๋ยว', short: 'ลุงชัย', say: ['ผักหมดร้านแล้ว ช่วยที', 'น้ำซุปเดือดรอแล้ว', 'เอาไปลวกใส่ชามพิเศษ'] },
+  c: { name: 'ครูนก โรงเรียนบ้านทุ่ง', short: 'ครูนก', say: ['จะทำอาหารกลางวันเด็ก ๆ จ้ะ', 'เด็ก ๆ ชอบผักสวนนี้มาก', 'พรุ่งนี้มีงานโรงเรียน'] }
+};
+export const ORDER_BONUS = 1.4; // ส่งออเดอร์ได้เงินมากกว่าขายร้าน 40%
+export const DAILY_ORDERS = 3; // ส่งครบวันละ 3 ใบ ได้ไอเทมฟรี

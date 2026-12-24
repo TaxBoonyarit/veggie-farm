@@ -1,0 +1,354 @@
+// กติกาเกมล้วน ๆ ไม่แตะหน้าจอ: ทุกฟังก์ชันรับ state (s) เวลา (now เป็น ms) และตัวสุ่ม (rnd) แล้วคืนผลลัพธ์ { ok, ... }
+import * as D from './data.mjs';
+
+const no = (why, more) => ({ ok: false, why, ...more });
+const yes = (more) => ({ ok: true, ...more });
+const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
+export const dayKey = (now) => { const d = new Date(now); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+const emptyPlot = (lv = 1) => ({ lv, k: null, done: 0, wet: lv === 4, fed: false, x2: false });
+
+export function newState(now, rnd = Math.random) {
+  const s = {
+    v: 1, at: now, coins: D.START.coins, level: 1, xp: 0, tut: 0,
+    plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
+    seeds: { ...D.START.seeds }, basket: {}, grown: {}, items: { can: 1, fert: 1 }, bought: {}, house: 1,
+    orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
+    pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '',
+    total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true }
+  };
+  newDay(s, now);
+  s.orders = [{ id: ++s.orderId, who: 'a', say: 0, need: [{ k: 'bung', n: 3 }], pay: 40, xp: 10 }];
+  while (s.orders.length < 3) s.orders.push(makeOrder(s, rnd));
+  return s;
+}
+
+// ---------- ค่าพลังจากชุดและสัตว์เลี้ยง ----------
+export const statOf = (slot, r) => D.SLOTS[slot].stat || D.SLOTS[slot].stats[r];
+export const powerOf = (slot, r, star) => (statOf(slot, r) === 'all' ? D.ALL_PLUS : D.PLUS[r]) + (star || 0);
+export function power(s) {
+  const sum = { grow: 0, sell: 0, luck: 0, seed: 0 };
+  for (const slot of D.SLOT_KEYS) {
+    const r = s.on[slot] - 1;
+    if (r < 0 || (slot === 'neck' && !s.on.pet)) continue; // เครื่องประดับอยู่บนตัวสัตว์เลี้ยง
+    const st = statOf(slot, r);
+    const v = powerOf(slot, r, s.own[slot + r]);
+    if (st === 'all') for (const q in sum) sum[q] += v;
+    else sum[st] += v;
+  }
+  return sum;
+}
+
+// ---------- เวลาและการเติบโต ----------
+export const isWet = (s, p) => p.wet || p.lv === 4;
+export function speedOf(s, p) {
+  const learn = s.tut < 3 ? 4 : 1; // รอบสอนเล่นโตเร็วเป็นพิเศษ
+  return (isWet(s, p) ? 1 : 0.5) * (1 + power(s).grow / 100) * (p.lv >= 2 ? 1.15 : 1) * learn;
+}
+export const isRipe = (p) => !!p.k && p.done >= D.CROPS[p.k].time;
+export const leftOf = (s, p) => (p.k ? Math.max(0, (D.CROPS[p.k].time - p.done) / speedOf(s, p)) : 0);
+export const stageOf = (p) => { const t = p.done / D.CROPS[p.k].time; return t >= 1 ? 3 : t >= 0.4 ? 2 : 1; };
+
+export function advance(s, now) {
+  const dt = Math.max(0, now - s.at) / 1000;
+  const before = s.plots.filter(isRipe).length;
+  for (const p of s.plots) if (p.k && !isRipe(p)) p.done = Math.min(D.CROPS[p.k].time, p.done + dt * speedOf(s, p));
+  s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม
+  newDay(s, now);
+  return { ripe: s.plots.filter(isRipe).length - before, away: dt };
+}
+function newDay(s, now) {
+  const d = dayKey(now);
+  if (s.day === d) return;
+  s.day = d; s.sent = 0; s.gift = false; s.bought = {};
+}
+
+// ---------- เลเวล ----------
+export function gainXp(s, n) {
+  const ups = [];
+  s.xp += n;
+  while (s.xp >= D.xpNeed(s.level)) {
+    s.xp -= D.xpNeed(s.level);
+    s.level++;
+    const coins = 20 + s.level * 15;
+    s.coins += coins;
+    const item = s.level % 2 ? 'fert' : 'can';
+    s.items[item] = (s.items[item] || 0) + 1;
+    ups.push({ level: s.level, coins, item, crop: D.CROP_KEYS.find((k) => D.CROPS[k].lv === s.level) || null });
+  }
+  return ups;
+}
+export const unlocked = (s) => D.CROP_KEYS.filter((k) => D.CROPS[k].lv <= s.level);
+
+// ---------- แปลง ----------
+export function plant(s, i, k) {
+  const p = s.plots[i];
+  if (!p) return no('locked');
+  if (p.k) return no('busy');
+  if (!D.CROPS[k] || D.CROPS[k].lv > s.level) return no('level');
+  let paid = 0;
+  if (!s.seeds[k]) { // เมล็ดหมด ซื้อให้ทันทีถ้าเหรียญพอ
+    if (s.coins < D.CROPS[k].cost) return no('coins', { need: D.CROPS[k].cost });
+    paid = D.CROPS[k].cost;
+    s.coins -= paid;
+  } else s.seeds[k]--;
+  const wet = p.lv === 4 || s.at < s.rainUntil || p.wet;
+  Object.assign(p, { k, done: 0, wet, fed: false, x2: false });
+  return yes({ paid, wet });
+}
+export function water(s, i) {
+  const p = s.plots[i];
+  if (!p) return no('locked');
+  if (isWet(s, p)) return no('wet');
+  p.wet = true;
+  return yes();
+}
+export function harvest(s, i, rnd = Math.random) {
+  const p = s.plots[i];
+  if (!p || !isRipe(p)) return no('raw');
+  const c = D.CROPS[p.k], k = p.k, pw = power(s);
+  const lucky = rnd() * 100 < pw.luck;
+  const back = rnd() * 100 < pw.seed;
+  const n = (p.x2 ? 2 : 1) * (lucky ? 2 : 1);
+  s.basket[k] = (s.basket[k] || 0) + n;
+  const was = masterOf(s, k);
+  s.grown[k] = (s.grown[k] || 0) + n;
+  const star = masterOf(s, k) > was ? masterOf(s, k) : 0;
+  if (back) s.seeds[k] = (s.seeds[k] || 0) + 1;
+  s.total.harvest += n;
+  // แปลงยกขอบขายได้เพิ่ม: เก็บเป็นเหรียญโบนัสทันที
+  const extra = p.lv >= 3 ? Math.round(c.sell * n * 0.2) : 0;
+  s.coins += extra; s.total.earned += extra;
+  Object.assign(p, emptyPlot(p.lv), { wet: p.lv === 4 || s.at < s.rainUntil });
+  return yes({ k, n, lucky, back, extra, star, ups: gainXp(s, c.xp * (n > 1 ? n : 1)) });
+}
+export function openPlot(s) {
+  const n = s.plots.length + 1;
+  if (n > D.HOUSES[s.house - 1].plots) return no(s.house < 4 ? 'house' : 'full');
+  const cost = D.plotCost(n);
+  if (s.coins < cost) return no('coins', { need: cost });
+  s.coins -= cost;
+  s.plots.push({ ...emptyPlot(), wet: s.at < s.rainUntil });
+  return yes({ cost });
+}
+export function upgradePlot(s, i) {
+  const p = s.plots[i];
+  if (!p) return no('locked');
+  if (p.lv >= 4) return no('max');
+  const cost = D.SOILS[p.lv].cost;
+  if (s.coins < cost) return no('coins', { need: cost });
+  s.coins -= cost;
+  p.lv++;
+  if (p.lv === 4) p.wet = true;
+  return yes({ cost, lv: p.lv });
+}
+export function upgradeHouse(s) {
+  if (s.house >= 4) return no('max');
+  const cost = D.HOUSES[s.house].cost;
+  if (s.coins < cost) return no('coins', { need: cost });
+  s.coins -= cost;
+  s.house++;
+  return yes({ cost });
+}
+
+// ---------- ร้านค้า ----------
+export const masterOf = (s, k) => D.MASTER[k].filter((q) => (s.grown[k] || 0) >= q).length;
+export const priceOf = (s, k, n = 1) => Math.round(D.CROPS[k].sell * n * (1 + (power(s).sell + masterOf(s, k) * D.MASTER_PLUS) / 100));
+export function buySeed(s, k, n = 1) {
+  const c = D.CROPS[k];
+  if (!c || c.lv > s.level) return no('level');
+  if (s.coins < c.cost * n) return no('coins', { need: c.cost * n });
+  s.coins -= c.cost * n;
+  s.seeds[k] = (s.seeds[k] || 0) + n;
+  return yes({ cost: c.cost * n });
+}
+export function sellVeg(s, k, n = 1) {
+  const have = s.basket[k] || 0;
+  if (have < n || n < 1) return no('none');
+  const got = priceOf(s, k, n);
+  s.basket[k] = have - n;
+  s.coins += got; s.total.earned += got;
+  return yes({ got });
+}
+// ขายทั้งหมด โดยเก็บผักที่ออเดอร์ปัจจุบันต้องใช้ไว้
+export function spare(s, k) {
+  const need = s.orders.reduce((a, o) => a + (o.need.find((q) => q.k === k) || { n: 0 }).n, 0);
+  return Math.max(0, (s.basket[k] || 0) - need);
+}
+export function sellSpare(s) {
+  let got = 0, n = 0;
+  for (const k of D.CROP_KEYS) { const q = spare(s, k); if (q) { got += sellVeg(s, k, q).got; n += q; } }
+  return n ? yes({ got, n }) : no('none');
+}
+
+// ---------- ออเดอร์ ----------
+export function makeOrder(s, rnd = Math.random) {
+  const open = unlocked(s);
+  const busyLong = s.orders.some((o) => o.need.some((q) => D.CROPS[q.k].time >= 3600));
+  let list = open.filter((k) => !(busyLong && D.CROPS[k].time >= 3600));
+  const weight = (k) => { const t = D.CROPS[k].time; return t <= 600 ? 4 : t <= 1800 ? 3 : t <= 3600 ? 2 : 1; };
+  const bag = (ks) => ks.flatMap((k) => Array(weight(k)).fill(k));
+  const need = [];
+  const add = () => {
+    const ks = list.filter((k) => !need.some((q) => q.k === k));
+    if (!ks.length) return;
+    const k = pick(bag(ks), rnd), t = D.CROPS[k].time;
+    const [lo, hi] = t <= 120 ? [4, 8] : t <= 600 ? [3, 6] : t <= 3600 ? [2, 4] : [1, 2];
+    need.push({ k, n: lo + Math.floor(rnd() * (hi - lo + 1)) });
+    if (t >= 3600) list = list.filter((q) => D.CROPS[q].time < 3600);
+  };
+  add();
+  if (s.level >= 3 && rnd() < 0.4) add();
+  const used = s.orders.map((o) => o.who);
+  const free = Object.keys(D.PEOPLE).filter((w) => !used.includes(w));
+  const who = pick(free.length ? free : Object.keys(D.PEOPLE), rnd);
+  const pay = Math.round((need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0) * D.ORDER_BONUS + 5) / 5) * 5;
+  const xp = 2 + Math.round(need.reduce((a, q) => a + D.CROPS[q.k].xp * q.n, 0) * 0.5);
+  return { id: ++s.orderId, who, say: Math.floor(rnd() * D.PEOPLE[who].say.length), need, pay, xp };
+}
+export const canSend = (s, o) => o.need.every((q) => (s.basket[q.k] || 0) >= q.n);
+export const payOf = (s, o) => Math.round(o.pay * (1 + power(s).sell / 100));
+export function send(s, id, rnd = Math.random) {
+  const i = s.orders.findIndex((o) => o.id === id);
+  if (i < 0) return no('none');
+  const o = s.orders[i];
+  if (!canSend(s, o)) return no('short');
+  for (const q of o.need) s.basket[q.k] -= q.n;
+  const got = payOf(s, o);
+  s.coins += got; s.total.earned += got; s.total.orders++; s.sent++;
+  const ups = gainXp(s, o.xp);
+  s.orders.splice(i, 1);
+  s.orders.splice(i, 0, makeOrder(s, rnd));
+  let gift = null;
+  if (s.sent >= D.DAILY_ORDERS && !s.gift) { s.gift = true; gift = randomItem(rnd); s.items[gift] = (s.items[gift] || 0) + 1; }
+  return yes({ got, xp: o.xp, ups, gift });
+}
+
+// ---------- ไอเทม ----------
+export function randomItem(rnd = Math.random) {
+  const w = { C: 50, B: 30, A: 14, S: 6 };
+  const bag = D.ITEM_KEYS.map((k) => [k, w[D.ITEMS[k].rank]]);
+  let x = rnd() * bag.reduce((a, b) => a + b[1], 0);
+  for (const [k, v] of bag) if ((x -= v) < 0) return k;
+  return bag[0][0];
+}
+export function buyItem(s, k) {
+  const it = D.ITEMS[k];
+  if (!it) return no('none');
+  if (it.daily && (s.bought[k] || 0) >= it.daily) return no('daily');
+  if (s.coins < it.cost) return no('coins', { need: it.cost });
+  s.coins -= it.cost;
+  s.items[k] = (s.items[k] || 0) + 1;
+  if (it.daily) s.bought[k] = (s.bought[k] || 0) + 1;
+  return yes({ cost: it.cost });
+}
+// target = เลขแปลง (ปุ๋ย ยาผักยักษ์) หรือ id ออเดอร์ (กระดิ่ง)
+export function useItem(s, k, target, rnd = Math.random) {
+  if (!s.items[k]) return no('none');
+  const spend = (more) => { s.items[k]--; return yes(more); };
+  if (k === 'fert') {
+    const p = s.plots[target];
+    if (!p || !p.k || isRipe(p)) return no('grow');
+    if (p.fed) return no('fed');
+    p.done += (D.CROPS[p.k].time - p.done) / 2;
+    p.fed = true;
+    return spend();
+  }
+  if (k === 'giant') {
+    const p = s.plots[target];
+    if (!p || !p.k) return no('veg');
+    if (p.x2) return no('x2');
+    p.x2 = true;
+    return spend();
+  }
+  if (k === 'can') {
+    const dry = s.plots.filter((p) => !isWet(s, p));
+    if (!dry.length) return no('wet');
+    dry.forEach((p) => { p.wet = true; });
+    return spend({ n: dry.length });
+  }
+  if (k === 'rain') {
+    if (s.at < s.rainUntil) return no('raining');
+    s.rainUntil = s.at + D.RAIN_SECONDS * 1000;
+    s.plots.forEach((p) => { p.wet = true; });
+    return spend();
+  }
+  if (k === 'bell') {
+    const i = s.orders.findIndex((o) => o.id === target);
+    if (i < 0) return no('order');
+    s.orders.splice(i, 1);
+    s.orders.splice(i, 0, makeOrder(s, rnd));
+    return spend({ id: s.orders[i].id });
+  }
+  const c = pick(unlocked(s), rnd);
+  s.seeds[c] = (s.seeds[c] || 0) + 3;
+  return spend({ k: c, n: 3 });
+}
+
+// ---------- แต่งตัว ----------
+export function wear(s, slot, r) {
+  if (s.own[slot + r] === undefined) return no('locked');
+  if (slot === 'neck' && !s.on.pet) return no('nopet');
+  const off = s.on[slot] === r + 1;
+  s.on[slot] = off ? 0 : r + 1;
+  const neck = off && slot === 'pet' && s.on.neck > 0;
+  if (neck) s.on.neck = 0; // ถอดสัตว์เลี้ยง เครื่องประดับหลุดด้วย ไม่ให้ค่าพลังค้าง
+  return yes({ off, neck });
+}
+// ใส่ชิ้นที่ค่าสูงสุดของทุกช่อง
+export function wearBest(s) {
+  for (const slot of D.SLOT_KEYS) {
+    const have = D.RANKS.map((_, r) => r).filter((r) => s.own[slot + r] !== undefined);
+    if (!have.length || (slot === 'neck' && !s.on.pet)) continue;
+    const worth = (r) => powerOf(slot, r, s.own[slot + r]) * (statOf(slot, r) === 'all' ? 4 : 1);
+    s.on[slot] = have.reduce((a, b) => (worth(b) > worth(a) ? b : a)) + 1;
+  }
+  return yes();
+}
+
+// ---------- สุ่ม ----------
+export const freeDraw = (s) => s.freeDay !== s.day;
+export const drawCost = (s, n) => (n === 10 ? D.DRAW_TEN : freeDraw(s) ? 0 : D.DRAW_ONE);
+export function rollRank(pity, rnd = Math.random) {
+  pity.a++; pity.ss++;
+  let r = 0, x = rnd() * 100;
+  while (r < 4 && x >= D.RATE[r]) { x -= D.RATE[r]; r++; }
+  if (pity.a >= D.SURE_A && r < 2) r = 2;
+  if (pity.ss >= D.SURE_SS) r = 4;
+  if (r >= 2) pity.a = 0;
+  if (r === 4) pity.ss = 0;
+  return r;
+}
+export function draw(s, machine, n, rnd = Math.random) {
+  const m = D.MACHINES[machine];
+  if (!m || (n !== 1 && n !== 10)) return no('none');
+  const cost = drawCost(s, n);
+  if (s.coins < cost) return no('coins', { need: cost });
+  s.coins -= cost;
+  if (n === 1 && freeDraw(s)) s.freeDay = s.day;
+  const got = [];
+  let back = 0;
+  for (let i = 0; i < n; i++) {
+    const r = rollRank(s.pity[machine], rnd);
+    let pool = m.slots;
+    if (r >= 3) { const miss = pool.filter((k) => s.own[k + r] === undefined); if (miss.length) pool = miss; } // S และ SS ไม่ซ้ำจนกว่าจะครบ
+    const slot = pick(pool, rnd), id = slot + r, fresh = s.own[id] === undefined;
+    let paid = 0;
+    if (fresh) s.own[id] = 0;
+    else if (s.own[id] < D.maxStar(slot)) s.own[id]++;
+    else { paid = D.REFUND[r]; back += paid; }
+    got.push({ slot, r, fresh, paid, star: s.own[id] });
+  }
+  s.coins += back;
+  s.total.draws += n;
+  return yes({ got, cost, back });
+}
+
+// ---------- กันเกมตัน ----------
+// ไม่มีเหรียญ ไม่มีเมล็ด ไม่มีผัก: ป้าแดงแบ่งเมล็ดผักบุ้งให้
+export function rescue(s) {
+  const stuck = s.coins < D.CROPS.bung.cost && !s.plots.some((p) => p.k) && !D.CROP_KEYS.some((k) => s.seeds[k] || s.basket[k]);
+  if (!stuck) return no('fine');
+  s.seeds.bung = 3;
+  return yes({ n: 3 });
+}

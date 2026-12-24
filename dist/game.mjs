@@ -1,0 +1,390 @@
+// ตัวควบคุม: รับการแตะ เรียกกติกาใน engine แล้ววาดหน้าจอใหม่
+import * as D from './data.mjs';
+import * as E from './engine.mjs';
+import * as V from './view.mjs';
+import * as S from './save.mjs';
+import * as A from './audio.mjs';
+
+const $ = (q, el = document) => el.querySelector(q);
+const farm = $('#farm'), over = $('#over'), fx = $('#fx');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let s = S.load(Date.now());
+const firstRun = !s;
+if (!s) s = E.newState(Date.now());
+
+const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator };
+const queue = [];
+let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
+
+// ---------- วาดหน้าจอแบบแก้เฉพาะจุดที่เปลี่ยน ----------
+function sync(a, b) {
+  const list = [...b.childNodes];
+  list.forEach((n, i) => {
+    const o = a.childNodes[i];
+    if (!o) return a.append(n);
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (n.nodeName === 'SECTION' && o.className !== n.className)) return o.replaceWith(n);
+    if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+    if (n.nodeType !== 1) return;
+    for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name) && name !== 'data-live') o.removeAttribute(name);
+    if (n.nodeName !== 'TEXTAREA') sync(o, n);
+  });
+  while (a.childNodes.length > list.length) a.lastChild.remove();
+}
+function paint(el, html) { const t = document.createElement('template'); t.innerHTML = html; sync(el, t.content); }
+
+function overHtml() {
+  if (modal) return '<div class="veil"></div>' + modal;
+  const x = ui.screen;
+  if (x === 'shop') return V.shop(s, ui);
+  if (x === 'order') return V.orders(s, ui);
+  if (x === 'dress') return V.dress(s, ui);
+  if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
+  if (x === 'up') return V.upgrade(s);
+  const sheet = x === 'bag' ? V.bag(s) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
+}
+function render() {
+  const full = !modal && ['shop', 'order', 'dress', 'draw', 'up'].includes(ui.screen);
+  if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.field(s, ui.page) + V.dock(s, ui) + tutorHtml());
+  farm.inert = !!(modal || ui.screen);
+  farm.classList.toggle('aiming', !!ui.aim);
+  paint(over, overHtml());
+  over.classList.toggle('on', !!(modal || ui.screen));
+  placeTutor();
+  if (!modal && !ui.screen) showSeed();
+}
+
+// ---------- สอนเล่น ----------
+function tutorStep() {
+  if (s.tut === 0 && s.plots.filter((p) => p.k).length >= 3) s.tut = 1;
+  if (s.tut === 1 && s.plots.every((p) => !p.k || E.isWet(s, p) || E.isRipe(p))) s.tut = 2;
+  if (s.tut === 2 && (s.basket.bung || 0) >= 3) s.tut = 3;
+  if (s.tut === 3 && s.total.orders) s.tut = 4;
+  if (s.tut === 4 && s.total.draws) s.tut = 99;
+}
+const tutorHtml = () => (s.tut < V.TUTOR.length && !modal && !ui.screen ? `<div class="tutor" id="tutor"><p>${V.TUTOR[s.tut].text}</p><button type="button" data-act="skip">ข้าม</button></div><div class="ring" id="ring"></div>` : '');
+function placeTutor() {
+  const t = $('#tutor'), r = $('#ring');
+  if (!t) return;
+  const at = $(V.TUTOR[s.tut].at, farm) || (s.tut === 2 && $('.plot.grow', farm));
+  const f = farm.getBoundingClientRect();
+  t.style.bottom = f.bottom - $('.dock', farm).getBoundingClientRect().top + 10 + 'px'; // เหนือแถบเมล็ดเสมอ ไม่บังแปลงที่ต้องแตะ
+  r.hidden = !at;
+  if (!at) return;
+  const b = at.getBoundingClientRect();
+  Object.assign(r.style, { left: b.left - f.left + 'px', top: b.top - f.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+}
+
+// ---------- ข้อความและเอฟเฟกต์ ----------
+function say(text) { ui.msg = text; clearTimeout(sayT); sayT = setTimeout(() => { ui.msg = hint(); render(); }, 5000); }
+function hint() {
+  if (s.tut < V.TUTOR.length && !ui.aim) return `สอนเล่น ${s.tut + 1}/${V.TUTOR.length}`;
+  if (ui.aim) return D.ITEMS[ui.aim].does;
+  if (s.orders.some((o) => E.canSend(s, o))) return 'ผักครบแล้ว แตะลูกค้าด้านบนเพื่อส่งและรับเงิน';
+  if (s.plots.some(E.isRipe)) return 'มีผักพร้อมเก็บ แตะหรือลากนิ้วผ่านได้เลย';
+  if (s.plots.some((p) => p.k && !E.isWet(s, p))) return 'ดินแห้งโตช้าครึ่งหนึ่ง แตะเพื่อรดน้ำ';
+  if (s.plots.some((p) => !p.k)) return `แตะแปลงว่างเพื่อปลูก${D.CROPS[ui.seed].name}`;
+  return 'แตะแปลงที่กำลังโตเพื่อดูรายละเอียดหรือใส่ปุ๋ย';
+}
+const WHY = {
+  coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
+  none: () => 'ไม่มีของชิ้นนี้', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
+  nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
+};
+function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
+function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = t; fx.replaceChildren(...[...fx.children].filter((c) => !c.classList.contains('toast')), el); setTimeout(() => el.remove(), 1900); }
+const mid = (el) => { const b = el.getBoundingClientRect(), f = fx.getBoundingClientRect(); return { x: b.left + b.width / 2 - f.left, y: b.top + b.height / 2 - f.top }; };
+function floatText(el, html, cls = '') {
+  if (!el) return;
+  const p = mid(el), d = document.createElement('div');
+  d.className = 'float ' + cls; d.innerHTML = html; d.style.left = p.x + 'px'; d.style.top = p.y + 'px';
+  fx.append(d);
+  const a = d.animate(calm.matches ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-110%) scale(1.08)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%,-210%) scale(1)', opacity: 0 }], { duration: 1000, easing: 'ease-out' });
+  a.onfinish = () => d.remove();
+}
+function fly(name, from, to) {
+  if (calm.matches || !from || !to || fx.childElementCount > 26) return;
+  const a = mid(from), b = mid(to), el = document.createElement('img');
+  el.src = `art/${name}.svg`; el.alt = ''; el.className = 'fly'; el.style.left = a.x + 'px'; el.style.top = a.y + 'px';
+  fx.append(el);
+  const dx = b.x - a.x, dy = b.y - a.y;
+  el.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: `translate(calc(-50% + ${dx * 0.35}px), calc(-50% + ${dy * 0.35 - 70}px)) scale(1.15)`, offset: 0.4 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.35)`, opacity: 0.6 }], { duration: 560, easing: 'cubic-bezier(.4,0,.7,1)' }).onfinish = () => { el.remove(); bump(to); };
+}
+// ส่งออเดอร์จากหน้าฟาร์ม: เหรียญบินเข้ากระเป๋า แล้วลูกค้าคนใหม่เลื่อนเข้ามา
+function paid(from, r) {
+  const at = from && [...from.parentNode.children].indexOf(from);
+  if (!from) return;
+  for (let i = 0; i < 6; i++) setTimeout(() => fly('item-coin', $('#tickets').children[at], $('#money')), i * 60);
+  floatText(from, `+${r.got.toLocaleString('en-US')}`, 'gold');
+  say(`ได้ ${r.got.toLocaleString('en-US')} เหรียญ และ ${r.xp} XP`);
+  render();
+  const el = $('#tickets').children[at];
+  if (el && !calm.matches) el.animate([{ transform: 'translateY(-14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+}
+function bump(el) { if (el && el.animate && !calm.matches) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 220 }); }
+const buzz = (n) => { if (s.set.buzz && navigator.vibrate) try { navigator.vibrate(n); } catch { /* เครื่องไม่รองรับ */ } };
+
+// ---------- บันทึก ----------
+let canSave = true;
+function keep() { clearTimeout(saveT); saveT = setTimeout(flush, 250); }
+function flush() { clearTimeout(saveT); if (!S.save(s) && canSave) { canSave = false; toast('เครื่องนี้บันทึกเกมไม่ได้ เปิดในโหมดปกติแล้วลองใหม่'); } }
+
+function levels(ups) { for (const u of ups || []) { queue.push({ html: V.levelUp(u), sound: 'level' }); if (u.crop) { ui.seed = u.crop; seedAt = ''; } } }
+let seedAt = '';
+function showSeed() { // เลื่อนแถบเมล็ดให้เห็นชนิดที่เลือกอยู่
+  const row = $('#seeds'), el = row && $('.on', row);
+  if (!el || seedAt === ui.seed) return;
+  seedAt = ui.seed;
+  row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+function next() { const q = queue.shift(); modal = q ? q.html : null; if (q && q.sound) A.play(q.sound); }
+function done() { tutorStep(); if (!g) news(); keep(); render(); }
+// กล่องข้อความรอจนยกนิ้วก่อน จะได้ลากเก็บผักต่อได้ไม่สะดุด และไม่โดนแตะปิดทันที
+function news() { if (modal || !queue.length) return; deaf = performance.now() + 450; next(); }
+
+// ---------- แปลง ----------
+const plotEl = (i) => $(`[data-plot="${i}"]`, farm);
+function intent(i) {
+  const p = s.plots[i];
+  if (!p) return 'open';
+  if (ui.aim && p.k && (ui.aim === 'giant' || !E.isRipe(p))) return 'aim'; // แปลงที่ใช้ไอเทมไม่ได้ยังปลูกและเก็บได้ตามปกติ
+  if (E.isRipe(p)) return 'pick';
+  if (!p.k) return 'plant';
+  return E.isWet(s, p) ? 'info' : 'water';
+}
+function onPlot(kind, i, first) {
+  const p = s.plots[i], el = plotEl(i);
+  if (kind === 'pick') {
+    if (!p || !E.isRipe(p)) return;
+    const r = E.harvest(s, i), wanted = s.orders.find((o) => o.need.some((q) => q.k === r.k && (s.basket[r.k] || 0) <= q.n));
+    const now = performance.now();
+    combo = now - comboAt < 900 ? combo + 1 : 0; comboAt = now;
+    A.play('pick', combo); buzz(8);
+    for (let j = 0; j < Math.min(3, r.n); j++) setTimeout(() => fly('icon-' + r.k, plotEl(i), $(wanted ? `[data-order="${wanted.id}"]` : '#nav-shop')), j * 70);
+    floatText(el, `+${r.n}${r.lucky ? ' โชคดี!' : ''}`, r.lucky ? 'luck' : '');
+    if (r.extra) floatText($('#money'), '+' + r.extra, 'gold');
+    say(`เก็บ${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}${r.lucky ? ' โชคดีได้ 2 เท่า' : ''}${r.back ? ' แถมเมล็ดคืน' : ''}`);
+    if (r.star) queue.push({ html: V.mastered(r.k, r.star), sound: 'win3' });
+    levels(r.ups);
+    return done();
+  }
+  if (kind === 'plant') {
+    if (!p || p.k) return;
+    const r = E.plant(s, i, ui.seed);
+    if (!r.ok) return first ? fail(r) : undefined;
+    A.play('plant');
+    if (r.paid) floatText($('#money'), '-' + r.paid, 'minus');
+    say(r.wet ? `ปลูก${D.CROPS[ui.seed].name}แล้ว` : `ปลูก${D.CROPS[ui.seed].name}แล้ว แตะอีกครั้งเพื่อรดน้ำ`);
+    return done();
+  }
+  if (kind === 'water') {
+    if (!p || !p.k || E.isRipe(p) || !E.water(s, i).ok) return;
+    A.play('water');
+    floatText(el, '<img src="art/ui-drop.svg" alt="">', 'wet');
+    say('รดน้ำแล้ว ผักโตเต็มความเร็ว');
+    return done();
+  }
+  if (!first) return;
+  if (kind === 'aim') return useOn(ui.aim, i);
+  if (kind === 'open') {
+    if (i >= D.HOUSES[s.house - 1].plots) return fail({ why: 'house' });
+    modal = V.askPlot(s); A.play('tap'); // ถามก่อนเสมอ แตะพลาดแล้วเหรียญไม่หาย
+    return render();
+  }
+  ui.plot = i; ui.screen = 'plot'; A.play('tap'); render();
+}
+function useOn(k, i) {
+  const r = E.useItem(s, k, i);
+  if (!r.ok) return fail(r);
+  if (!s.items[k]) ui.aim = '';
+  A.play('up'); floatText(plotEl(i), `<img src="art/item-${k}.svg" alt="">`, 'wet');
+  say(k === 'fert' ? 'ใส่ปุ๋ยแล้ว เวลาที่เหลือลดครึ่งหนึ่ง' : 'แปลงนี้จะได้ผัก 2 เท่า');
+  done();
+}
+
+const LIVE = ['pick', 'plant', 'water']; // ทำทันทีที่นิ้วแตะและลากต่อได้ ที่เหลือรอยกนิ้ว
+farm.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-plot]');
+  if (!b || (e.button && e.pointerType === 'mouse')) return;
+  A.wake();
+  const i = +b.dataset.plot, kind = intent(i);
+  g = { id: e.pointerId, kind, last: i, x: e.clientX, y: e.clientY, far: false };
+  if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
+  if (LIVE.includes(kind)) onPlot(kind, i, true);
+});
+addEventListener('pointermove', (e) => {
+  if (!g || g.id !== e.pointerId) return;
+  if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 12) g.far = true;
+  const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest && el.closest('[data-plot]');
+  if (!b || +b.dataset.plot === g.last) return;
+  g.last = +b.dataset.plot;
+  if (LIVE.includes(g.kind)) onPlot(g.kind, g.last, false);
+});
+addEventListener('pointerup', (e) => {
+  if (!g || g.id !== e.pointerId) return;
+  tapped = g.far || LIVE.includes(g.kind) ? null : { kind: g.kind, i: g.last };
+  lift();
+});
+addEventListener('pointercancel', () => { tapped = null; if (g) lift(); });
+function lift() { g = null; if (queue.length) { news(); render(); } }
+
+// ---------- ปุ่มทั้งหมด ----------
+const ACTS = {
+  open(x, tab) {
+    if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
+    ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = '';
+    A.play('tap');
+  },
+  close() {
+    A.play('tap');
+    if (modal) { next(); return; }
+    if (ui.phase === 'shake') return;
+    ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false; ui.msg = hint();
+  },
+  profile() { modal = V.profile(s); A.play('tap'); },
+  skip() { s.tut = 99; ui.msg = hint(); keep(); },
+  page(p) { ui.page = +p; A.play('tap'); },
+  seed(k) { ui.seed = k; ui.aim = ''; A.play('tap'); say(`เลือก${D.CROPS[k].name}แล้ว แตะแปลงว่างเพื่อปลูก`); },
+  tab(t) { if (ui.screen === 'draw') { if (ui.phase === 'shake') return; ui.machine = t; ui.phase = 'idle'; ui.got = []; } else ui.tab = t; A.play('tap'); },
+  qty(q) { ui.qty = +q; A.play('tap'); },
+  buy(k) { const r = E.buySeed(s, k, ui.qty); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้เมล็ด${D.CROPS[k].name} ${ui.qty} เมล็ด`); ui.seed = k; done(); },
+  sell(k, q) { const r = E.sellVeg(s, k, +q); if (!r.ok) return fail(r); A.play('coin'); toast(`ขายได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
+  sellall() { const r = E.sellSpare(s); if (!r.ok) return fail(r); A.play('coin'); toast(`ขาย ${r.n} ชิ้น ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
+  item(k) { const r = E.buyItem(s, k); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้${D.ITEMS[k].name} 1 ชิ้น`); done(); },
+  send(id) {
+    const from = $(`[data-order="${id}"]`, farm), r = E.send(s, +id);
+    if (!r.ok) return fail(r);
+    A.play('send'); buzz(18);
+    if (ui.screen) toast(`ได้ ${r.got.toLocaleString('en-US')} เหรียญ และ ${r.xp} XP`);
+    else paid(from, r);
+    if (r.gift) queue.push({ html: V.giftBox(r.gift), sound: 'win' + D.RANKS.indexOf(D.ITEMS[r.gift].rank) });
+    levels(r.ups); done();
+  },
+  swap(id) { const r = E.useItem(s, 'bell', +id); if (!r.ok) return fail(r); ui.swap = false; A.play('up'); toast('ลูกค้าคนใหม่มาแล้ว'); done(); },
+  use(k) {
+    if (D.ITEMS[k].aim) { ui.aim = k; ui.screen = ''; ui.msg = hint(); A.play('tap'); return; }
+    if (k === 'bell') { ui.screen = 'order'; ui.swap = true; A.play('tap'); return; }
+    const r = E.useItem(s, k);
+    if (!r.ok) return fail(r);
+    A.play(k === 'seed' ? 'win1' : 'water'); ui.screen = '';
+    say(k === 'can' ? `รดน้ำให้ ${r.n} แปลงแล้ว` : k === 'rain' ? 'เปิดสปริงเกลอร์แล้ว ดินชุ่มทุกแปลง 8 ชั่วโมง' : `ได้เมล็ด${D.CROPS[r.k].name} ${r.n} เมล็ด`);
+    if (k === 'seed') ui.seed = r.k;
+    done();
+  },
+  aim(k) { useOn(k, ui.plot); },
+  unaim() { ui.aim = ''; ui.msg = hint(); },
+  stat(k) { const v = E.power(s)[k]; ui.tip = `${D.STATS[k].name} +${v}% คือ${D.STATS[k].does}`; A.play('tap'); },
+  best() { E.wearBest(s); ui.tip = 'ใส่ชิ้นที่ค่าสูงสุดให้แล้ว'; A.play('wear'); keep(); },
+  soil(i) { const r = E.upgradePlot(s, +i); if (!r.ok) return fail(r); A.play('up'); toast(`แปลงที่ ${+i + 1} เป็น${D.SOILS[r.lv - 1].name}แล้ว`); done(); },
+  plot() { const r = E.openPlot(s); if (!r.ok) { modal = null; toast(WHY[r.why](r)); return fail(r); } modal = null; ui.page = Math.floor((s.plots.length - 1) / 12); A.play('up'); toast(`เปิดแปลงที่ ${s.plots.length} แล้ว`); done(); },
+  house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[s.house - 1].name}แล้ว`); done(); bump($('.view .hs')); },
+  wear(slot, r) {
+    const k = E.wear(s, slot, +r), nm = D.SLOTS[slot].names[r];
+    if (!k.ok) { ui.tip = k.why === 'nopet' ? WHY.nopet() : `ยังไม่มี${nm} สุ่มได้จาก${slot === 'pet' ? 'ไข่สัตว์เลี้ยง' : 'กล่องแต่งตัว'}`; A.play('no'); return; }
+    ui.news.delete(slot + r);
+    const st = E.statOf(slot, +r);
+    ui.tip = k.off ? `ถอด${nm}แล้ว${k.neck ? ' เครื่องประดับถอดตามด้วย' : ''}` : `${nm} ${D.STATS[st].name} +${E.powerOf(slot, +r, s.own[slot + r])}% ${D.STATS[st].does}`;
+    A.play('wear'); keep();
+  },
+  wearnow() {
+    const w = ui.got[0], nm = D.SLOTS[w.slot].names[w.r], k = s.on[w.slot] === w.r + 1 ? { ok: true } : E.wear(s, w.slot, w.r);
+    ACTS.open('dress'); if (k.ok) ui.news.delete(w.slot + w.r);
+    ui.tip = k.ok ? `ใส่${nm}แล้ว` : WHY.nopet(); A.play(k.ok ? 'wear' : 'no'); keep();
+  },
+  draw(q) {
+    if (ui.phase === 'shake' || performance.now() < quiet) return;
+    const r = E.draw(s, ui.machine, +q);
+    if (!r.ok) return fail(r);
+    flush(); // ผลออกแล้วบันทึกทันที ปิดเกมกลางคันก็ไม่หาย
+    Object.assign(ui, { got: r.got, hold: r.back, phase: 'shake' });
+    A.play('shake');
+    const show = () => {
+      ui.phase = 'show'; ui.hold = 0;
+      quiet = performance.now() + 700; // กันแตะรัวจนข้ามผลที่เพิ่งได้
+      for (const x of r.got) if (x.fresh) ui.news.add(x.slot + x.r);
+      A.play('win' + Math.max(...r.got.map((x) => x.r))); buzz(20);
+      done();
+      const pop = $('#pop');
+      if (pop && !calm.matches) pop.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'scale(1.05)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 340, easing: 'ease-out' });
+    };
+    render();
+    if (calm.matches) return show();
+    const p = $('#prize');
+    if (p) p.animate([0, -9, 9, -11, 11, -7, 7, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 640, easing: 'ease-in-out' });
+    setTimeout(show, 660);
+  },
+  flip(k) { s.set[k] = !s.set[k]; A.setSound(s.set.sound); A.play('tap'); keep(); },
+  async copy() {
+    const c = S.toCode(s), box = $('#code');
+    try { await navigator.clipboard.writeText(c); ui.note = 'คัดลอกแล้ว เก็บไว้ในโน้ตหรือส่งให้ตัวเองได้เลย'; } catch { box.value = c; box.select(); ui.note = 'คัดลอกอัตโนมัติไม่ได้ รหัสอยู่ในช่องด้านล่าง กดค้างเพื่อคัดลอก'; }
+    render();
+  },
+  restore() {
+    const v = $('#code').value.trim();
+    if (!v) { ui.note = 'วางรหัสเซฟในช่องก่อน'; return; }
+    const k = S.fromCode(v, Date.now());
+    if (!k) { ui.note = 'รหัสไม่ถูกต้องหรือไม่ครบ เซฟเดิมยังอยู่'; A.play('no'); return; }
+    s = k; E.advance(s, Date.now()); $('#code').value = ''; ui.seed = E.unlocked(s).at(-1); ui.page = 0; ui.note = 'กู้เซฟเรียบร้อย'; A.setSound(s.set.sound); flush();
+  },
+  reset() {
+    if (!ui.sure) { ui.sure = true; ui.note = 'ลบแล้วกู้คืนไม่ได้ ถ้ายังไม่ได้คัดลอกรหัสเซฟ'; return; }
+    S.wipe(); s = E.newState(Date.now()); Object.assign(ui, { seed: 'bung', page: 0, screen: '', sure: false, note: '', aim: '' }); ui.msg = ''; flush();
+  }
+};
+document.addEventListener('click', (e) => {
+  A.wake();
+  const b = e.target.closest('[data-act]');
+  if (performance.now() < deaf) return;
+  if (b && !b.disabled) {
+    const [k, ...a] = b.dataset.act.split(':');
+    if (k !== 'reset') ui.sure = false;
+    ACTS[k](...a);
+    render();
+    return;
+  }
+  const p = e.target.closest('[data-plot]');
+  if (!p) return;
+  const i = +p.dataset.plot, t = tapped;
+  tapped = null;
+  if (t && t.i === i) onPlot(t.kind, i, true);
+  else if (e.detail === 0) onPlot(intent(i), i, true); // กดจากแป้นพิมพ์หรือโปรแกรมอ่านจอ
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (modal || ui.screen || ui.aim)) { if (!modal && !ui.screen) ACTS.unaim(); else ACTS.close(); render(); } });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') && e.target.nodeName !== 'TEXTAREA') e.preventDefault(); });
+
+// ---------- เริ่มเกม ----------
+A.setSound(s.set.sound);
+const back = firstRun ? { ripe: 0, away: 0 } : E.advance(s, Date.now());
+ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1);
+if (s.tut >= 5 && back.away > 90 && back.ripe > 0) modal = V.welcome(back);
+ui.msg = hint();
+tutorStep();
+render();
+flush();
+document.documentElement.classList.add('ready');
+
+setInterval(() => {
+  if (document.hidden) return;
+  const r = E.advance(s, Date.now());
+  if (r.ripe > 0) { A.play('ripe'); if (!ui.screen) ui.msg = hint(); }
+  const help = E.rescue(s);
+  if (help.ok) { say('ป้าแดงแบ่งเมล็ดผักบุ้งให้ 3 เมล็ด ลองใหม่อีกครั้งนะ'); keep(); }
+  tutorStep();
+  if (ui.phase !== 'shake' && !(ui.screen === 'set')) render();
+}, 1000);
+setInterval(flush, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return flush();
+  const r = E.advance(s, Date.now());
+  if (s.tut >= 5 && r.away > 90 && r.ripe > 0 && !modal && !ui.screen) modal = V.welcome(r);
+  render();
+});
+addEventListener('pagehide', flush);
+addEventListener('resize', () => render());
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+// โหลดภาพที่เหลือไว้ล่วงหน้าตอนว่าง หน้าแต่งตัวและร้านค้าจะได้ไม่มีภาพโผล่ทีหลัง
+setTimeout(async () => {
+  try { for (const f of await (await fetch('files.json')).json()) if (f.startsWith('art/')) { const im = new Image(); im.src = f; await im.decode().catch(() => {}); } } catch { /* ออฟไลน์ ไม่ต้องโหลดล่วงหน้า */ }
+}, 1500);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

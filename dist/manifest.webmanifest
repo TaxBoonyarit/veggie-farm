@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "ไร่ผักบ้านทุ่ง",
+  "short_name": "ไร่ผักบ้านทุ่ง",
+  "description": "ปลูกผัก ส่งออเดอร์ แต่งตัว และสะสมสัตว์เลี้ยง",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#a5d964",
+  "theme_color": "#bde8f7",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon/icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

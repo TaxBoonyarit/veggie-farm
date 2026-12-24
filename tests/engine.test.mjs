@@ -1,0 +1,295 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as D from '../dist/data.mjs';
+import * as E from '../dist/engine.mjs';
+
+const T0 = Date.UTC(2026, 11, 24, 5, 0, 0);
+// ตัวสุ่มแบบกำหนดผลซ้ำได้
+const rng = (seed = 1) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+const fresh = () => { const s = E.newState(T0, rng(7)); s.tut = 99; return s; };
+const go = (s, sec) => E.advance(s, s.at + sec * 1000);
+
+test('เริ่มเกมมี 6 แปลง เมล็ดผักบุ้ง และออเดอร์ 3 ใบ', () => {
+  const s = fresh();
+  assert.equal(s.plots.length, 6);
+  assert.equal(s.seeds.bung, 6);
+  assert.equal(s.orders.length, 3);
+  assert.deepEqual(s.orders[0].need, [{ k: 'bung', n: 3 }]);
+});
+
+test('ปลูก รดน้ำ รอ เก็บ แล้วผักเข้าตะกร้า', () => {
+  const s = fresh();
+  assert.ok(E.plant(s, 0, 'bung').ok);
+  assert.equal(s.seeds.bung, 5);
+  assert.ok(E.water(s, 0).ok);
+  go(s, 29);
+  assert.equal(E.harvest(s, 0).ok, false);
+  go(s, 1);
+  const r = E.harvest(s, 0, () => 0.99);
+  assert.ok(r.ok);
+  assert.equal(s.basket.bung, 1);
+  assert.equal(s.plots[0].k, null);
+  assert.equal(s.plots[0].wet, false, 'เก็บแล้วดินแห้ง');
+});
+
+test('ไม่รดน้ำโตช้าลงครึ่งหนึ่ง แต่ไม่ตาย', () => {
+  const s = fresh();
+  E.plant(s, 0, 'bung');
+  go(s, 30);
+  assert.ok(!E.isRipe(s.plots[0]));
+  go(s, 30);
+  assert.ok(E.isRipe(s.plots[0]));
+  go(s, 30 * 86400);
+  assert.ok(E.isRipe(s.plots[0]));
+});
+
+test('ผักโตตอนปิดเกม และนาฬิกาถอยหลังไม่ทำให้พัง', () => {
+  const s = fresh();
+  s.level = D.CROPS.melon.lv;
+  s.coins = 1000;
+  E.plant(s, 0, 'melon');
+  E.water(s, 0);
+  E.advance(s, T0 - 5e6);
+  assert.equal(s.plots[0].done, 0);
+  E.advance(s, s.at + 8 * 3600 * 1000);
+  assert.ok(E.isRipe(s.plots[0]));
+});
+
+test('เมล็ดหมดแล้วซื้อให้อัตโนมัติถ้าเหรียญพอ ไม่พอก็บอก', () => {
+  const s = fresh();
+  s.seeds = {};
+  s.coins = 5;
+  const r = E.plant(s, 0, 'bung');
+  assert.equal(r.paid, 5);
+  assert.equal(s.coins, 0);
+  assert.equal(E.plant(s, 1, 'bung').why, 'coins');
+  assert.equal(E.plant(s, 1, 'melon').why, 'level');
+});
+
+test('ค่าพลังรวมถูกต้อง ช้างเพิ่มทุกค่า ดาวเพิ่มทีละ 1', () => {
+  const s = fresh();
+  Object.assign(s.own, { hat4: 3, shirt1: 1, shoes0: 0, pet4: 2, neck2: 0 });
+  s.on = { hat: 5, shirt: 2, shoes: 1, pet: 5, neck: 3 };
+  assert.deepEqual(E.power(s), { grow: 19 + 10, sell: 5 + 10, luck: 7 + 10, seed: 2 + 10 });
+});
+
+test('ค่าพลังมีผลจริง: โตไว ขายดี โชคดี คืนเมล็ด', () => {
+  const s = fresh();
+  const slow = E.speedOf(s, { ...s.plots[0], wet: true });
+  s.own.hat4 = 0; s.on.hat = 5;
+  assert.ok(Math.abs(E.speedOf(s, { ...s.plots[0], wet: true }) / slow - 1.16) < 1e-9);
+  s.own.shirt4 = 0; s.on.shirt = 5;
+  assert.equal(E.priceOf(s, 'tomato', 10), Math.round(D.CROPS.tomato.sell * 10 * 1.16));
+  s.own.pet1 = 0; s.on.pet = 2; s.own.neck4 = 0; s.on.neck = 5; s.own.shoes4 = 0; s.on.shoes = 5;
+  E.plant(s, 0, 'bung'); E.water(s, 0); go(s, 60);
+  const r = E.harvest(s, 0, () => 0);
+  assert.ok(r.lucky && r.back && r.n === 2);
+});
+
+test('ออเดอร์: ผักไม่ครบส่งไม่ได้ ส่งแล้วได้เงินมากกว่าขายร้าน และมีใบใหม่มาแทน', () => {
+  const s = fresh();
+  const o = s.orders[0];
+  assert.equal(E.send(s, o.id).why, 'short');
+  s.basket.bung = 3;
+  const before = s.coins;
+  const r = E.send(s, o.id, rng(3));
+  assert.ok(r.ok);
+  assert.ok(r.got > 3 * D.CROPS.bung.sell);
+  assert.equal(s.coins, before + r.got + r.ups.reduce((a, u) => a + u.coins, 0));
+  assert.equal(s.basket.bung, 0);
+  assert.equal(s.orders.length, 3);
+  assert.ok(!s.orders.some((q) => q.id === o.id));
+});
+
+test('ออเดอร์ที่สุ่มมาใช้เฉพาะผักที่ปลดล็อก และจ่ายดีกว่าขายร้านเสมอ', () => {
+  const r = rng(11);
+  for (let lv = 1; lv <= 14; lv++) {
+    const s = fresh();
+    s.level = lv;
+    for (let i = 0; i < 300; i++) {
+      const o = E.makeOrder(s, r);
+      for (const q of o.need) { assert.ok(D.CROPS[q.k].lv <= lv); assert.ok(q.n >= 1); }
+      assert.equal(new Set(o.need.map((q) => q.k)).size, o.need.length);
+      assert.ok(o.pay > o.need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0) * 1.3);
+    }
+  }
+});
+
+test('ส่งครบ 3 ใบในวันเดียวได้ไอเทมครั้งเดียว วันใหม่เริ่มนับใหม่', () => {
+  const s = fresh();
+  let gifts = 0;
+  for (let i = 0; i < 6; i++) { const o = s.orders[0]; for (const q of o.need) s.basket[q.k] = q.n; if (E.send(s, o.id, rng(i + 1)).gift) gifts++; }
+  assert.equal(gifts, 1);
+  E.advance(s, s.at + 86400000);
+  assert.equal(s.sent, 0);
+  assert.equal(s.gift, false);
+});
+
+test('ขายทั้งหมดเก็บผักที่ออเดอร์ต้องใช้ไว้ให้', () => {
+  const s = fresh();
+  s.orders = [{ id: 1, who: 'a', say: 0, need: [{ k: 'bung', n: 3 }], pay: 40, xp: 1 }];
+  s.basket = { bung: 5, kad: 2 };
+  const r = E.sellSpare(s);
+  assert.equal(r.n, 4);
+  assert.deepEqual([s.basket.bung, s.basket.kad], [3, 0]);
+  assert.equal(E.sellSpare(s).why, 'none');
+});
+
+test('ปุ๋ยลดเวลาครึ่งหนึ่งได้รอบละครั้ง ยาผักยักษ์ได้ 2 เท่ารอบละครั้ง', () => {
+  const s = fresh();
+  s.items = { fert: 5, giant: 5 };
+  assert.equal(E.useItem(s, 'fert', 0).why, 'grow');
+  assert.equal(E.useItem(s, 'giant', 0).why, 'veg');
+  E.plant(s, 0, 'bung'); E.water(s, 0); go(s, 10);
+  assert.ok(E.useItem(s, 'fert', 0).ok);
+  assert.equal(Math.round(E.leftOf(s, s.plots[0])), 10);
+  assert.equal(E.useItem(s, 'fert', 0).why, 'fed');
+  assert.ok(E.useItem(s, 'giant', 0).ok);
+  assert.equal(E.useItem(s, 'giant', 0).why, 'x2');
+  assert.deepEqual([s.items.fert, s.items.giant], [4, 4], 'ใช้ไม่ได้ต้องไม่เสียของ');
+  go(s, 10);
+  assert.equal(E.harvest(s, 0, () => 0.99).n, 2);
+});
+
+test('บัวทอง สปริงเกลอร์ กระดิ่ง และซองเมล็ด', () => {
+  const s = fresh();
+  s.items = { can: 2, rain: 2, bell: 1, seed: 1 };
+  assert.equal(E.useItem(s, 'can').n, 6);
+  assert.equal(E.useItem(s, 'can').why, 'wet');
+  assert.ok(E.useItem(s, 'rain').ok);
+  assert.equal(E.useItem(s, 'rain').why, 'raining');
+  E.plant(s, 0, 'bung'); go(s, 40); E.harvest(s, 0);
+  assert.equal(s.plots[0].wet, true, 'ฝนยังตก ดินชุ่มหลังเก็บ');
+  E.plant(s, 0, 'bung');
+  go(s, D.RAIN_SECONDS + 5);
+  E.harvest(s, 0);
+  assert.equal(s.plots[0].wet, false, 'สปริงเกลอร์หมดเวลา ดินแห้งหลังเก็บ');
+  const id = s.orders[1].id;
+  assert.ok(E.useItem(s, 'bell', id, rng(5)).ok);
+  assert.ok(!s.orders.some((o) => o.id === id));
+  assert.equal(E.useItem(s, 'seed', null, rng(5)).n, 3);
+  assert.equal(E.useItem(s, 'seed').why, 'none');
+});
+
+test('ยาผักยักษ์ซื้อได้วันละ 2 ขวด', () => {
+  const s = fresh();
+  s.coins = 1000;
+  assert.ok(E.buyItem(s, 'giant').ok);
+  assert.ok(E.buyItem(s, 'giant').ok);
+  assert.equal(E.buyItem(s, 'giant').why, 'daily');
+  E.advance(s, s.at + 86400000);
+  assert.ok(E.buyItem(s, 'giant').ok);
+});
+
+test('เปิดแปลงตามขั้นบ้าน และอัปแปลงมีผล', () => {
+  const s = fresh();
+  s.coins = 1e6;
+  for (let i = 0; i < 6; i++) assert.ok(E.openPlot(s).ok);
+  assert.equal(E.openPlot(s).why, 'house');
+  for (let h = 2; h <= 4; h++) { assert.ok(E.upgradeHouse(s).ok); while (E.openPlot(s).ok); assert.equal(s.plots.length, D.HOUSES[h - 1].plots); }
+  assert.equal(E.openPlot(s).why, 'full');
+  assert.equal(E.upgradeHouse(s).why, 'max');
+  const base = E.speedOf(s, { ...s.plots[0], wet: true });
+  E.upgradePlot(s, 0);
+  assert.ok(Math.abs(E.speedOf(s, { ...s.plots[0], wet: true }) / base - 1.15) < 1e-9);
+  E.upgradePlot(s, 0);
+  E.plant(s, 0, 'bung'); go(s, 100);
+  assert.equal(E.harvest(s, 0, () => 0.99).extra, Math.round(9 * 0.2));
+  E.upgradePlot(s, 0);
+  E.plant(s, 0, 'bung');
+  assert.ok(E.isWet(s, s.plots[0]), 'น้ำหยดไม่ต้องรด');
+  assert.equal(E.upgradePlot(s, 0).why, 'max');
+});
+
+test('เลเวลขึ้นได้หลายขั้นในครั้งเดียว และบอกผักที่ปลดล็อก', () => {
+  const s = fresh();
+  const ups = E.gainXp(s, D.xpNeed(1) + D.xpNeed(2) + 1);
+  assert.deepEqual(ups.map((u) => u.level), [2, 3]);
+  assert.deepEqual(ups.map((u) => u.crop), ['kad', 'chili']);
+  assert.equal(s.xp, 1);
+});
+
+test('สุ่ม: อัตราออก การันตี ไม่ซ้ำ ดาว และเหรียญคืน', () => {
+  for (const m of ['egg', 'box']) {
+    const r = rng(m === 'egg' ? 21 : 22);
+    const s = fresh();
+    s.coins = 1e12; s.freeDay = s.day;
+    const seen = [0, 0, 0, 0, 0];
+    let sinceA = 0, sinceSS = 0;
+    const N = 60000;
+    for (let i = 0; i < N; i++) {
+      const before = { ...s.own };
+      const g = E.draw(s, m, 1, r).got[0];
+      seen[g.r]++;
+      sinceA++; sinceSS++;
+      if (g.r >= 2) { assert.ok(sinceA <= D.SURE_A); sinceA = 0; }
+      if (g.r === 4) { assert.ok(sinceSS <= D.SURE_SS); sinceSS = 0; }
+      assert.ok(sinceA < D.SURE_A && sinceSS < D.SURE_SS);
+      if (g.r >= 3 && !g.fresh) assert.ok(D.MACHINES[m].slots.every((k) => before[k + g.r] !== undefined), 'S/SS ห้ามซ้ำก่อนครบ');
+      assert.ok(g.star <= D.maxStar(g.slot));
+      assert.equal(g.paid, !g.fresh && before[g.slot + g.r] === D.maxStar(g.slot) ? D.REFUND[g.r] : 0);
+    }
+    const p = seen.map((n) => (n / N) * 100);
+    // การันตีทำให้ A และ SS ออกมากกว่าที่เขียนไว้เล็กน้อย
+    [48.2, 28.9, 16.1, 4.95, 1.8].forEach((want, i) => assert.ok(Math.abs(p[i] - want) < 1.2, m + ' rank ' + D.RANKS[i] + ' ' + p[i].toFixed(2)));
+  }
+});
+
+test('สุ่มฟรีวันละครั้ง สุ่ม 10 ครั้งไม่กินสิทธิ์ฟรี', () => {
+  const s = fresh();
+  s.coins = 1800;
+  assert.equal(E.drawCost(s, 1), 0);
+  assert.ok(E.draw(s, 'box', 10, rng(4)).ok);
+  assert.equal(E.drawCost(s, 1), 0);
+  s.coins = 0;
+  assert.ok(E.draw(s, 'egg', 1, rng(4)).ok);
+  assert.equal(E.drawCost(s, 1), D.DRAW_ONE);
+  assert.equal(E.draw(s, 'egg', 1).why, 'coins');
+  E.advance(s, s.at + 86400000);
+  assert.equal(E.drawCost(s, 1), 0);
+});
+
+test('ใส่และถอดของ ของที่ยังไม่มีใส่ไม่ได้', () => {
+  const s = fresh();
+  assert.equal(E.wear(s, 'hat', 4).why, 'locked');
+  assert.equal(E.wear(s, 'hat', 0).off, false);
+  assert.equal(s.on.hat, 1);
+  assert.equal(E.wear(s, 'hat', 0).off, true);
+  assert.equal(s.on.hat, 0);
+});
+
+test('เล่นจนหมดตัวก็ไม่ตัน', () => {
+  const s = fresh();
+  s.coins = 0; s.seeds = {}; s.basket = {};
+  assert.equal(E.rescue(s).n, 3);
+  assert.equal(E.rescue(s).ok, false);
+});
+
+test('เครื่องประดับอยู่บนตัวสัตว์เลี้ยง: ไม่มีสัตว์เลี้ยงใส่ไม่ได้ และถอดสัตว์เลี้ยงแล้วค่าพลังไม่ค้าง', () => {
+  const s = fresh();
+  Object.assign(s.own, { neck2: 0, pet3: 0 });
+  assert.equal(E.wear(s, 'neck', 2).why, 'nopet');
+  assert.ok(E.wear(s, 'pet', 3).ok && E.wear(s, 'neck', 2).ok);
+  assert.equal(E.power(s).luck, 7);
+  assert.equal(E.wear(s, 'pet', 3).neck, true);
+  assert.deepEqual([s.on.pet, s.on.neck, E.power(s).luck], [0, 0, 0]);
+});
+
+test('ใส่ชุดที่ดีที่สุดเลือกค่าสูงสุดของทุกช่อง', () => {
+  const s = fresh();
+  Object.assign(s.own, { hat0: 3, hat1: 0, shirt2: 0, pet3: 0, pet4: 0, neck0: 1 });
+  E.wearBest(s);
+  assert.deepEqual(s.on, { hat: 1, shirt: 3, shoes: 0, pet: 5, neck: 1 });
+});
+
+test('เก็บผักชนิดเดิมครบจำนวนได้ดาวชำนาญครั้งเดียวต่อขั้น และขายผักนั้นได้แพงขึ้น', () => {
+  const s = fresh();
+  s.grown.kad = D.MASTER.kad[0] - 1;
+  assert.equal(E.priceOf(s, 'kad', 100), D.CROPS.kad.sell * 100);
+  s.level = 5; s.seeds.kad = 2;
+  E.plant(s, 0, 'kad'); E.plant(s, 1, 'kad'); go(s, 9999);
+  assert.equal(E.harvest(s, 0, () => 0.99).star, 1);
+  assert.equal(E.harvest(s, 1, () => 0.99).star, 0);
+  assert.equal(E.priceOf(s, 'kad', 100), Math.round(D.CROPS.kad.sell * 105));
+  assert.equal(E.priceOf(s, 'bung', 100), D.CROPS.bung.sell * 100);
+});
