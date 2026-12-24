@@ -92,10 +92,16 @@ def lens3(x0, y0, ax, ay, bx, by, x1, y1, w=1.4):
     return ser([('M', [x0, y0]), ('C', [ax + nx, ay + ny, bx + nx, by + ny, x1, y1]),
                 ('C', [bx - nx, by - ny, ax - nx, ay - ny, x0, y0]), ('Z', [])])
 
+def cap(x, y, ux, uy, r):
+    """ปลายมนครึ่งวงกลม หันไปทาง (ux, uy)"""
+    nx, ny, k = -uy, ux, .5523
+    at = lambda u, v: [x + (ux * u + nx * v) * r, y + (uy * u + ny * v) * r]
+    return [('C', at(k, 1) + at(1, k) + at(1, 0)), ('C', at(1, -k) + at(k, -1) + at(0, -1))]
+
 def brush(pts, w=2.4, a=.0, b=.0):
-    """เส้นพู่กันตามจุด หนากลาง ปลายเรียว (a, b = ความหนาที่หัวและท้าย เทียบกับ w)"""
+    """เส้นพู่กันตามจุด หนากลาง ปลายเรียว (a, b = ความหนาที่หัวและท้าย เทียบกับ w ปลายที่หนาจะมน)"""
     N = len(pts)
-    L, R = [], []
+    L, R, E = [], [], []
     for i, (x, y) in enumerate(pts):
         p, q = pts[max(0, i - 1)], pts[min(N - 1, i + 1)]
         dx, dy = q[0] - p[0], q[1] - p[1]
@@ -106,7 +112,39 @@ def brush(pts, w=2.4, a=.0, b=.0):
         nx, ny = -dy / h * w * k / 2, dx / h * w * k / 2
         L.append((x + nx, y + ny))
         R.append((x - nx, y - ny))
-    return spline(L + R[::-1])
+        E.append((x, y, dx / h, dy / h, w * k / 2))
+    side = lambda q: parse(spline(q, False))
+    x, y, ux, uy, r = E[-1]
+    o = side(L) + (cap(x, y, ux, uy, r) if r > .05 else [('L', list(R[-1]))]) + side(R[::-1])[1:]
+    x, y, ux, uy, r = E[0]
+    return ser(o + (cap(x, y, -ux, -uy, r) if r > .05 else []) + [('Z', [])])
+
+def dense(pts, k=4):
+    """เพิ่มจุดตามเส้นโค้งผ่านทุกจุด"""
+    m, o = len(pts), []
+    for i in range(m - 1):
+        p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(m - 1, i + 2)]
+        for j in range(k):
+            t = j / k
+            o.append(tuple(.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t * t + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t ** 3) for q in (0, 1)))
+    return o + [tuple(pts[-1])]
+
+def limb(pts, w, k=3):
+    """ท่อนโค้งความหนาเปลี่ยนตามแนว (งวง หาง แขน) w = ความหนาที่แต่ละจุดหลัก ปลายมนสองข้าง คืน (เส้นทาง, จุดกลางพร้อมทิศและรัศมี)"""
+    P0 = dense(pts, k)
+    N, E = len(P0), []
+    for i, (x, y) in enumerate(P0):
+        a, b = P0[max(0, i - 1)], P0[min(N - 1, i + 1)]
+        h = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        t = i / (N - 1) * (len(w) - 1)
+        j = min(int(t), len(w) - 2)
+        E.append((x, y, (b[0] - a[0]) / h, (b[1] - a[1]) / h, (w[j] + (w[j + 1] - w[j]) * (t - j)) / 2))
+    L = [(x - uy * r, y + ux * r) for x, y, ux, uy, r in E]
+    R = [(x + uy * r, y - ux * r) for x, y, ux, uy, r in E]
+    x, y, ux, uy, r = E[-1]
+    o = parse(spline(L, False)) + cap(x, y, ux, uy, r) + parse(spline(R[::-1], False))[1:]
+    x, y, ux, uy, r = E[0]
+    return ser(o + cap(x, y, -ux, -uy, r) + [('Z', [])]), E
 
 def bez(p0, p1, p2, p3, N=10):
     r = []
@@ -122,15 +160,68 @@ def P(d, fill, extra=''):
 def S(d, stroke, w, extra=''):
     return f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{n(w)}"{(" " + extra) if extra else ""}></path>'
 
+def n2(v):
+    s = f'{v:.2f}'.rstrip('0').rstrip('.')
+    return '0' if s in ('-0', '') else s
+
+def flat(d, N=8):
+    """แปลงเส้นทางเป็นจุด ๆ ไว้ตรวจรูปทรง"""
+    out, cur = [], (0, 0)
+    for c, a in parse(d):
+        if c in 'ML':
+            out.append(tuple(a))
+        elif c in 'CQ':
+            p = [cur] + [(a[i], a[i + 1]) for i in range(0, len(a), 2)]
+            for k in range(1, N + 1):
+                q, t = p, k / N
+                while len(q) > 1:
+                    q = [(u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t) for u, v in zip(q, q[1:])]
+                out.append(q[0])
+        if a:
+            cur = (a[-2], a[-1])
+    return out
+
+def spills(d, inner, tol):
+    """แสงด้านในล้นพ้นความหนาของเส้นขอบหรือไม่ (เกิดกับรูปทรงเว้า)"""
+    g = flat(d)
+    e = list(zip(g, g[1:] + g[:1]))
+    for x, y in flat(inner):
+        odd = False
+        for (x0, y0), (x1, y1) in e:
+            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+                odd = not odd
+        if odd:
+            continue
+        for (x0, y0), (x1, y1) in e:
+            dx, dy = x1 - x0, y1 - y0
+            t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / ((dx * dx + dy * dy) or 1)))
+            if math.hypot(x - x0 - t * dx, y - y0 - t * dy) <= tol:
+                break
+        else:
+            return True
+    return False
+
+_clip = [0]
+
+def clip(d, inner):
+    """ตัดของด้านในให้อยู่ในรูปทรง d"""
+    _clip[0] += 1
+    return f'<clipPath id="k{_clip[0]}"><path d="{cl(d)}"></path></clipPath><g clip-path="url(#k{_clip[0]})">{inner}</g>'
+
+def under(d, ink, lw, off):
+    """เงาหมึกใต้: กวาดเส้นขอบไปทาง off ให้ขวาล่างหนากว่าซ้ายบนแบบต่อเนื่อง ไม่เป็นขั้น"""
+    g = math.hypot(*off)
+    return f'<path d="{d}" transform="translate({n2(off[0] / 2)} {n2(off[1] / 2)})" fill="{ink}" stroke="{ink}" stroke-width="{n(lw + g)}"></path>'
+
 def sh(d, fill, ink, lw=2, shade=None, at=None, s=.88, off=(.5, 1), more=''):
-    """รูปทรงหนึ่งชิ้น: เงาหมึกใต้ (ทำให้เส้นขวาล่างหนา) + พื้นสีเงา + พื้นสีสว่าง + รายละเอียด"""
+    """รูปทรงหนึ่งชิ้น: เงาหมึกใต้ (ทำให้เส้นขวาล่างหนา) + พื้นสีเงา + พื้นสีสว่าง + รายละเอียด
+    s เป็นตัวเลข = ย่อแสงเข้าหาจุด at, s เป็น (dx, dy) = เลื่อนแสงไปทางนั้น ขอบเงาหนาเท่ากันทั้งแนว (เหมาะกับรูปเว้า)"""
     d = cl(d)
-    o = ''
-    if off:
-        o += f'<path d="{d}" transform="translate({n(off[0])} {n(off[1])})" fill="{ink}" stroke="{ink}" stroke-width="{n(lw)}"></path>'
+    o = under(d, ink, lw, off) if off and (off[0] or off[1]) else ''
     if shade and at:
-        m = (s, 0, 0, s, at[0] * (1 - s), at[1] * (1 - s))
-        o += P(d, shade) + P(xf(d, m), fill)
+        m = mat(*s) if isinstance(s, tuple) else (s, 0, 0, s, at[0] * (1 - s), at[1] * (1 - s))
+        hi = xf(d, m)
+        o += P(d, shade) + (clip(d, P(hi, fill)) if spills(d, hi, lw * .4) else P(hi, fill))
         if lw:
             o += S(d, ink, lw * .92)
     else:
@@ -141,7 +232,7 @@ def tube(d, w, fill, ink, lw=1.3, hi=None, off=(.4, .9)):
     d = cl(d)
     o = ''
     if off:
-        o += f'<path d="{d}" transform="translate({n(off[0])} {n(off[1])})" fill="none" stroke="{ink}" stroke-width="{n(w + 2 * lw)}"></path>'
+        o += f'<path d="{d}" transform="translate({n2(off[0] / 2)} {n2(off[1] / 2)})" fill="none" stroke="{ink}" stroke-width="{n(w + 2 * lw + math.hypot(*off))}"></path>'
     o += S(d, ink, w + 2 * lw) + S(d, fill, w)
     if hi:
         o += f'<path d="{d}" transform="translate({n(-w * .18)} {n(-w * .12)})" fill="none" stroke="{hi}" stroke-width="{n(w * .32)}"></path>'

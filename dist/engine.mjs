@@ -11,15 +11,16 @@ export function newState(now, rnd = Math.random) {
   const s = {
     v: 1, at: now, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
-    seeds: { ...D.START.seeds }, basket: {}, grown: {}, items: { can: 1, fert: 1 }, bought: {}, house: 1,
+    seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
     orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
-    pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '',
+    pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true }
   };
   newDay(s, now);
   s.orders = [{ id: ++s.orderId, who: 'a', say: 0, need: [{ k: 'bung', n: 3 }], pay: 40, xp: 10 }];
   while (s.orders.length < 3) s.orders.push(makeOrder(s, rnd));
+  s.seed = Math.floor(rnd() * 2 ** 32); // ตัวตั้งต้นของผลสุ่มทั้งหมดในเซฟนี้
   return s;
 }
 
@@ -42,25 +43,33 @@ export function power(s) {
 // ---------- เวลาและการเติบโต ----------
 export const isWet = (s, p) => p.wet || p.lv === 4;
 export function speedOf(s, p) {
-  const learn = s.tut < 3 ? 4 : 1; // รอบสอนเล่นโตเร็วเป็นพิเศษ
+  const learn = s.tut < 3 && isWet(s, p) ? 4 : 1; // รอบสอนเล่นโตเร็วเป็นพิเศษ แต่ต้องรดน้ำก่อน จะได้เห็นว่ารดแล้วต่างกัน
   return (isWet(s, p) ? 1 : 0.5) * (1 + power(s).grow / 100) * (p.lv >= 2 ? 1.15 : 1) * learn;
 }
 export const isRipe = (p) => !!p.k && p.done >= D.CROPS[p.k].time;
 export const leftOf = (s, p) => (p.k ? Math.max(0, (D.CROPS[p.k].time - p.done) / speedOf(s, p)) : 0);
 export const stageOf = (p) => { const t = p.done / D.CROPS[p.k].time; return t >= 1 ? 3 : t >= 0.4 ? 2 : 1; };
 
-export function advance(s, now) {
-  const dt = Math.max(0, now - s.at) / 1000;
-  const before = s.plots.filter(isRipe).length;
-  for (const p of s.plots) if (p.k && !isRipe(p)) p.done = Math.min(D.CROPS[p.k].time, p.done + dt * speedOf(s, p));
+function grow(s, dt) {
+  for (const p of s.plots) if (p.k && !isRipe(p)) { const t = D.CROPS[p.k].time; p.done += dt * speedOf(s, p); if (p.done > t - 1e-6) p.done = t; }
+}
+// คืน ripe = แปลงที่เพิ่งโต, away = วินาทีที่ผ่านไป, picked = สิ่งที่คนสวนเก็บให้, ups = เลเวลที่ขึ้นจากงานคนสวน
+export function advance(s, now, rnd = Math.random) {
+  const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, job = { picked: [], ups: [] };
+  if (away && helperOn(s)) work(s, now, job, rnd);
+  grow(s, Math.max(0, now - s.at) / 1000);
   s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม
   newDay(s, now);
-  return { ripe: s.plots.filter(isRipe).length - before, away: dt };
+  return { ripe: Math.max(0, s.plots.filter(isRipe).length - before), away, ...job };
 }
+const dayNo = (key) => { const [y, m, d] = String(key).split('-'); return Date.UTC(y, m - 1, d) / 86400000 || 0; };
 function newDay(s, now) {
   const d = dayKey(now);
   if (s.day === d) return;
-  s.day = d; s.sent = 0; s.gift = false; s.bought = {};
+  const back = dayNo(s.day) - dayNo(d); // วันที่ถอยหลังไม่ได้ของรายวันเพิ่ม
+  if (back === 1) return; // ถอยวันเดียว (ข้ามเขตเวลาหรือเลื่อนนาฬิกา) ของวันนั้นให้ไปแล้ว ได้ใหม่เมื่อเลยวันนั้น
+  if (back > 1) { if (s.freeDay === s.day) s.freeDay = d; s.day = d; return; } // นาฬิกาเคยล้ำไปไกลแล้วถูกแก้กลับ พรุ่งนี้ได้ตามปกติ ไม่ถูกล็อกยาว
+  s.day = d; s.sent = 0; s.today = {}; s.gift = false; s.bought = {};
 }
 
 // ---------- เลเวล ----------
@@ -113,6 +122,7 @@ export function harvest(s, i, rnd = Math.random) {
   s.basket[k] = (s.basket[k] || 0) + n;
   const was = masterOf(s, k);
   s.grown[k] = (s.grown[k] || 0) + n;
+  s.today[k] = (s.today[k] || 0) + n;
   const star = masterOf(s, k) > was ? masterOf(s, k) : 0;
   if (back) s.seeds[k] = (s.seeds[k] || 0) + 1;
   s.total.harvest += n;
@@ -319,7 +329,14 @@ export function rollRank(pity, rnd = Math.random) {
   if (r === 4) pity.ss = 0;
   return r;
 }
-export function draw(s, machine, n, rnd = Math.random) {
+// ผลสุ่มล็อกไว้กับเซฟ: ใบที่ n ของตู้นี้ออกเหมือนเดิมเสมอ คัดลอกเซฟกลับมาสุ่มใหม่ก็ได้ของเดิม
+const stir = (h) => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; }; // fmix32
+export function pullRnd(seed, machine, n) { // mulberry32
+  let a = stir(seed);
+  for (const q of [...Array.from(machine, (c) => c.charCodeAt(0)), n]) a = stir(a ^ Math.imul(q + 1, 0x9e3779b1));
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export function draw(s, machine, n, fixed) { // fixed = ตัวสุ่มที่เทสต์ส่งมาเอง
   const m = D.MACHINES[machine];
   if (!m || (n !== 1 && n !== 10)) return no('none');
   const cost = drawCost(s, n);
@@ -329,6 +346,8 @@ export function draw(s, machine, n, rnd = Math.random) {
   const got = [];
   let back = 0;
   for (let i = 0; i < n; i++) {
+    const rnd = fixed || pullRnd(s.seed, machine, s.pulls[machine]);
+    s.pulls[machine]++;
     const r = rollRank(s.pity[machine], rnd);
     let pool = m.slots;
     if (r >= 3) { const miss = pool.filter((k) => s.own[k + r] === undefined); if (miss.length) pool = miss; } // S และ SS ไม่ซ้ำจนกว่าจะครบ
@@ -342,6 +361,52 @@ export function draw(s, machine, n, rnd = Math.random) {
   s.coins += back;
   s.total.draws += n;
   return yes({ got, cost, back });
+}
+
+// ---------- คนสวนรับจ้างรายวัน ----------
+// เก็บผักที่โตแล้ว รดน้ำ และปลูกผักเดิมซ้ำจากเมล็ดที่มีในคลัง (ไม่ซื้อเมล็ดเอง) ทำงานต่อแม้ปิดเกม
+export const helperOn = (s) => !!s.helper && s.helper.left > 0 && s.at < s.helper.until;
+export const helperCap = (s) => s.plots.length * D.HELPER.rounds;
+export function helperCost(s) {
+  const best = D.CROPS[unlocked(s).at(-1)];
+  return Math.ceil((helperCap(s) * Math.max(D.HELPER.least, (best.sell - best.cost) * D.HELPER.share)) / 10) * 10;
+}
+export function hire(s, rnd = Math.random) {
+  if (s.level < D.HELPER.lv) return no('level');
+  if (helperOn(s)) return no('hired');
+  const cost = helperCost(s), cap = helperCap(s), job = { picked: [], ups: [] };
+  if (s.coins < cost) return no('coins', { need: cost });
+  s.coins -= cost;
+  s.helper = { until: s.at + D.HELPER.hours * 3600000, left: cap, cap, got: {} };
+  tend(s, job, rnd);
+  return yes({ cost, ...job });
+}
+function tend(s, job, rnd) {
+  const h = s.helper;
+  s.plots.forEach((p, i) => {
+    if (h.left > 0 && isRipe(p)) {
+      const k = p.k, r = harvest(s, i, rnd);
+      h.left--;
+      h.got[k] = (h.got[k] || 0) + r.n;
+      job.picked.push({ i, k, n: r.n, star: r.star });
+      job.ups.push(...r.ups);
+      if (s.seeds[k] > 0) plant(s, i, k);
+    }
+    if (p.k) p.wet = true;
+  });
+}
+function work(s, now, job, rnd) { // เดินทีละเหตุการณ์: แปลงไหนโตก่อนเก็บก่อน
+  const end = Math.min(now, s.helper.until);
+  tend(s, job, rnd);
+  while (s.helper.left > 0 && s.at < end) {
+    const next = Math.min(...s.plots.map((p) => (p.k && !isRipe(p) ? leftOf(s, p) * 1000 : Infinity)));
+    const step = Math.min(next, end - s.at);
+    grow(s, step / 1000);
+    s.at += step;
+    newDay(s, s.at);
+    tend(s, job, rnd);
+    if (next === Infinity) return;
+  }
 }
 
 // ---------- กันเกมตัน ----------

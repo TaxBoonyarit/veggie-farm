@@ -1,8 +1,10 @@
 // เซฟในเครื่อง + รหัสสำรองเซฟ ชื่อคีย์ขึ้นต้นด้วยชื่อเกม เพราะเกมอื่นบนโดเมนเดียวกันใช้พื้นที่ร่วมกัน
 import * as D from './data.mjs';
-import { newState } from './engine.mjs';
+import { newState, makeOrder } from './engine.mjs';
 
 export const KEY = 'veggie-farm:save';
+const BAK = KEY + ':bak', BROKEN = KEY + ':broken';
+const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // กันชื่ออย่าง constructor ที่มีอยู่ในทุก object
 const int = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.floor(+v))) : d);
 const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 const counts = (o, keys, hi = 1e6) => Object.fromEntries(keys.map((k) => [k, int(o && o[k], 0, hi, 0)]).filter(([, n]) => n));
@@ -16,30 +18,39 @@ export function revive(raw, now, rnd) {
   s.level = int(raw.level, 1, 999, 1);
   s.xp = int(raw.xp, 0, D.xpNeed(s.level) - 1, 0);
   s.tut = int(raw.tut, 0, 99, 99);
-  s.house = int(raw.house, 1, 4, 1);
+  s.seed = Number.isInteger(raw.seed) && raw.seed >= 0 && raw.seed < 2 ** 32 ? raw.seed : parseInt(sum(JSON.stringify(raw)), 36); // เซฟก่อนมี seed: คิดจากเนื้อเซฟ กู้รหัสเดิมกี่ครั้งก็ได้ผลสุ่มเดิม
+  for (const m in s.pulls) s.pulls[m] = int(raw.pulls && raw.pulls[m], 0, 1e9, 0);
   if (Array.isArray(raw.plots) && raw.plots.length) {
-    s.plots = raw.plots.slice(0, 24).map((p) => {
-      const lv = int(p && p.lv, 1, 4, 1), k = p && D.CROPS[p.k] ? p.k : null;
+    s.plots = raw.plots.slice(0, D.HOUSES.at(-1).plots).map((p) => {
+      const lv = int(p && p.lv, 1, 4, 1), k = p && has(D.CROPS, p.k) ? p.k : null;
       return { lv, k, done: k ? num(p.done, 0, D.CROPS[k].time, 0) : 0, wet: lv === 4 || !!(p && p.wet), fed: !!(k && p.fed), x2: !!(k && p.x2) };
     });
     while (s.plots.length < D.START.plots) s.plots.push({ lv: 1, k: null, done: 0, wet: false, fed: false, x2: false });
   }
+  s.house = Math.max(int(raw.house, 1, D.HOUSES.length, 1), D.HOUSES.findIndex((h) => h.plots >= s.plots.length) + 1); // แปลงที่มีอยู่แล้วต้องเข้าถึงได้ครบ
   s.seeds = counts(raw.seeds, D.CROP_KEYS);
   s.basket = counts(raw.basket, D.CROP_KEYS);
   s.grown = counts(raw.grown, D.CROP_KEYS, 1e9);
+  s.today = counts(raw.today, D.CROP_KEYS, 1e9);
+  if (raw.helper && typeof raw.helper === 'object') {
+    const cap = int(raw.helper.cap, 0, D.HOUSES.at(-1).plots * D.HELPER.rounds, 0);
+    s.helper = { until: int(raw.helper.until, 0, now + D.HELPER.hours * 3600000, 0), left: int(raw.helper.left, 0, cap, 0), cap, got: counts(raw.helper.got, D.CROP_KEYS, 1e9) };
+  }
   s.items = counts(raw.items, D.ITEM_KEYS);
   s.bought = counts(raw.bought, D.ITEM_KEYS);
   if (Array.isArray(raw.orders)) {
-    const list = raw.orders.filter((o) => o && D.PEOPLE[o.who] && Array.isArray(o.need) && o.need.length && o.need.every((q) => q && D.CROPS[q.k]));
-    if (list.length === 3) s.orders = list.map((o) => ({ id: int(o.id, 1, 1e9, 1), who: o.who, say: int(o.say, 0, D.PEOPLE[o.who].say.length - 1, 0), need: o.need.slice(0, 3).map((q) => ({ k: q.k, n: int(q.n, 1, 99, 1) })), pay: int(o.pay, 0, 1e7, 0), xp: int(o.xp, 0, 1e5, 0) }));
+    const list = raw.orders.filter((o) => o && has(D.PEOPLE, o.who) && Array.isArray(o.need) && o.need.length && o.need.every((q) => q && has(D.CROPS, q.k)));
+    s.orders = list.slice(0, 3).map((o) => ({ id: int(o.id, 1, 1e9, 1), who: o.who, say: int(o.say, 0, D.PEOPLE[o.who].say.length - 1, 0), need: o.need.filter((q, i) => o.need.findIndex((z) => z.k === q.k) === i).slice(0, 3).map((q) => ({ k: q.k, n: int(q.n, 1, 99, 1) })), pay: int(o.pay, 0, 1e7, 0), xp: int(o.xp, 0, 1e5, 0) }));
+    if (new Set(s.orders.map((o) => o.id)).size < s.orders.length) s.orders.forEach((o, i) => { o.id = i + 1; });
   }
   s.orderId = Math.max(int(raw.orderId, 0, 1e9, 3), ...s.orders.map((o) => o.id));
+  while (s.orders.length < 3) s.orders.push(makeOrder(s, rnd)); // ใบที่เสียหายได้ใบใหม่แทน ใบที่ดียังอยู่
   s.day = typeof raw.day === 'string' ? raw.day.slice(0, 12) : '';
   s.freeDay = typeof raw.freeDay === 'string' ? raw.freeDay.slice(0, 12) : '';
   s.sent = int(raw.sent, 0, 1e6, 0);
   s.gift = !!raw.gift;
   s.rainUntil = int(raw.rainUntil, 0, now + D.RAIN_SECONDS * 1000, 0);
-  s.own = {};
+  if (raw.own && typeof raw.own === 'object') s.own = {};
   for (const slot of D.SLOT_KEYS) for (let r = 0; r < 5; r++) if (raw.own && raw.own[slot + r] !== undefined) s.own[slot + r] = int(raw.own[slot + r], 0, D.maxStar(slot), 0);
   for (const slot of D.SLOT_KEYS) { const r = int(raw.on && raw.on[slot], 0, 5, 0); s.on[slot] = r && s.own[slot + (r - 1)] !== undefined ? r : 0; }
   if (!s.on.pet) s.on.neck = 0;
@@ -50,19 +61,80 @@ export function revive(raw, now, rnd) {
 }
 
 const sum = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
-export const toCode = (s) => { const b = btoa(unescape(encodeURIComponent(JSON.stringify(s)))); return 'VF1.' + sum(b) + '.' + b; };
-export function fromCode(code, now) {
-  const [tag, h, b] = String(code).replace(/\s+/g, '').split('.');
-  if (tag !== 'VF1' || !b || sum(b) !== h) return null;
-  try { return revive(JSON.parse(decodeURIComponent(escape(atob(b)))), now); } catch { return null; }
+// ลายเซ็นของเซฟ: กันคนแก้ตัวเลขในเซฟเล่น ๆ เท่านั้น คนที่อ่านโค้ดนี้ปลอมได้ ห้ามเปลี่ยน SALT หรือวิธีคิด ไม่งั้นเซฟของคนที่เล่นอยู่จะไม่ผ่าน
+const SALT = 'veggie-farm/บ้านทุ่ง/8c1e5f07';
+function sign(t) { // cyrb53
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const x of [SALT, t, SALT]) for (let i = 0; i < x.length; i++) { const c = x.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const tagged = (json, body) => 'VF2.' + sign(json) + '.' + body;
+export const toCode = (s) => { const j = JSON.stringify(s); return tagged(j, btoa(unescape(encodeURIComponent(j)))); };
+export function fromCode(code, now) { // ทิ้งช่องว่าง ขึ้นบรรทัด อักขระที่มองไม่เห็น และข้อความรอบรหัสที่ติดมาจากแอปแชต
+  const [, tag, h, b] = /(VF[12])\.(\w+)\.([\w+/]+=*)/.exec(String(code).replace(/[^\w.+/=]/g, '')) || [];
+  try {
+    const j = decodeURIComponent(escape(atob(b))), raw = JSON.parse(j);
+    if (tag === 'VF1' ? sum(b) !== h || raw.seed !== undefined : sign(j) !== h) return null; // VF1 = รหัสของรุ่น 0.1.0-0.1.1 ซึ่งยังไม่มี seed
+    return revive(raw, now);
+  } catch { return null; }
 }
 
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
-export function save(s) { try { store().setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
+const get = (k) => { try { return store().getItem(k); } catch { return null; } };
+const put = (k, t) => { try { store().setItem(k, t); return true; } catch { return false; } };
+function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อเซฟ (อ่านไม่ออกเป็น null)
+  if (!t) return null;
+  const m = /^VF2\.(\w+)\.([^]*)$/.exec(t), j = m ? m[2] : t;
+  try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
+}
+const safely = (raw, now) => { try { return revive(raw, now); } catch { return null; } };
+const COUNTS = ['harvest', 'orders', 'draws', 'earned'];
+// เซฟดิบของรุ่น 0.1.0-0.1.1 (ยังไม่มี seed) ที่เล่นมาไม่น้อยกว่าชุดสำรอง: แท็บรุ่นเก่ายังเปิดค้างและเล่นต่ออยู่
+const older = (raw, bak) => !!raw && raw.seed === undefined && (!bak || (!!raw.total && COUNTS.every((k) => raw.total[k] >= bak.total[k])));
+
+let known = null, sound = false; // ข้อความเซฟล่าสุดที่แท็บนี้อ่านหรือเขียน และลายเซ็นถูกไหม
+export let trouble = ''; // หลัง load(): 'bak' = ตัวหลักเสีย ใช้ชุดสำรอง, 'lost' = อ่านไม่ออกทั้งคู่
+export function save(s) {
+  const j = JSON.stringify(s), t = tagged(j, j);
+  if (!put(KEY, t)) return false;
+  put(BAK, sound ? known : t); // ชุดสำรองคือเซฟที่ถูกต้องก่อนหน้านี้ 1 ครั้ง
+  known = t; sound = true;
+  return true;
+}
 export function load(now) {
-  let t = null;
-  try { t = store().getItem(KEY); const s = t ? revive(JSON.parse(t), now) : null; if (s || !t) return s; } catch { /* อ่านไม่ออก ไปเก็บของเดิมไว้ก่อน */ }
-  try { if (t) store().setItem(KEY + ':broken', t); } catch { /* เก็บไม่ได้ก็ข้าม */ }
+  const text = get(KEY), main = read(text), bak = read(get(BAK)), good = bak && bak.ok ? bak : null;
+  if (main && !main.ok) { // เซฟรุ่นเก่า ถูกแก้ หรือเสีย: เก็บข้อความเดิมไว้ก่อนเสมอ ไม่ทิ้ง
+    put(BROKEN, text);
+    if (older(main.raw, good && good.raw)) { main.ok = true; if (good) Object.assign(main.raw, { seed: good.raw.seed, pulls: good.raw.pulls }); }
+  }
+  known = text; sound = !!main && main.ok && text.startsWith('VF2.'); trouble = '';
+  for (const c of [main && main.ok ? main : null, good, main, bak]) {
+    const s = c && c.raw && safely(c.raw, now);
+    if (s) { if (main && c !== main) trouble = 'bak'; return s; }
+  }
+  if (main) trouble = 'lost';
   return null;
 }
-export function wipe() { try { store().removeItem(KEY); } catch { /* ไม่มีที่เก็บ ก็ไม่มีอะไรให้ลบ */ } }
+// เซฟที่แท็บอื่นเพิ่งเขียน (แท็บนี้ยังไม่รู้จัก) ไม่มีหรือลายเซ็นไม่ถูกคืน null
+export function fresher(now) {
+  const t = get(KEY), c = t && t !== known ? read(t) : null, s = c && c.ok ? safely(c.raw, now) : null;
+  if (s) { known = t; sound = true; }
+  return s;
+}
+export const lastAt = () => { const c = read(get(KEY)) || read(get(BAK)); return (c && c.raw && +c.raw.at) || 0; }; // เวลาในเซฟ ยังไม่ผ่านการตรวจ
+export function wipe() { try { store().removeItem(KEY); store().removeItem(BAK); } catch { /* ไม่มีที่เก็บ ก็ไม่มีอะไรให้ลบ */ } known = null; sound = false; }
+
+// ---------- เวลา ----------
+// ถามเวลาจากหัว Date ของไฟล์ในเกมเอง คืนส่วนต่าง (ms) ถ้านาฬิกาเครื่องเพี้ยนเกิน 15 นาที ไม่เพี้ยนคืน 0 ออฟไลน์หรือช้าเกิน 1.2 วินาทีคืน null
+export async function webSkew(ask = globalThis.fetch, wait = 1200) {
+  let timer;
+  try {
+    const stop = new AbortController();
+    const late = new Promise((_, no) => { timer = setTimeout(() => { no(new Error('ช้าเกิน')); stop.abort(); }, wait); });
+    const res = await Promise.race([ask('manifest.webmanifest', { method: 'HEAD', cache: 'no-store', signal: stop.signal }), late]);
+    const off = Date.parse(res.headers.get('Date')) - Date.now();
+    return Number.isNaN(off) ? null : Math.abs(off) > 15 * 60000 ? off : 0;
+  } catch { return null; } finally { clearTimeout(timer); }
+}

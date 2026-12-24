@@ -1,10 +1,12 @@
 // เสียงประกอบสังเคราะห์สด ไม่ต้องโหลดไฟล์ เริ่มทำงานหลังแตะครั้งแรกตามกติกาของเบราว์เซอร์มือถือ
-let ctx = null, on = true;
-export const setSound = (v) => { on = v; };
+let ctx = null, on = true, held = false;
+const ask = (p) => { if (p && p.catch) p.catch(() => {}); }; // เบราว์เซอร์ปฏิเสธได้ ไม่ต้องโวย
+export const setSound = (v) => { on = v; if (!v && ctx && ctx.state === 'running') ask(ctx.suspend()); };
 export function wake() {
+  if (!on) return; // ปิดเสียงอยู่ ไม่ต้องเปิดระบบเสียงของเครื่อง
   try {
-    if (!ctx) ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
-    if (ctx.state === 'suspended') ctx.resume();
+    if (!ctx || ctx.state === 'closed') ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+    if (ctx.state !== 'running') ask(ctx.resume()); // iOS เป็น interrupted หลังมีสายเข้าหรือสลับแอป
   } catch { ctx = null; }
 }
 function tone(f, at, len, { type = 'triangle', vol = 0.16, to = 0 } = {}) {
@@ -46,4 +48,8 @@ const SOUNDS = {
   win4: () => { run([392, 523, 659, 784, 1047, 1319, 1568, 2093], 0.09, 0.55, { vol: 0.15 }); run([196, 262, 330], 0.24, 0.8, { type: 'sine', vol: 0.12 }); },
   no: () => tone(220, 0, 0.14, { type: 'sine', vol: 0.12, to: 150 })
 };
-export function play(name, arg) { if (!on || !ctx || !SOUNDS[name]) return; try { SOUNDS[name](arg); } catch { /* เสียงเล่นไม่ได้ เกมต้องเล่นต่อได้ */ } }
+export function play(name, arg) {
+  if (!on || !ctx || !SOUNDS[name] || ctx.state === 'closed') return;
+  if (ctx.state === 'running') held = false; else if (held) return; else held = true; // ระบบเสียงยังไม่เปิด ค้างไว้ได้เสียงเดียว ไม่งั้นดังพร้อมกันทีเดียว
+  try { SOUNDS[name](arg); } catch { /* เสียงเล่นไม่ได้ เกมต้องเล่นต่อได้ */ }
+}

@@ -293,3 +293,65 @@ test('เก็บผักชนิดเดิมครบจำนวนไ�
   assert.equal(E.priceOf(s, 'kad', 100), Math.round(D.CROPS.kad.sell * 105));
   assert.equal(E.priceOf(s, 'bung', 100), D.CROPS.bung.sell * 100);
 });
+
+test('คนสวน: จ้างได้ตั้งแต่เลเวลที่กำหนด จ่ายครั้งเดียว และจ้างซ้อนไม่ได้', () => {
+  const s = fresh();
+  s.coins = 1e6;
+  assert.equal(E.hire(s).why, 'level');
+  s.level = D.HELPER.lv;
+  const cost = E.helperCost(s), r = E.hire(s);
+  assert.ok(r.ok && r.cost === cost && s.coins === 1e6 - cost);
+  assert.equal(s.helper.left, s.plots.length * D.HELPER.rounds);
+  assert.equal(E.hire(s).why, 'hired');
+  s.coins = 0; s.helper = null;
+  assert.equal(E.hire(s).why, 'coins');
+});
+
+test('คนสวน: เก็บ รดน้ำ ปลูกซ้ำจากเมล็ดที่มีแม้ปิดเกม ไม่ซื้อเมล็ดเอง และผลเท่ากันไม่ว่าจะเปิดเกมค้างหรือปิดไว้', () => {
+  const run = (steps) => {
+    const s = fresh();
+    s.level = 3; s.coins = 1e4; s.seeds = { kad: 8 };
+    for (let i = 0; i < 6; i++) E.plant(s, i, 'kad');
+    assert.equal(s.seeds.kad, 2);
+    E.hire(s);
+    const coins = s.coins, n = [];
+    for (let i = 0; i < steps; i++) n.push(...E.advance(s, T0 + ((i + 1) * 3600e3) / steps, () => 0.99).picked);
+    assert.equal(s.coins, coins + (s.level > 3 ? s.coins - coins : 0));
+    return { s, n };
+  };
+  const a = run(1), b = run(720);
+  for (const { s, n } of [a, b]) {
+    assert.equal(n.length, 8, 'เก็บ 6 แปลงแรก กับอีก 2 แปลงที่มีเมล็ดเหลือ');
+    assert.equal(s.basket.kad, 8);
+    assert.equal(s.seeds.kad, 0);
+    assert.equal(s.helper.got.kad, 8);
+    assert.equal(s.helper.left, 6 * D.HELPER.rounds - 8);
+    assert.equal(s.today.kad, 8);
+    assert.ok(s.plots.every((p) => !p.k));
+  }
+});
+
+test('คนสวน: หยุดเมื่อครบจำนวนหรือครบวัน และผักที่ค้างอยู่ยังโตต่อ', () => {
+  const s = fresh();
+  s.level = 3; s.coins = 1e4; s.seeds = { bung: 500 };
+  for (let i = 0; i < 6; i++) E.plant(s, i, 'bung');
+  E.hire(s);
+  const r = E.advance(s, T0 + 3600e3, () => 0.99);
+  assert.equal(r.picked.length, 6 * D.HELPER.rounds);
+  assert.equal(E.helperOn(s), false);
+  assert.ok(s.plots.every(E.isRipe), 'รอบสุดท้ายปลูกไว้แล้วโตรอเจ้าของมาเก็บ');
+  const t = fresh();
+  t.level = 3; t.coins = 1e4; t.seeds = { chili: 6 };
+  E.hire(t);
+  E.advance(t, T0 + 25 * 3600e3);
+  E.plant(t, 0, 'chili'); E.water(t, 0);
+  assert.equal(E.advance(t, t.at + 3600e3).picked.length, 0, 'หมดวันแล้วไม่เก็บให้');
+});
+
+test('นับผักที่เก็บวันนี้แยกจากทั้งหมด และเริ่มใหม่ทุกวัน', () => {
+  const s = fresh();
+  E.plant(s, 0, 'bung'); E.water(s, 0); go(s, 30); E.harvest(s, 0, () => 0.99);
+  assert.deepEqual([s.today.bung, s.grown.bung], [1, 1]);
+  E.advance(s, s.at + 86400e3);
+  assert.deepEqual([s.today.bung, s.grown.bung], [undefined, 1]);
+});

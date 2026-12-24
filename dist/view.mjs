@@ -5,9 +5,10 @@ import * as E from './engine.mjs';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n = (v) => Math.floor(v).toLocaleString('en-US');
 export const img = (name, cls = '', alt = '') => `<img class="${cls}" src="art/${name}.svg" alt="${esc(alt)}" draggable="false">`;
-export function clock(sec) {
+export function clock(sec, spoken) { // spoken = ข้อความสำหรับโปรแกรมอ่านจอ
   const t = Math.ceil(sec);
   if (t < 60) return t + ' วิ';
+  if (t < 600 && !spoken) return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); // ต่ำกว่า 10 นาทีนับเป็นวินาที จะได้เห็นว่าเวลาเดิน
   if (t < 3600) return Math.ceil(t / 60) + ' นาที';
   const h = Math.floor(t / 3600), m = Math.ceil((t % 3600) / 60);
   return m === 60 ? h + 1 + ' ชม.' : h + ' ชม.' + (m ? ' ' + m + ' น.' : '');
@@ -40,11 +41,18 @@ export function hud(s) {
 <button type="button" class="round" data-act="open:set" aria-label="ตั้งค่า">${img('item-tset')}</button>
 <div class="pill money" id="money" aria-label="${n(s.coins)} เหรียญ">${img('item-coin')}<b>${n(s.coins)}</b></div></div>`;
 }
+const hours = (sec) => (sec < 3600 ? Math.ceil(sec / 60) + ' น.' : Math.round(sec / 3600) + ' ชม.');
+const basketOf = (s) => D.CROP_KEYS.reduce((a, k) => a + (s.basket[k] || 0), 0);
+// ปุ่มเล็กมุมซ้าย: ตะกร้า คนสวน และสปริงเกลอร์ที่กำลังทำงาน
+function chips(s) {
+  const have = basketOf(s), on = E.helperOn(s), job = on && (s.helper.until - s.at) / 1000, wet = (s.rainUntil - s.at) / 1000;
+  return `<div class="chips"><button type="button" class="chip" id="basket" data-act="open:book" aria-label="สมุดเก็บเกี่ยว ในตะกร้ามีผัก ${n(have)}">${img('item-tbasket')}<b>${have > 999 ? '999+' : have}</b></button>${s.level >= D.HELPER.lv ? `<button type="button" class="chip ${on ? 'busy' : ''}" data-act="open:helper" aria-label="${on ? `คนสวนทำงานอยู่ เหลืออีก ${clock(job, true)}` : 'จ้างคนสวน'}">${img('item-helper')}<b>${on ? hours(job) : 'จ้าง'}</b></button>` : ''}${wet > 0 ? `<div class="chip wet" role="img" aria-label="สปริงเกลอร์ทำงานอีก ${clock(wet, true)}">${img('item-rain')}<b>${hours(wet)}</b></div>` : ''}</div>`;
+}
 export function strip(s) {
   return `<div class="strip"><div class="sky">${img('scene-farm', 'bg')}</div>${hud(s)}
 <button type="button" class="hero" data-act="open:dress" aria-label="แต่งตัวและสัตว์เลี้ยง"><span class="one">${aura(heroAura(s))}${farmer(s.on)}</span>${s.on.pet ? `<span class="one">${aura(petAura(s))}${pet(s.on.pet, s.on.neck)}</span>` : ''}</button>
 <button type="button" class="home" data-act="open:up" aria-label="อัปเกรดบ้านและแปลง">${img('house-' + s.house)}</button>
-${s.at < s.rainUntil ? `<div class="rainy" aria-label="สปริงเกลอร์ทำงานอีก ${clock((s.rainUntil - s.at) / 1000)}">${img('item-rain')}<b>${clock((s.rainUntil - s.at) / 1000)}</b></div>` : ''}</div>`;
+${E.helperOn(s) ? img('helper', 'hand') : ''}${chips(s)}</div>`;
 }
 export function tickets(s) {
   return `<div class="tickets" id="tickets">${s.orders.map((o) => {
@@ -67,14 +75,14 @@ export function plotView(s, i) {
   return {
     cls: ripe ? 'ripe' : wet ? 'grow' : 'grow thirsty',
     html: `${soil}${img(st === 1 ? 'veg-sprout' : `veg-${p.k}-${st}`, 'veg')}${!ripe && !wet ? img('ui-drop', 'drop') : ''}${p.x2 ? '<span class="x2">x2</span>' : ''}${p.fed && !ripe ? img('item-fert', 'fed') : ''}${tag}`,
-    label: `แปลง ${i + 1} ${c.name} ${ripe ? 'เก็บได้' : 'อีก ' + clock(E.leftOf(s, p)) + (wet ? '' : ' ดินแห้ง')}`
+    label: `แปลง ${i + 1} ${c.name} ${ripe ? 'เก็บได้' : 'อีก ' + clock(E.leftOf(s, p), true) + (wet ? '' : ' ดินแห้ง')}`
   };
 }
 // โชว์เฉพาะแปลงที่มีกับช่องเปิดแปลงถัดไป 1 ช่อง แปลงจะได้ใหญ่เต็มจอ
 export function field(s, page, ui) {
   const to = Math.min(page * 12 + 12, s.plots.length + (s.plots.length < 24 ? 1 : 0));
   let h = '';
-  for (let i = page * 12; i < to; i++) { const v = plotView(s, i); h += `<button type="button" class="plot ${v.cls}" data-plot="${i}" aria-label="${v.label}">${v.html}</button>`; }
+  for (let i = page * 12; i < to; i++) { const v = plotView(s, i); h += `<button type="button" class="plot ${v.cls}" data-plot="${i}" aria-label="${v.label}"${!s.plots[i] && s.tut < TUTOR.length ? ' style="visibility:hidden"' : ''}>${v.html}</button>`; } // ระหว่างสอนเล่นซ่อนช่องเปิดแปลงไว้ก่อน ป้ายสอนทับอยู่
   return `<div class="field"><div class="ground"></div><div class="grid" id="grid">${h}</div><div class="say ${ui.sayOn ? '' : 'off'}" id="say" role="status" aria-live="polite">${esc(ui.msg)}</div></div>`;
 }
 const seedTime = (t) => (t < 60 ? t + ' วิ' : t < 3600 ? t / 60 + ' นาที' : t / 3600 + ' ชม.');
@@ -100,7 +108,7 @@ export function dock(s, ui) {
   const two = D.HOUSES[s.house - 1].plots > 12, other = s.plots.some((p, i) => Math.floor(i / 12) !== ui.page && E.isRipe(p));
   return `<div class="dock">
 ${ui.aim || !two ? row : `<div class="row">${row}<button type="button" class="flip" data-act="page" aria-label="ไปสวน ${2 - ui.page}${other ? ' มีผักพร้อมเก็บ' : ''}">สวน<b>${ui.page + 1}/2</b>${other ? '<i class="dot soft">!</i>' : ''}</button></div>`}
-<nav class="nav">${nav.map(([k, ic, t, b]) => `<button type="button" data-act="open:${k}" id="nav-${k}">${img(ic)}<span>${t}</span>${b}</button>`).join('')}</nav></div>`;
+<nav class="nav">${nav.map(([k, ic, t, b]) => `<button type="button" data-act="open:${k}${k === 'shop' && sellable ? ':sell' : ''}" id="nav-${k}">${img(ic)}<span>${t}</span>${b}</button>`).join('')}</nav></div>`;
 }
 
 // ---------- หน้าต่างเต็มจอ ----------
@@ -124,7 +132,7 @@ export function shop(s, ui) {
     const all = have.reduce((a, k) => a + (E.spare(s, k) ? E.priceOf(s, k, E.spare(s, k)) : 0), 0);
     body = have.length ? have.map((k) => {
       const free = E.spare(s, k), held = s.basket[k] - free;
-      return `<div class="card row"><span class="pic">${img('icon-' + k)}</span><div class="info"><h2>${D.CROPS[k].name}</h2><p>มี ${s.basket[k]} ${D.CROPS[k].unit}</p><p>${held ? `ออเดอร์ใช้ ${held}` : 'ไม่มีออเดอร์ต้องใช้'}</p></div><div class="two">${btn('sell:' + k + ':1', `<span>ขาย 1</span>${coin(E.priceOf(s, k))}`, 'gold')}${s.basket[k] > 1 ? btn('sell:' + k + ':' + s.basket[k], `<span>ขาย ${s.basket[k]}</span>${coin(E.priceOf(s, k, s.basket[k]))}`, 'white') : ''}</div></div>`;
+      return `<div class="card row"><span class="pic">${img('icon-' + k)}</span><div class="info"><h2>${D.CROPS[k].name}</h2><p>มี ${s.basket[k]} ${D.CROPS[k].unit}</p><p>${held ? `ลูกค้ารออยู่ ${held}` : 'ไม่มีใครสั่ง'}</p></div><div class="two">${btn('sell:' + k + ':1', `<span>ขาย 1</span>${coin(E.priceOf(s, k))}`, free ? 'gold' : 'white')}${s.basket[k] > 1 ? btn('sell:' + k + ':' + s.basket[k], `<span>ขาย ${s.basket[k]}</span>${coin(E.priceOf(s, k, s.basket[k]))}`, 'white') : ''}</div></div>`;
     }).join('') + `<p class="note">ส่งออเดอร์ได้เงินมากกว่าขายที่นี่</p>` : `<div class="blank">${img('item-tbasket')}<p>ตะกร้าว่าง<br>เก็บผักจากแปลงแล้วมาขายที่นี่</p></div>`;
     body += all ? `<div class="foot">${btn('sellall', `<span>ขายส่วนที่เหลือจากออเดอร์</span>${coin(all)}`, 'gold wide')}</div>` : '';
   } else {
@@ -138,7 +146,7 @@ export function shop(s, ui) {
 
 export function orders(s, ui) {
   const left = Math.max(0, D.DAILY_ORDERS - s.sent);
-  return `<section class="screen orders" aria-label="ออเดอร์">${head(s, ui.swap ? 'เลือกใบที่จะเปลี่ยน' : 'ออเดอร์', 'light')}<div class="scroll">
+  return `<section class="screen orders" aria-label="ออเดอร์">${head(s, ui.swap ? 'เปลี่ยนใบไหน' : 'ออเดอร์', 'light')}<div class="scroll">
 <div class="daily">${img('item-box')}<div><b>${s.gift ? 'รับของขวัญแล้ว พรุ่งนี้มีใหม่' : `วันนี้ส่งอีก ${left} ใบ รับไอเทมฟรี`}</b><span class="bar"><span style="width:${Math.min(100, (s.sent / D.DAILY_ORDERS) * 100)}%"></span></span></div></div>
 ${s.orders.map((o) => {
     const ok = E.canSend(s, o), who = D.PEOPLE[o.who];
@@ -157,12 +165,35 @@ export function bag(s) {
   }).join('')}</div>${btn('open:shop:item', any ? 'ซื้อไอเทมเพิ่ม' : 'ไปซื้อไอเทม', 'gold wide')}</section>`;
 }
 
+const X = '<button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button>';
+const pile = (got) => `<div class="pile">${D.CROP_KEYS.filter((k) => got[k]).map((k) => `<span aria-label="${D.CROPS[k].name} ${n(got[k])}">${img('icon-' + k)}<b>${n(got[k])}</b></span>`).join('')}</div>`;
+export function book(s) {
+  const today = D.CROP_KEYS.reduce((a, k) => a + (s.today[k] || 0), 0);
+  return `<section class="sheet book" aria-label="สมุดเก็บเกี่ยว"><header><h1 class="ic">${img('item-book')}สมุดเก็บเกี่ยว</h1>${X}</header>
+<div class="sum">${[[today, 'วันนี้เก็บได้'], [s.total.harvest, 'เก็บไปทั้งหมด'], [basketOf(s), 'อยู่ในตะกร้า']].map(([v, t]) => `<div><b>${n(v)}</b><small>${t}</small></div>`).join('')}</div>
+<div class="crops">${D.CROP_KEYS.map((k) => {
+    const c = D.CROPS[k], star = E.masterOf(s, k);
+    if (c.lv > s.level) return `<div class="crop shut">${img('icon-' + k)}<div><h2>${c.name}</h2><p>ปลดล็อกเลเวล ${c.lv}</p></div></div>`;
+    return `<div class="crop">${img('icon-' + k)}<div><h2>${c.name}</h2><p>เก็บแล้ว <b>${n(s.grown[k] || 0)}</b></p><p>วันนี้ ${n(s.today[k] || 0)}</p><span class="stars" role="img" aria-label="ชำนาญ ${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span></div></div>`;
+  }).join('')}</div>${basketOf(s) ? btn('open:shop:sell', 'ไปขายผักในตะกร้า', 'gold wide') : ''}</section>`;
+}
+export function helper(s) {
+  const on = E.helperOn(s), h = s.helper, cap = E.helperCap(s), cost = E.helperCost(s), seeds = D.CROP_KEYS.some((k) => s.seeds[k]);
+  return `<section class="sheet hire" aria-label="คนสวนรายวัน"><header><h1>คนสวนรายวัน</h1>${X}</header>
+<div class="look"><span class="pose">${img('helper')}</span><div>${on
+    ? `<p class="left">${D.HELPER.name}ทำงานอยู่</p><p>เหลืออีก ${clock((h.until - s.at) / 1000, true)}</p><span class="bar"><span style="width:${((h.cap - h.left) / h.cap) * 100}%"></span></span><p>เก็บให้แล้ว ${h.cap - h.left} จาก ${h.cap} แปลง</p>`
+    : `<p class="left">จ้าง${D.HELPER.name} 1 วัน</p><p>เก็บผักที่โตแล้ว รดน้ำ และปลูกซ้ำให้ แม้ปิดเกมไว้</p><p>เก็บได้วันละ ${cap} แปลง</p>`}</div></div>
+${h && Object.keys(h.got).length ? `<h2>${on ? 'เก็บให้แล้ว' : 'รอบที่แล้วเก็บให้'}</h2>${pile(h.got)}` : ''}
+<h2>เมล็ดที่ใช้ปลูกซ้ำ</h2>${seeds ? pile(s.seeds) : '<p>ไม่มีเมล็ดเหลือ เก็บแล้วแปลงจะว่าง</p>'}
+<div class="pair">${btn('open:shop:seed', 'ซื้อเมล็ดเพิ่ม', 'white')}${on ? btn('close', 'ตกลง', 'gold') : btn('hire', `<span>จ้าง</span>${coin(cost)}`, 'gold', s.coins < cost ? 'data-poor' : '')}</div></section>`;
+}
+
 export function plotSheet(s, i) {
   const p = s.plots[i], c = p.k ? D.CROPS[p.k] : null, ripe = E.isRipe(p), wet = E.isWet(s, p);
   const next = D.SOILS[p.lv];
   const use = (k, off, why) => `<button type="button" class="mini-it r-${D.ITEMS[k].rank}" data-act="aim:${k}" ${s.items[k] && !off ? '' : 'disabled'}>${img('item-' + k)}<span><b>${D.ITEMS[k].name}</b><small>${off ? why : s.items[k] ? 'มี ' + s.items[k] : 'ยังไม่มี'}</small></span></button>`;
   return `<section class="sheet plotinfo" aria-label="ข้อมูลแปลง"><header><h1>${c ? c.name : 'แปลงว่าง'} <small>แปลงที่ ${i + 1}</small></h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
-<div class="look"><span class="big">${img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil')}${c ? img(E.stageOf(p) === 1 ? 'veg-sprout' : `veg-${p.k}-${E.stageOf(p)}`, 'veg') : ''}</span><div>${c ? `<p class="left">${ripe ? 'เก็บได้แล้ว' : 'อีก ' + clock(E.leftOf(s, p))}</p><span class="bar"><span style="width:${(p.done / c.time) * 100}%"></span></span>${ripe ? '' : '<p>ปิดเกมไว้ ผักก็โตต่อ</p>'}` : ''}<p>${D.SOILS[p.lv - 1].name} ขั้น ${p.lv}/4</p><p>${p.lv > 1 ? D.SOILS.slice(1, p.lv).map((q) => q.does.replace('ผัก', '')).join(' · ') : 'ยังไม่มีโบนัส'}</p></div></div>
+<div class="look"><span class="big">${img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil')}${c ? img(E.stageOf(p) === 1 ? 'veg-sprout' : `veg-${p.k}-${E.stageOf(p)}`, 'veg') : ''}</span><div>${c ? `<p class="left">${ripe ? 'เก็บได้แล้ว' : 'อีก ' + clock(E.leftOf(s, p)).replace(/:\d\d$/, '$& นาที')}</p><span class="bar"><span style="width:${(p.done / c.time) * 100}%"></span></span>${ripe ? '' : '<p>ปิดเกมไว้ ผักก็โตต่อ</p>'}` : ''}<p>${D.SOILS[p.lv - 1].name} ขั้น ${p.lv}/4</p><p>${p.lv > 1 ? D.SOILS.slice(1, p.lv).map((q) => q.does.replace('ผัก', '')).join(' · ') : 'ยังไม่มีโบนัส'}</p></div></div>
 ${c && !ripe ? `<div class="pair">${use('fert', p.fed, 'ใส่แล้วรอบนี้')}${use('giant', p.x2, 'ใช้แล้วรอบนี้')}</div>` : ''}
 ${next ? btn('soil:' + i, `<span>อัปเป็น${next.name}<small>${next.does}</small></span>${coin(next.cost)}`, 'gold wide', s.coins < next.cost ? 'data-poor' : '') : '<p class="note">แปลงนี้ดีที่สุดแล้ว</p>'}</section>`;
 }
@@ -176,6 +207,7 @@ export function upgrade(s) {
   return `<section class="screen up" aria-label="อัปเกรด">${head(s, 'อัปเกรด')}<div class="view">${img('scene-hero', 'bg')}${img('house-' + s.house, 'hs')}</div><div class="scroll">
 <div class="card"><div class="ln"><h2>${h.name}</h2><span>บ้านขั้น ${s.house}/4</span></div><p>${next ? `ขั้นต่อไป ${next.name} มีแปลงได้ ${next.plots} แปลง` : 'บ้านสวยที่สุดแล้ว มีแปลงได้ครบ 24 แปลง'}</p>${next ? btn('house', `<span>อัปเกรดบ้าน</span>${coin(next.cost)}`, 'gold wide', s.coins < next.cost ? 'data-poor' : '') : ''}</div>
 <div class="card"><div class="ln"><h2>จำนวนแปลง</h2><span>${s.plots.length}/${h.plots}</span></div>${more ? `<p>เพิ่มพื้นที่ปลูกอีก 1 แปลง</p>${btn('plot', `<span>เปิดแปลงใหม่</span>${coin(cost)}`, 'gold wide', s.coins < cost ? 'data-poor' : '')}` : `<p>${next ? 'เต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม' : 'เปิดครบทุกแปลงแล้ว'}</p>`}</div>
+<div class="card hirecard">${img('item-helper')}<div><h2>คนสวนรายวัน</h2><p>${s.level < D.HELPER.lv ? `จ้างได้เมื่อถึงเลเวล ${D.HELPER.lv}` : E.helperOn(s) ? `เหลืออีก ${clock((s.helper.until - s.at) / 1000, true)}` : 'ช่วยเก็บและปลูกซ้ำทั้งวัน'}</p></div>${s.level < D.HELPER.lv ? '' : btn('open:helper', E.helperOn(s) ? 'ดูงาน' : 'จ้าง', 'white')}</div>
 <div class="card"><div class="ln"><h2>คุณภาพดิน</h2><span>ดีสุดแล้ว ${lv[3]}/${s.plots.length}</span></div><div class="soils">${D.SOILS.map((q, i) => `<div>${img(`plot-${i + 1}-${i ? 'wet' : 'dry'}`)}<b>${lv[i]} แปลง</b><small>${i ? q.does.replace('ผัก', '') : q.name}</small></div>`).join('')}</div>${nl ? btn('soil:' + low, `<span>อัปแปลงที่ ${low + 1} เป็น${nl.name}</span>${coin(nl.cost)}`, 'gold wide', s.coins < nl.cost ? 'data-poor' : '') : '<p>ทุกแปลงดีที่สุดแล้ว</p>'}</div></div></section>`;
 }
 
@@ -187,7 +219,8 @@ export function dress(s, ui) {
   const cells = D.SLOT_KEYS.map((slot) => D.RANKS.map((rank, r) => {
     const star = s.own[slot + r], have = star !== undefined, on = s.on[slot] === r + 1, st = E.statOf(slot, r);
     const v = E.powerOf(slot, r, star);
-    return `<button type="button" class="cell r-${rank} ${have ? '' : 'shut'} ${on ? 'on' : ''}" data-act="wear:${slot}:${r}" aria-pressed="${on}" aria-label="${D.SLOTS[slot].names[r]} ระดับ ${rank} ${D.STATS[st].name} +${v}% ${have ? (on ? 'ใส่อยู่' : 'มีแล้ว') : 'ยังไม่มี'}">${have && r >= 2 ? aura(rank, '', true) : ''}<span class="gp">${gear(slot, r)}</span><span class="pw">${img('stat-' + st)}+${v}</span>${star && !(ui.news.has(slot + r) && !on) ? `<span class="st"><i>${STAR}</i>${star}</span>` : ''}${ui.news.has(slot + r) && !on ? '<i class="nw">ใหม่</i>' : ''}${on ? '<span class="ck"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1.500 5L4.500 8L10.500 1.500"/></svg></span>' : have ? '' : img('item-lock', 'lk')}</button>`;
+    const fresh = have && !on && ui.news.has(slot + r), idle = have && !s.on[slot] && (slot !== 'neck' || s.on.pet); // idle = มีของแต่ช่องนี้ยังไม่ได้ใส่อะไร
+    return `<button type="button" class="cell r-${rank} ${have ? '' : 'shut'} ${on ? 'on' : ''}" data-act="wear:${slot}:${r}" aria-pressed="${on}" aria-label="${D.SLOTS[slot].names[r]} ระดับ ${rank} ${D.STATS[st].name} +${v}% ${have ? (on ? 'ใส่อยู่' : 'มีแล้ว') : 'ยังไม่มี'}">${have && r >= 2 ? aura(rank, '', true) : ''}<span class="gp">${gear(slot, r)}</span><span class="pw">${img('stat-' + st)}+${v}</span>${star && !fresh ? `<span class="st"><i>${STAR}</i>${star}</span>` : ''}${fresh ? '<i class="nw">ใหม่</i>' : ''}${on ? '<span class="ck"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1.500 5L4.500 8L10.500 1.500"/></svg></span>' : idle ? '<span class="ck" style="background:var(--gold)">!</span>' : have ? '' : img('item-lock', 'lk')}</button>`;
   }).join('')).join('');
   return `<section class="screen dress" aria-label="แต่งตัว">${head(s, 'แต่งตัว', 'violet').replace(/<div class="pill money">.*?<\/div>/, '<button type="button" class="pill best" data-act="best">ใส่ชุดดีสุด</button>')}<div class="stage">${img('scene-room', 'bg')}${aura(heroAura(s), 'a1')}${farmer(s.on)}${aura(petAura(s), 'a2')}${pet(s.on.pet, s.on.neck)}<button type="button" class="goegg" data-act="open:draw">${img('item-egg')}<span>สุ่มของ</span>${E.freeDraw(s) ? '<i class="dot">ฟรี</i>' : ''}</button></div>
 <p class="tip" role="status">${esc(ui.tip || (E.freeDraw(s) ? 'วันนี้สุ่มฟรีได้ 1 ครั้ง แตะ “สุ่มของ” เลย' : bare.length ? `มี${bare.join(' ')} รออยู่ แตะรูปเพื่อใส่` : 'แตะรูปเพื่อใส่ แตะซ้ำเพื่อถอด'))}</p>
@@ -219,9 +252,10 @@ export const askPlot = (s) => { const c = D.plotCost(s.plots.length + 1); return
 export const mastered = (k, star) => `<section class="modal" role="dialog" aria-label="ได้ดาวชำนาญ">${aura('A', 'mid')}<p class="big">ชำนาญ${D.CROPS[k].name}</p><span class="gift">${img('icon-' + k)}</span><span class="stars lg" role="img" aria-label="${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span><p>ขาย${D.CROPS[k].name}ได้แพงขึ้น ${star * D.MASTER_PLUS}%</p>${btn('close', 'เยี่ยมเลย', 'gold wide')}</section>`;
 export function levelUp(u) {
   const c = u.crop && D.CROPS[u.crop], next = D.CROPS[D.CROP_KEYS.find((k) => D.CROPS[k].lv > u.level)];
-  return `<section class="modal lvup" role="dialog" aria-label="เลเวลอัป">${aura('S', 'mid')}<p class="big">เลเวล ${u.level}</p>${c ? `<span class="gift">${img('icon-' + u.crop)}</span><h1>ปลูก${c.name}ได้แล้ว</h1><p>โตใน ${longClock(c.time)} ขายได้${c.unit}ละ ${n(c.sell)}</p>` : `<span class="gift">${img('item-box')}</span><h1>เก่งมาก</h1>${next ? `<p>ถึงเลเวล ${next.lv} ปลูก${next.name}ได้</p>` : ''}`}<div class="loot">${coin('+' + u.coins)}<span>${img('item-' + u.item)}<b>${D.ITEMS[u.item].name} +1</b></span></div>${u.level < 4 ? `<p class="note">${D.ITEMS[u.item].name} ${D.ITEMS[u.item].does}<br>กดใช้ได้ที่ปุ่ม “ไอเทม”</p>` : ''}${btn('close', 'รับเลย', 'gold wide')}</section>`;
+  return `<section class="modal lvup" role="dialog" aria-label="เลเวลอัป">${aura('S', 'mid')}<p class="big">เลเวล ${u.level}</p>${c ? `<span class="gift">${img('icon-' + u.crop)}</span><h1>ปลูก${c.name}ได้แล้ว</h1><p>โตใน ${longClock(c.time)} ขายได้${c.unit}ละ ${n(c.sell)}</p>` : `<span class="gift">${img('item-box')}</span><h1>เก่งมาก</h1>${next ? `<p>ถึงเลเวล ${next.lv} ปลูก${next.name}ได้</p>` : ''}`}<div class="loot">${coin('+' + u.coins)}<span>${img('item-' + u.item)}<b>${D.ITEMS[u.item].name} +1</b></span></div>${u.level === D.HELPER.lv ? '<p class="note"><b>จ้างคนสวนมาช่วยเก็บผักได้แล้ว</b><br>แตะรูปคนสวนมุมซ้ายบน</p>' : u.level < 4 ? `<p class="note">${D.ITEMS[u.item].name} ${D.ITEMS[u.item].does}<br>กดใช้ได้ที่ปุ่ม “ไอเทม”</p>` : ''}${btn('close', 'รับเลย', 'gold wide')}</section>`;
 }
 export const welcome = (r) => `<section class="modal" role="dialog" aria-label="ยินดีต้อนรับกลับ"><span class="gift">${img('item-tbasket')}</span><h1>กลับมาแล้ว</h1><p>ระหว่างที่ไม่อยู่<br>มีผักโตพร้อมเก็บ ${r.ripe} แปลง</p>${btn('close', 'ไปเก็บผัก', 'gold wide')}</section>`;
+export const helped = (s, got) => `<section class="modal" role="dialog" aria-label="คนสวนเก็บผักให้แล้ว"><span class="gift face">${img('face-h')}</span><h1>${D.HELPER.name}เก็บผักให้แล้ว</h1>${pile(got)}<p>${E.helperOn(s) ? `ยังทำงานต่ออีก ${clock((s.helper.until - s.at) / 1000, true)}` : 'หมดรอบจ้างแล้ว จ้างใหม่ได้เลย'}</p>${btn('close', 'ขอบคุณลุง', 'gold wide')}</section>`;
 export const giftBox = (k) => `<section class="modal" role="dialog" aria-label="ของขวัญประจำวัน">${D.ITEMS[k].rank === 'A' || D.ITEMS[k].rank === 'S' ? aura(D.ITEMS[k].rank, 'mid') : ''}<span class="gift">${img('item-' + k)}</span><h1>ส่งครบ 3 ใบแล้ว</h1><p>ได้${D.ITEMS[k].name} 1 ชิ้น<br>${D.ITEMS[k].does}</p><p class="note">พรุ่งนี้ส่งครบ 3 ใบ รับได้อีก</p>${btn('close', 'รับเลย', 'gold wide')}</section>`;
 export const profile = (s) => { const next = D.CROPS[D.CROP_KEYS.find((k) => D.CROPS[k].lv > s.level)]; return `<section class="modal" role="dialog" aria-label="สรุปฟาร์ม"><p class="big">เลเวล ${s.level}</p><p>อีก ${D.xpNeed(s.level) - s.xp} XP ถึงเลเวล ${s.level + 1}</p><dl>${next ? `<div><dt>ปลูก${next.name}ได้</dt><dd>เลเวล ${next.lv}</dd></div>` : ''}<div><dt>เก็บผักแล้ว</dt><dd>${n(s.total.harvest)}</dd></div><div><dt>ส่งออเดอร์แล้ว</dt><dd>${n(s.total.orders)}</dd></div><div><dt>เงินที่หาได้</dt><dd>${n(s.total.earned)}</dd></div><div><dt>ของสะสม</dt><dd>${Object.keys(s.own).length}/25</dd></div></dl>${btn('close', 'ปิด', 'gold wide')}</section>`; };
 const HELP = [
@@ -235,7 +269,7 @@ const HELP = [
 // ui.canBuzz เป็น false บน iPhone เพราะ Safari สั่นไม่ได้ ใช้เลือกข้อความเรื่องเซฟด้วย
 export const settings = (s, ui) => `<section class="sheet set" aria-label="ตั้งค่า"><header><h1>ตั้งค่า</h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
 <div class="opt"><span>เสียง</span>${btn('flip:sound', s.set.sound ? 'เปิด' : 'ปิด', s.set.sound ? 'green' : 'white', `aria-pressed="${s.set.sound}"`)}</div>${ui.canBuzz ? `<div class="opt"><span>สั่นตอนเก็บผัก</span>${btn('flip:buzz', s.set.buzz ? 'เปิด' : 'ปิด', s.set.buzz ? 'green' : 'white', `aria-pressed="${s.set.buzz}"`)}</div>` : ''}
-<details><summary class="btn white wide">วิธีเล่น</summary>${HELP.map((t, i) => `<p style="margin:${i ? 6 : 13}px 4px 0">${t}</p>`).join('')}</details>
+<details><summary class="btn white wide" style="list-style:none;text-align:center">วิธีเล่น</summary>${HELP.map((t, i) => `<p style="margin:${i ? 6 : 13}px 4px 0">${t}</p>`).join('')}</details>
 <h2>สำรองเซฟ</h2><p>เซฟอยู่ในเครื่องนี้เท่านั้น คัดลอกรหัสเก็บไว้ เผื่อเปลี่ยนเครื่องหรือเซฟหาย${ui.canBuzz ? '' : '<br>ไอคอนบนหน้าจอโฮมของ iPhone ใช้เซฟแยกจาก Safari ย้ายได้ด้วยรหัสนี้'}</p>${btn('copy', 'คัดลอกรหัสเซฟ', 'gold wide')}
 <label for="code">วางรหัสเซฟเพื่อกู้คืน</label><textarea id="code" rows="2" spellcheck="false" autocomplete="off"></textarea>${btn('restore', 'กู้เซฟจากรหัส', 'white wide')}
 <p class="msg" role="status">${esc(ui.note || '')}</p>${btn('reset', ui.sure ? 'แตะอีกครั้งเพื่อลบเซฟทั้งหมด' : 'เริ่มเกมใหม่', 'red wide')}<p class="note">สุ่มของใช้เหรียญในเกมเท่านั้น ไม่มีการเติมเงิน<br>เวอร์ชัน ${D.VERSION}</p></section>`;

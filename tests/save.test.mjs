@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../dist/data.mjs';
 import * as E from '../dist/engine.mjs';
-import { revive, toCode, fromCode, KEY } from '../dist/save.mjs';
+import * as S from '../dist/save.mjs';
+const { revive, toCode, fromCode, KEY } = S;
 
 const T0 = Date.UTC(2026, 11, 24, 5);
 const sample = () => { const s = E.newState(T0); s.tut = 99; s.coins = 500; E.plant(s, 0, 'bung'); E.water(s, 0); s.own.pet4 = 2; s.on.pet = 5; s.basket.bung = 4; return s; };
@@ -31,3 +32,161 @@ test('เซฟเพี้ยนไม่ทำให้เกมพัง', ()
   E.advance(s, T0 + 1000);
 });
 test('ชื่อคีย์เซฟแยกเฉพาะเกมนี้', () => assert.match(KEY, /^veggie-farm:/));
+
+// ---------- เซฟเพี้ยน ----------
+const rng = (seed = 1) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+const plain = (o) => JSON.parse(JSON.stringify(o));
+function rich() { // เซฟช่วงท้ายเกมที่ทุกฟิลด์มีค่า
+  const s = E.newState(T0, rng(5));
+  Object.assign(s, { tut: 99, level: 23, xp: 40, coins: 5000, house: 4, sent: 2, gift: true, rainUntil: T0 + 9e5, freeDay: s.day });
+  s.plots = Array.from({ length: 24 }, (_, i) => { const k = D.CROP_KEYS[i % 8]; return { lv: 1 + (i % 4), k, done: D.CROPS[k].time * [1, 0.6, 0.3][i % 3], wet: true, fed: i % 2 === 0, x2: i % 3 === 0 }; });
+  for (const k of D.CROP_KEYS) { s.seeds[k] = 8; s.basket[k] = 14; s.grown[k] = 33; s.today[k] = 3; }
+  for (const k of D.ITEM_KEYS) { s.items[k] = 5; s.bought[k] = 1; }
+  s.orders = [1, 2, 3].map((id) => ({ ...E.makeOrder(s, rng(id)), id })); s.orderId = 9;
+  for (const slot of D.SLOT_KEYS) for (let r = 0; r < 5; r++) s.own[slot + r] = r % 4;
+  for (const slot of D.SLOT_KEYS) s.on[slot] = 5;
+  for (const m in s.pity) { s.pity[m] = { a: 4, ss: 33 }; s.pulls[m] = 21; }
+  for (const k in s.total) s.total[k] = 77;
+  s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 } };
+  s.set = { sound: false, buzz: false };
+  return s;
+}
+test('ทุกฟิลด์ในเซฟอยู่ครบหลังบันทึก โหลด และย้ายเครื่อง', () => {
+  const s = rich(), start = E.newState(T0, rng(1));
+  for (const k of Object.keys(start)) if (k !== 'v' && k !== 'at' && k !== 'day') assert.notDeepEqual(s[k], start[k], 'ข้อมูลทดสอบต้องตั้งค่า ' + k + ' ให้ต่างจากค่าเริ่มต้น');
+  assert.deepEqual(revive(plain(s), T0), s);
+  assert.deepEqual(fromCode(toCode(s), T0), s);
+});
+test('ชื่อที่ซ่อนอยู่ในทุก object ผักซ้ำในใบเดียว และเลขใบซ้ำ ไม่ทำให้เซฟหายหรือค่าติดลบ', () => {
+  for (const bad of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    const a = plain(rich()); a.plots[0].k = bad; a.orders[0].who = bad; a.orders[1].need[0].k = bad;
+    const s = revive(a, T0, rng(2));
+    assert.equal(s.level, 23, 'เซฟต้องไม่หายทั้งก้อน');
+    assert.equal(s.plots[0].k, null);
+    assert.equal(s.orders.length, 3);
+    assert.deepEqual(s.orders[0], rich().orders[2], 'ใบที่ดียังอยู่');
+  }
+  const b = plain(rich()); b.basket = { bung: 5 }; b.orders[0].need = [{ k: 'bung', n: 5 }, { k: 'bung', n: 5 }]; for (const o of b.orders) o.id = 1;
+  const s = revive(b, T0);
+  assert.equal(new Set(s.orders.map((o) => o.id)).size, 3);
+  E.send(s, s.orders[0].id);
+  assert.equal(s.basket.bung, 0);
+});
+test('แปลงที่มีอยู่แล้วเข้าถึงได้ครบแม้ขั้นบ้านหายไปจากเซฟ และชุดเริ่มต้นไม่หาย', () => {
+  const a = plain(rich()); delete a.house; delete a.own; delete a.grown;
+  const s = revive(a, T0);
+  assert.ok(D.HOUSES[s.house - 1].plots >= s.plots.length);
+  assert.deepEqual(s.own, E.newState(T0).own);
+  assert.deepEqual(s.grown, {}, 'เซฟรุ่นเก่าที่ยังไม่มีสมุดนับ');
+});
+test('สุ่มใส่ค่าประหลาดลงทุกฟิลด์ 3,000 เซฟ: เปิดได้ เล่นต่อได้ ไม่มี NaN ไม่ติดลบ ออเดอร์ 3 ใบ', () => {
+  const r = rng(99), pick = (l) => l[Math.floor(r() * l.length)];
+  const bad = () => pick([null, true, 0, -1, -5e9, 1e308, 0.5, '', '12', 'NaN', '<img src=x onerror=1>', 'constructor', '__proto__', [], {}, [null], ['bung'], undefined]);
+  const paths = []; (function walk(o, p) { for (const k in o) { paths.push([...p, k]); if (o[k] && typeof o[k] === 'object') walk(o[k], [...p, k]); } })(rich(), []);
+  const check = (o, at) => { for (const k in o) { if (typeof o[k] === 'number') assert.ok(Number.isFinite(o[k]) && o[k] >= 0, `${at}.${k} = ${o[k]}`); else if (o[k] && typeof o[k] === 'object') check(o[k], at + '.' + k); else assert.doesNotMatch(String(o[k]), /</); } };
+  for (let i = 0; i < 3000; i++) {
+    const raw = plain(rich());
+    for (let j = 0; j < 1 + r() * 6; j++) { const p = pick(paths).filter((k) => k !== 'v'); let o = raw; for (const k of p.slice(0, -1)) o = o && typeof o === 'object' ? o[k] : null; if (p.length && o && typeof o === 'object') o[p.at(-1)] = bad(); }
+    const s = revive(plain(raw), T0, r);
+    E.advance(s, T0 + 5000, r); E.harvest(s, 0, r); E.sellSpare(s); for (const o of [...s.orders]) E.send(s, o.id, r); E.draw(s, 'box', 1);
+    assert.equal(s.orders.length, 3);
+    check(s, 's');
+  }
+});
+
+// ---------- รหัสเซฟ ----------
+const oldSum = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const oldCode = (raw) => { const b = btoa(JSON.stringify(raw)); return 'VF1.' + oldSum(b) + '.' + b; };
+const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper']) delete a[k]; return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
+test('รหัส VF1 ของรุ่นแรกยังกู้ได้ กู้กี่ครั้งก็ได้ผลสุ่มเดิม แต่ปลอม VF1 ใส่ seed เองไม่ได้', () => {
+  const c = oldCode(old()), a = fromCode(c, T0), b = fromCode(c, T0);
+  assert.equal(a.level, 23);
+  assert.deepEqual(a.own, rich().own);
+  assert.equal(a.seed, b.seed);
+  assert.deepEqual(E.draw(a, 'egg', 10).got, E.draw(b, 'egg', 10).got);
+  assert.equal(fromCode(oldCode({ ...old(), seed: 5 }), T0), null);
+});
+test('รหัสที่ผ่านแอปแชตมายังใช้ได้ แก้แม้แต่ตัวเดียวใช้ไม่ได้', () => {
+  const s = rich(), c = toCode(s), every = (n, j) => c.match(new RegExp(`.{1,${n}}`, 'g')).join(j);
+  for (const t of [every(60, '\n'), every(76, '\r\n'), every(40, ' '), '\u200b' + every(99, '\u200b') + '\u2060', 'รหัสเซฟของฉัน: ' + c, '“' + c + '”']) assert.deepEqual(fromCode(t, T0), s);
+  for (const i of [5, 60, 900, c.length - 9]) assert.equal(fromCode(c.slice(0, i) + (c[i] === 'A' ? 'B' : 'A') + c.slice(i + 1), T0), null);
+  const [, , body] = c.split('.'), rich2 = btoa(atob(body).replace('"coins":5000', '"coins":9999'));
+  assert.equal(fromCode(c.replace(body, rich2), T0), null, 'แก้เหรียญในรหัส');
+});
+
+// ---------- ที่เก็บในเครื่อง ----------
+const box = new Map(), BAK = KEY + ':bak', BROKEN = KEY + ':broken';
+let full = false;
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (box.has(k) ? box.get(k) : null), setItem: (k, v) => { if (full) throw new Error('เต็ม'); box.set(k, String(v)); }, removeItem: (k) => { box.delete(k); } } });
+const fresh = () => { box.clear(); full = false; S.wipe(); };
+const step = (s, coins) => { s.coins = coins; assert.ok(S.save(s)); };
+test('เซฟดิบของรุ่น 0.1.0-0.1.1 เปิดได้ครบ แปลงเป็นแบบมีลายเซ็น และเก็บข้อความเดิมไว้', () => {
+  fresh();
+  const raw = JSON.stringify(old());
+  box.set(KEY, raw);
+  const s = S.load(T0);
+  assert.equal(S.trouble, '');
+  for (const k of ['coins', 'level', 'xp', 'plots', 'seeds', 'basket', 'grown', 'items', 'house', 'orders', 'own', 'on', 'pity', 'total', 'set']) assert.deepEqual(s[k], rich()[k], k);
+  assert.ok(S.save(s));
+  assert.match(box.get(KEY), /^VF2\./);
+  assert.equal(box.get(BROKEN), raw);
+  assert.deepEqual(S.load(T0), s);
+});
+test('แก้ตัวเลขในเซฟแล้วไม่ผ่าน ใช้ชุดสำรองที่ถูกต้องก่อนหน้า ตัดครึ่งก็เช่นกัน', () => {
+  for (const break_ of [(t) => t.replace('"coins":300', '"coins":999999'), (t) => t.slice(0, t.length / 2), (t) => JSON.stringify({ ...JSON.parse(t.slice(t.indexOf('{'))), coins: 999999 }), () => 'มั่ว']) {
+    fresh();
+    const s = rich(); step(s, 100); step(s, 200); step(s, 300);
+    box.set(KEY, break_(box.get(KEY)));
+    const got = S.load(T0);
+    assert.equal(got.coins, 200);
+    assert.equal(S.trouble, 'bak');
+    step(got, 201); // เล่นต่อแล้วเซฟกลับมาดีทั้งสองชุด
+    assert.equal(S.load(T0).coins, 201);
+    assert.equal(S.trouble, '');
+  }
+});
+test('ไม่มีชุดสำรองที่ผ่าน: เปิดตัวหลักแบบกรองค่า อ่านไม่ออกเลยถึงเริ่มใหม่ และไม่ทิ้งข้อความเดิม', () => {
+  fresh();
+  step(rich(), 300); box.delete(BAK); box.set(KEY, box.get(KEY).replace('"coins":300', '"coins":-7'));
+  assert.equal(S.load(T0).coins, 0);
+  fresh(); box.set(KEY, 'VF2.abc.{"v":1,"coi'); box.set(BAK, 'พัง');
+  assert.equal(S.load(T0), null);
+  assert.equal(S.trouble, 'lost');
+  assert.equal(box.get(BROKEN), 'VF2.abc.{"v":1,"coi');
+  fresh(); step(rich(), 300); box.delete(KEY);
+  assert.equal(S.load(T0).coins, 300, 'ตัวหลักหาย ใช้ชุดสำรอง');
+});
+test('แท็บรุ่นเก่าที่ยังเปิดค้างเขียนเซฟดิบทับ: เล่นไปไกลกว่าใช้ของแท็บนั้น ถ้าเก่ากว่าใช้ของเรา', () => {
+  for (const [more, coins] of [[1, 777], [-1, 300]]) {
+    fresh();
+    step(rich(), 300);
+    const raw = { ...old(), coins: 777 }; raw.total = { ...raw.total, harvest: raw.total.harvest + more };
+    box.set(KEY, JSON.stringify(raw));
+    const s = S.load(T0);
+    assert.equal(s.coins, coins);
+    assert.equal(s.seed, rich().seed, 'ผลสุ่มยังล็อกอยู่');
+  }
+});
+test('เปิดสองแท็บ: แท็บเก่ารับเซฟของแท็บใหม่ ไม่เห็นของตัวเองเป็นของแปลก และไม่รับเซฟที่ถูกแก้', async () => {
+  fresh();
+  const B = await import('../dist/save.mjs?tab=2'), s = rich();
+  step(s, 100);
+  assert.equal(S.fresher(T0), null, 'เซฟที่เพิ่งเขียนเอง');
+  const b = B.load(T0); b.coins = 150; assert.ok(B.save(b));
+  assert.equal(S.fresher(T0).coins, 150);
+  assert.equal(S.fresher(T0), null, 'รับครั้งเดียว');
+  box.set(KEY, box.get(KEY).replace('"coins":150', '"coins":15000'));
+  assert.equal(S.fresher(T0), null);
+});
+test('ที่เก็บเต็ม ถูกปิด หรือไม่มี: เกมไม่พัง แค่บอกว่าบันทึกไม่ได้', () => {
+  fresh(); full = true;
+  assert.equal(S.save(rich()), false);
+  full = false;
+  assert.equal(S.save(rich()), true);
+  const keep = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  for (const d of [{ get() { throw new Error('ปิด'); } }, { value: null }]) {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, ...d });
+    assert.equal(S.load(T0), null); assert.equal(S.trouble, ''); assert.equal(S.save(rich()), false); assert.equal(S.lastAt(), 0); assert.equal(S.fresher(T0), null); S.wipe();
+  }
+  Object.defineProperty(globalThis, 'localStorage', keep);
+});

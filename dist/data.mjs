@@ -1,12 +1,12 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.1.2';
+export const VERSION = '0.2.0';
 
 const MIN = 60, HOUR = 3600;
 
 // time = วินาที, cost = ค่าเมล็ด, sell = ราคาขาย, lv = เลเวลที่ปลดล็อก
 export const CROPS = {
   bung: { name: 'ผักบุ้ง', unit: 'กำ', time: 30, cost: 5, sell: 9, xp: 1, lv: 1 },
-  kad: { name: 'ผักกาด', unit: 'หัว', time: 2 * MIN, cost: 12, sell: 22, xp: 3, lv: 2 },
+  kad: { name: 'ผักกาด', unit: 'หัว', time: MIN, cost: 12, sell: 22, xp: 3, lv: 2 },
   chili: { name: 'พริก', unit: 'ถุง', time: 5 * MIN, cost: 20, sell: 38, xp: 6, lv: 3 },
   tomato: { name: 'มะเขือเทศ', unit: 'ลูก', time: 10 * MIN, cost: 30, sell: 58, xp: 10, lv: 5 },
   corn: { name: 'ข้าวโพด', unit: 'ฝัก', time: 30 * MIN, cost: 50, sell: 95, xp: 18, lv: 7 },
@@ -19,6 +19,9 @@ export const CROP_KEYS = Object.keys(CROPS);
 // ความชำนาญ: เก็บผักชนิดเดิมครบจำนวนได้ดาว ดาวละ +5% ราคาขายของผักชนิดนั้น
 export const MASTER = { bung: [40, 250, 1200], kad: [30, 200, 900], chili: [30, 150, 700], tomato: [20, 120, 500], corn: [20, 100, 400], pumpkin: [15, 80, 350], eggplant: [15, 80, 350], melon: [15, 80, 350] };
 export const MASTER_PLUS = 5;
+
+// คนสวนรับจ้าง: จ้างครั้งละ 1 วัน เก็บได้ไม่เกิน rounds รอบต่อแปลง ค่าจ้างคิดเป็นส่วนหนึ่งของกำไรผักที่ดีที่สุดที่ปลดล็อก
+export const HELPER = { name: 'ลุงมี', lv: 3, hours: 24, rounds: 3, share: 0.25, least: 3 };
 
 export const START = { coins: 40, seeds: { bung: 6 }, plots: 6 };
 
@@ -79,7 +82,7 @@ export const SLOTS = {
 };
 export const SLOT_KEYS = Object.keys(SLOTS);
 export const MACHINES = {
-  egg: { name: 'ไข่สัตว์เลี้ยง', slots: ['pet'], about: 'สัตว์เลี้ยง 5 ตัว ตั้งแต่ rank C ถึง SS' },
+  egg: { name: 'ไข่สัตว์เลี้ยง', slots: ['pet'], about: 'สัตว์เลี้ยง 5 ตัว ตั้งแต่ระดับ C ถึง SS' },
   box: { name: 'กล่องแต่งตัว', slots: ['hat', 'shirt', 'shoes', 'neck'], about: 'หมวก ชุด รองเท้า และเครื่องประดับ 20 ชิ้น' }
 };
 

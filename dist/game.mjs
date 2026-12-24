@@ -8,9 +8,49 @@ import * as A from './audio.mjs';
 const $ = (q, el = document) => el.querySelector(q);
 const farm = $('#farm'), over = $('#over'), fx = $('#fx');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let s = S.load(Date.now());
+
+// ---------- เวลา ----------
+// ผักโตตามเวลาจริง: หายไปเกิน 5 นาทีหรือนาฬิกาเครื่องกระโดด ให้ถามเวลาเว็บก่อนค่อยเดินเวลา (รอไม่เกิน 1.2 วินาที) ออฟไลน์ใช้นาฬิกาเครื่อง
+const FAR = 5 * 60000;
+let skew = 0, seen = Date.now(), asking = false;
+const time = () => Date.now() + skew;
+const long = S.lastAt() > 0 && Math.abs(seen - S.lastAt()) > FAR;
+if (long) { skew = (await S.webSkew()) || 0; seen = Date.now(); }
+function pass() { // เดินเวลา คืน null ระหว่างรอคำตอบเวลาเว็บ
+  const t = Date.now(), jump = Math.abs(t - seen) > FAR;
+  seen = t;
+  if (jump && !asking) { asking = true; S.webSkew().then((k) => { if (k !== null) skew = k; seen = Date.now(); asking = false; wake(); }); }
+  return asking ? null : E.advance(s, time());
+}
+function greet(r) { // เล่าสิ่งที่เกิดระหว่างที่ไม่อยู่
+  if (r.away <= 90) return chores(r);
+  if (r.picked.length) {
+    const got = {};
+    for (const p of r.picked) got[p.k] = (got[p.k] || 0) + p.n;
+    queue.push({ html: V.helped(s, got), sound: 'win1' });
+    chores(r, true);
+  } else if (s.tut >= 5 && r.ripe > 0 && !ui.screen) queue.push({ html: V.welcome(r) });
+  if (!g) news();
+}
+function chores(r, quietly) { // งานที่คนสวนเพิ่งทำ
+  if (!r.picked.length) return;
+  if (!quietly) {
+    A.play('pick');
+    for (const { i, k, n } of r.picked.slice(0, 8)) { const el = plotEl(i); if (el && !ui.screen && !modal) { fly('icon-' + k, el, $('#basket')); floatText(el, '+' + n); } }
+  }
+  for (const p of r.picked) if (p.star) queue.push({ html: V.mastered(p.k, p.star), sound: 'win3' });
+  levels(r.ups); keep(1);
+  if (!g && !quietly) news();
+}
+function wake() { // กลับมาที่เกม
+  const r = pass();
+  if (r) greet(r);
+  render();
+}
+
+let s = S.load(time());
 const firstRun = !s;
-if (!s) s = E.newState(Date.now());
+if (!s) s = E.newState(time());
 
 const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator };
 const queue = [];
@@ -41,7 +81,7 @@ function overHtml() {
   if (x === 'dress') return V.dress(s, ui);
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
-  const sheet = x === 'bag' ? V.bag(s) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
@@ -67,9 +107,14 @@ function render() {
   farm.classList.toggle('aiming', !!ui.aim);
   paint(over, overHtml());
   over.classList.toggle('on', !!(modal || ui.screen));
+  if (!step && (modal || ui.screen)) { step = true; try { history.pushState({ farm: 1 }, ''); } catch { /* เบราว์เซอร์ไม่ให้เพิ่มประวัติ */ } }
   placeTutor();
   if (!modal && !ui.screen) showSeed();
 }
+
+// ปุ่มย้อนกลับของมือถือปิดหน้าต่างที่เปิดอยู่ก่อน ไม่พาออกจากเกมทันที
+let step = !!(history.state && history.state.farm);
+addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) return; if (!modal && ui.screen === 'draw') ACTS.open('dress'); else ACTS.close(); render(); });
 
 // ---------- สอนเล่น ----------
 function tutorStep() {
@@ -110,7 +155,7 @@ function hint() {
 const WHY = {
   coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
   none: () => 'ไม่มีของชิ้นนี้', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
-  nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
+  hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
 };
 function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
 function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = t; fx.replaceChildren(...[...fx.children].filter((c) => !c.classList.contains('toast')), el); setTimeout(() => el.remove(), 1900); }
@@ -146,14 +191,32 @@ function bump(el) { if (el && el.animate && !calm.matches) el.animate([{ transfo
 const buzz = (n) => { if (s.set.buzz && navigator.vibrate) try { navigator.vibrate(n); } catch { /* เครื่องไม่รองรับ */ } };
 
 // ---------- บันทึก ----------
-let canSave = true;
-function keep() { clearTimeout(saveT); saveT = setTimeout(flush, 250); }
-function flush() { clearTimeout(saveT); if (!S.save(s) && canSave) { canSave = false; toast('เครื่องนี้บันทึกเกมไม่ได้ เปิดในโหมดปกติแล้วลองใหม่'); } }
+// เขียนเฉพาะตอนมีอะไรเปลี่ยนจริง: 2 = คนเล่นทำ, 1 = เกมทำเอง (เช่นงานคนสวน) ซึ่งต้องไม่ทับแท็บที่คนกำลังเล่นอยู่
+let canSave = true, dirty = 0;
+function keep(by = 2) { dirty = Math.max(dirty, by); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
+function flush() {
+  clearTimeout(saveT);
+  if (dirty === 1) adopt();
+  if (!dirty) return;
+  if (S.save(s)) { dirty = 0; canSave = true; }
+  else if (canSave) { canSave = false; toast('เครื่องนี้บันทึกเกมไม่ได้ เปิดในโหมดปกติแล้วลองใหม่'); }
+}
+function adopt() { const k = S.fresher(time()); if (k) { s = k; dirty = 0; settle(); } } // แท็บอื่นเล่นไปไกลกว่า ใช้เซฟนั้นต่อ
+function settle() { // เซฟเปลี่ยนทั้งก้อน (แท็บอื่น กู้รหัส เริ่มใหม่) จัดหน้าจอให้เข้ากับเซฟนั้น
+  if (!E.unlocked(s).includes(ui.seed)) ui.seed = E.unlocked(s).at(-1);
+  if (D.HOUSES[s.house - 1].plots <= 12) ui.page = 0;
+  if (ui.screen === 'plot' && !s.plots[ui.plot]) ui.screen = '';
+  if (!s.items[ui.aim]) ui.aim = '';
+  for (const k of ui.news) if (s.own[k] === undefined) ui.news.delete(k);
+  A.setSound(s.set.sound);
+}
+addEventListener('storage', (e) => { if (e.key !== S.KEY) return; if (dirty === 2) flush(); else { adopt(); render(); } });
 
-function levels(ups) { for (const u of ups || []) { queue.push({ html: V.levelUp(u), sound: 'level' }); if (u.crop) { ui.seed = u.crop; seedAt = ''; } } }
+function levels(ups) { for (const u of ups || []) { queue.push({ html: V.levelUp(u), sound: 'level' }); if (u.crop && s.orders.some((o) => o.need.some((q) => q.k === u.crop))) { ui.seed = u.crop; seedAt = ''; } } }
 let seedAt = '';
 function showSeed() { // เลื่อนแถบเมล็ดให้เห็นชนิดที่เลือกอยู่
   const row = $('#seeds'), el = row && $('.on', row);
+  if (!row) seedAt = ''; // แถบเมล็ดถูกแทนด้วยแถบไอเทม กลับมาแล้วเลื่อนใหม่
   if (!el || seedAt === ui.seed) return;
   seedAt = ui.seed;
   row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
@@ -181,7 +244,7 @@ function onPlot(kind, i, first) {
     const now = performance.now();
     combo = now - comboAt < 900 ? combo + 1 : 0; comboAt = now;
     A.play('pick', combo); buzz(8);
-    for (let j = 0; j < Math.min(3, r.n); j++) setTimeout(() => fly('icon-' + r.k, plotEl(i), $(wanted ? `[data-order="${wanted.id}"]` : '#nav-shop')), j * 70);
+    for (let j = 0; j < Math.min(3, r.n); j++) setTimeout(() => fly('icon-' + r.k, plotEl(i), $(wanted ? `[data-order="${wanted.id}"]` : '#basket')), j * 70);
     floatText(el, `+${r.n}${r.lucky ? ' โชคดี!' : ''}`, r.lucky ? 'luck' : '');
     if (r.extra) floatText($('#money'), '+' + r.extra, 'gold');
     if (r.lucky || r.back) say(`${r.lucky ? `โชคดี ได้${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}` : `ได้เมล็ด${D.CROPS[r.k].name}คืน 1 เมล็ด`}`, 1800);
@@ -221,23 +284,40 @@ function useOn(k, i) {
   done();
 }
 
+// แตะรัวจุดเดิมแล้วของใต้นิ้วเปลี่ยนไป (หน้าต่างเพิ่งเด้ง แถวเพิ่งเลื่อน) ไม่นับ ส่วนการอัปเกรดนับทีละครั้ง กันเสียเหรียญโดยไม่ตั้งใจ
+let hit = { t: -1e4, x: 0, y: 0, what: '' };
+function slip(e, act) {
+  const t = performance.now(), kind = act.split(':')[0], big = ['soil', 'house', 'plot'].includes(kind), what = big ? kind : act;
+  if (t - hit.t < 350 && Math.hypot(e.clientX - hit.x, e.clientY - hit.y) < 24) {
+    if (what !== hit.what) { hit.t = t; return true; }
+    if (big) return true;
+  }
+  hit = { t, x: e.clientX, y: e.clientY, what };
+  return false;
+}
 const LIVE = ['pick', 'plant', 'water']; // ทำทันทีที่นิ้วแตะและลากต่อได้ ที่เหลือรอยกนิ้ว
 farm.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-plot]');
   if (!b || (e.button && e.pointerType === 'mouse')) return;
   A.wake();
+  if (slip(e, '#' + b.dataset.plot)) return;
+  adopt();
   const i = +b.dataset.plot, kind = intent(i);
-  g = { id: e.pointerId, kind, last: i, x: e.clientX, y: e.clientY, far: false };
+  g = { id: e.pointerId, kind, last: i, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, far: false };
   if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
   if (LIVE.includes(kind)) onPlot(kind, i, true);
 });
 addEventListener('pointermove', (e) => {
   if (!g || g.id !== e.pointerId) return;
   if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 12) g.far = true;
-  const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest && el.closest('[data-plot]');
-  if (!b || +b.dataset.plot === g.last) return;
-  g.last = +b.dataset.plot;
-  if (LIVE.includes(g.kind)) onPlot(g.kind, g.last, false);
+  const x = g.px, y = g.py, dx = e.clientX - x, dy = e.clientY - y, n = Math.ceil(Math.hypot(dx, dy) / 30) || 1; // ลากเร็วหรือเครื่องช้า จุดที่ได้ห่างกัน ไล่ตามเส้นจะได้ไม่ข้ามแปลง
+  g.px = e.clientX; g.py = e.clientY;
+  for (let j = 1; j <= n; j++) {
+    const el = document.elementFromPoint(x + (dx * j) / n, y + (dy * j) / n), b = el && el.closest && el.closest('[data-plot]');
+    if (!b || +b.dataset.plot === g.last) continue;
+    g.last = +b.dataset.plot;
+    if (LIVE.includes(g.kind)) onPlot(g.kind, g.last, false);
+  }
 });
 addEventListener('pointerup', (e) => {
   if (!g || g.id !== e.pointerId) return;
@@ -250,16 +330,18 @@ function lift() { g = null; if (queue.length) { news(); render(); } }
 // ---------- ปุ่มทั้งหมด ----------
 const ACTS = {
   open(x, tab) {
+    if (ui.phase === 'shake') return; // รอดูผลสุ่มก่อน
     if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = '';
     A.play('tap');
   },
   close() {
     A.play('tap');
-    if (modal) { next(); return; }
+    if (modal) { next(); if (modal) deaf = performance.now() + 450; return; }
     if (ui.phase === 'shake') return;
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
+  hire() { const r = E.hire(s); if (!r.ok) return fail(r); A.play('level'); ui.screen = ''; say(`${D.HELPER.name}เริ่มงานแล้ว`); chores(r); done(); },
   profile() { modal = V.profile(s); A.play('tap'); },
   skip() { s.tut = 99; keep(); },
   page() { ui.page = 1 - ui.page; A.play('tap'); },
@@ -308,13 +390,13 @@ const ACTS = {
   wearnow() {
     const w = ui.got[0], nm = D.SLOTS[w.slot].names[w.r], k = s.on[w.slot] === w.r + 1 ? { ok: true } : E.wear(s, w.slot, w.r);
     ACTS.open('dress'); if (k.ok) ui.news.delete(w.slot + w.r);
-    ui.tip = k.ok ? `ใส่${nm}แล้ว` : WHY.nopet(); A.play(k.ok ? 'wear' : 'no'); keep();
+    ui.tip = k.ok ? (w.slot === 'pet' ? `${nm}มาอยู่ด้วยแล้ว` : `ใส่${nm}แล้ว`) : WHY.nopet(); A.play(k.ok ? 'wear' : 'no'); keep();
   },
   draw(q) {
     if (ui.phase === 'shake' || performance.now() < quiet) return;
     const r = E.draw(s, ui.machine, +q);
     if (!r.ok) return fail(r);
-    flush(); // ผลออกแล้วบันทึกทันที ปิดเกมกลางคันก็ไม่หาย
+    keep(); flush(); // ผลออกแล้วบันทึกทันที ปิดเกมกลางคันก็ไม่หาย
     Object.assign(ui, { got: r.got, hold: r.back, phase: 'shake' });
     A.play('shake');
     const show = () => {
@@ -332,7 +414,7 @@ const ACTS = {
     if (p) p.animate([0, -9, 9, -11, 11, -7, 7, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 640, easing: 'ease-in-out' });
     setTimeout(show, 660);
   },
-  flip(k) { s.set[k] = !s.set[k]; A.setSound(s.set.sound); A.play('tap'); keep(); },
+  flip(k) { s.set[k] = !s.set[k]; A.setSound(s.set.sound); A.wake(); A.play('tap'); keep(); },
   async copy() {
     const c = S.toCode(s), box = $('#code');
     try { await navigator.clipboard.writeText(c); ui.note = 'คัดลอกแล้ว เก็บไว้ในโน้ตหรือส่งให้ตัวเองได้เลย'; } catch { box.value = c; box.select(); ui.note = 'คัดลอกอัตโนมัติไม่ได้ รหัสอยู่ในช่องด้านล่าง กดค้างเพื่อคัดลอก'; }
@@ -341,19 +423,23 @@ const ACTS = {
   restore() {
     const v = $('#code').value.trim();
     if (!v) { ui.note = 'วางรหัสเซฟในช่องก่อน'; return; }
-    const k = S.fromCode(v, Date.now());
+    const k = S.fromCode(v, time());
     if (!k) { ui.note = 'รหัสไม่ถูกต้องหรือไม่ครบ เซฟเดิมยังอยู่'; A.play('no'); return; }
-    s = k; E.advance(s, Date.now()); $('#code').value = ''; ui.seed = E.unlocked(s).at(-1); ui.page = 0; ui.note = 'กู้เซฟเรียบร้อย'; A.setSound(s.set.sound); flush();
+    s = k; const r = E.advance(s, time()); $('#code').value = ''; Object.assign(ui, { seed: E.unlocked(s).at(-1), page: 0, note: 'กู้เซฟเรียบร้อย', aim: '', got: [] }); settle(); greet(r); keep(); flush();
   },
   reset() {
-    if (!ui.sure) { ui.sure = true; ui.note = 'ลบแล้วกู้คืนไม่ได้ ถ้ายังไม่ได้คัดลอกรหัสเซฟ'; return; }
-    S.wipe(); s = E.newState(Date.now()); Object.assign(ui, { seed: 'bung', page: 0, screen: '', sure: false, note: '', aim: '' }); ui.msg = ''; flush();
+    const t = performance.now();
+    if (!ui.sure || t - ui.sure < 900) { ui.sure = t; ui.note = 'ลบแล้วกู้คืนไม่ได้ ถ้ายังไม่ได้คัดลอกรหัสเซฟ'; return; } // แตะรัวต้องไม่ลบเซฟ ต้องหยุดก่อนแล้วแตะอีกครั้ง
+    const set = s.set;
+    S.wipe(); s = Object.assign(E.newState(time()), { set });
+    Object.assign(ui, { seed: 'bung', page: 0, screen: '', sure: false, note: '', aim: '', got: [], qty: 1, sayOn: false }); settle(); keep(); flush();
   }
 };
 document.addEventListener('click', (e) => {
   A.wake();
-  const b = e.target.closest('[data-act]');
-  if (performance.now() < deaf) return;
+  const b = e.target.closest('[data-act]'), p = e.target.closest('[data-plot]');
+  if (performance.now() < deaf || (e.detail && slip(e, b ? (b.closest('.top') ? 'top' : b.dataset.act) : p ? '#' + p.dataset.plot : ''))) return;
+  adopt();
   if (b && !b.disabled) {
     const [k, ...a] = b.dataset.act.split(':');
     if (k !== 'reset') ui.sure = false;
@@ -361,7 +447,6 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
-  const p = e.target.closest('[data-plot]');
   if (!p) return;
   const i = +p.dataset.plot, t = tapped;
   tapped = null;
@@ -383,21 +468,27 @@ document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') &
   if (zoom > 1.1) document.documentElement.style.setProperty('--k', (1.1 / zoom).toFixed(3));
 }
 A.setSound(s.set.sound);
-const back = firstRun ? { ripe: 0, away: 0 } : E.advance(s, Date.now());
+const back = firstRun ? { ripe: 0, away: 0, picked: [], ups: [] } : E.advance(s, time());
 ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1);
-if (s.tut >= 5 && back.away > 90 && back.ripe > 0) modal = V.welcome(back);
+greet(back);
+if (S.trouble) say(S.trouble === 'bak' ? 'เซฟล่าสุดเสียหาย ใช้ชุดสำรองแทนแล้ว' : 'เซฟเดิมเปิดไม่ได้ เริ่มเกมใหม่ให้ก่อน', 9000);
+else if (skew) say('นาฬิกาเครื่องไม่ตรง ใช้เวลาจากเว็บแทน', 6000);
 nudge();
 tutorStep();
 render();
-flush();
+keep(1); flush(); // แปลงเซฟรุ่นเก่าเป็นแบบใหม่ และรู้ตั้งแต่แรกว่าเครื่องนี้บันทึกได้ไหม
 document.documentElement.classList.add('ready');
+// เพิ่งปิดไปไม่นานหรือเล่นครั้งแรก: เข้าเกมได้เลย ถามเวลาเว็บทีหลัง ถ้านาฬิกาเพี้ยนให้เลื่อนเวลาในเซฟตาม ผักจะได้ไม่โตพรวด
+if (!long) S.webSkew().then((k) => { if (!k || asking) return; skew = k; s.at += k; if (s.rainUntil) s.rainUntil += k; if (s.helper) s.helper.until += k; keep(1); });
 
 setInterval(() => {
   if (document.hidden) return;
-  const r = E.advance(s, Date.now());
+  const r = pass();
+  if (!r) return;
+  chores(r);
   if (r.ripe > 0) A.play('ripe');
   const help = E.rescue(s);
-  if (help.ok) { say('ป้าแดงแบ่งเมล็ดผักบุ้งให้ 3 เมล็ด ลองใหม่อีกครั้งนะ'); keep(); }
+  if (help.ok) { say('ป้าแดงแบ่งเมล็ดผักบุ้งให้ 3 เมล็ด ลองใหม่อีกครั้งนะ'); keep(1); }
   tutorStep();
   if (!modal && !ui.screen) nudge();
   if (ui.phase !== 'shake' && !(ui.screen === 'set')) render();
@@ -405,9 +496,8 @@ setInterval(() => {
 setInterval(flush, 15000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return flush();
-  const r = E.advance(s, Date.now());
-  if (s.tut >= 5 && r.away > 90 && r.ripe > 0 && !modal && !ui.screen) modal = V.welcome(r);
-  render();
+  adopt();
+  wake();
 });
 addEventListener('pagehide', flush);
 addEventListener('resize', () => render());
