@@ -372,6 +372,16 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (modal |
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') && e.target.nodeName !== 'TEXTAREA') e.preventDefault(); });
 
 // ---------- เริ่มเกม ----------
+// บางแอปที่เปิดเว็บในตัว (เช่น LINE บน Android) ขยายตัวอักษรตามค่าของเครื่อง ปุ่มจะล้น: ยอมให้ใหญ่ขึ้นได้ไม่เกิน 10%
+{
+  const probe = document.createElement('i');
+  probe.style.cssText = 'position:absolute;visibility:hidden;font:100px/1 Mali;';
+  probe.textContent = 'ก';
+  document.body.append(probe);
+  const zoom = probe.offsetHeight / 100;
+  probe.remove();
+  if (zoom > 1.1) document.documentElement.style.setProperty('--k', (1.1 / zoom).toFixed(3));
+}
 A.setSound(s.set.sound);
 const back = firstRun ? { ripe: 0, away: 0 } : E.advance(s, Date.now());
 ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1);

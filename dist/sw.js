@@ -1,5 +1,5 @@
 // เล่นออฟไลน์ได้: โค้ดเอาของใหม่จากเน็ตก่อน ภาพ ฟอนต์ และไอคอนใช้ที่เก็บไว้ก่อน
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const PREFIX = 'veggie-farm-', CACHE = PREFIX + VERSION; // โดเมนนี้มีเกมอื่นด้วย ลบเฉพาะแคชที่ขึ้นต้นด้วยชื่อเกมนี้
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const list = await (await fetch('files.json', { cache: 'no-store' })).json();
