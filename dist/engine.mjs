@@ -9,7 +9,7 @@ const emptyPlot = (lv = 1) => ({ lv, k: null, done: 0, wet: lv === 4, fed: false
 
 export function newState(now, rnd = Math.random) {
   const s = {
-    v: 1, at: now, coins: D.START.coins, level: 1, xp: 0, tut: 0,
+    v: 1, at: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
     orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
@@ -56,6 +56,7 @@ function grow(s, dt) {
 // คืน ripe = แปลงที่เพิ่งโต, away = วินาทีที่ผ่านไป, picked = สิ่งที่คนสวนเก็บให้, ups = เลเวลที่ขึ้นจากงานคนสวน
 export function advance(s, now, rnd = Math.random) {
   const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, job = { picked: [], ups: [] };
+  s.run += away; // เวลาในเกมสะสม ใช้เทียบกับเวลาเซิร์ฟเวอร์ตอนจัดอันดับ
   if (away && helperOn(s)) work(s, now, job, rnd);
   grow(s, Math.max(0, now - s.at) / 1000);
   s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม

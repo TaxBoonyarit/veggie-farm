@@ -32,6 +32,8 @@ export const touch = () => { const r = read(); if (r) write({ ...r, dirty: r.dir
 export const link = (code, ver, dirty) => write({ code, ver, dirty: +dirty, sent: [], at: Date.now() });
 export const unlink = () => { try { localStorage.removeItem(KEY); } catch { /* ไม่มีที่เก็บ */ } };
 export const look = (code) => call('farm_get', { code: bare(code) }); // ไม่มีฟาร์มนี้คืน null
+export const board = () => { const r = read(); return call('farm_board', { code: r ? bare(r.code) : '' }); };
+export const setName = (name) => { const [a, b, c] = name || [null, null, null], r = read(); return r ? call('farm_join', { code: bare(r.code), a, b, c }) : Promise.resolve(false); }; // null = ออกจากอันดับ, คืน false ถ้าเซฟยังไม่เคยส่งขึ้นไป
 export const keepMine = (ver) => patch({ ver, dirty: 1 }); // เลือกเซฟเครื่องนี้ ส่งทับรุ่นที่เห็นอยู่
 export const took = (ver) => patch({ ver, dirty: 0, sent: [], at: Date.now() });
 

@@ -14,6 +14,7 @@ export function revive(raw, now, rnd) {
   const s = newState(now, rnd);
   if (!raw || typeof raw !== 'object' || raw.v !== 1) return null;
   s.at = int(raw.at, 0, now, now);
+  s.run = num(raw.run, 0, 1e12, 0);
   s.coins = int(raw.coins, 0, 1e12, s.coins);
   s.level = int(raw.level, 1, 999, 1);
   s.xp = int(raw.xp, 0, D.xpNeed(s.level) - 1, 0);

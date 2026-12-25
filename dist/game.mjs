@@ -53,7 +53,7 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '' };
+const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null };
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
 
@@ -82,7 +82,7 @@ function overHtml() {
   if (x === 'dress') return V.dress(s, ui);
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
-  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'rank' ? V.rank(s, ui) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
@@ -229,6 +229,13 @@ async function cloud(hello) {
   }
   ui.cloud = C.info(); render();
 }
+let asked = 0;
+async function board() { // อันดับ: ส่งเซฟล่าสุดขึ้นไปก่อน คะแนนจะได้ตรงกับที่เล่น
+  const id = ++asked;
+  await cloud();
+  const q = await C.board().catch(() => 'off');
+  if (id === asked) { ui.board = q || 'off'; render(); }
+}
 function choose(r, k) { rival = { ...r, k }; if (!r.code) ui.cloudState = 'ask'; queue.push({ html: V.versus(s, k, r.at) }); if (!g) news(); }
 function become(k) { // เปลี่ยนไปใช้เซฟอื่นทั้งก้อน
   s = k;
@@ -369,6 +376,7 @@ const ACTS = {
     if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = '';
     A.play('tap');
+    if (x === 'rank') ACTS.board();
   },
   close() {
     A.play('tap');
@@ -377,7 +385,22 @@ const ACTS = {
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
   hire() { const r = E.hire(s); if (!r.ok) return fail(r); A.play('level'); ui.screen = ''; say(`${D.HELPER.name}เริ่มงานแล้ว`); chores(r); done(); },
-  profile() { modal = V.profile(s); A.play('tap'); },
+  board() { ui.board = null; board(); },
+  async join() { // เข้าร่วมหรือสุ่มชื่อใหม่ ยังไม่มีเซฟออนไลน์ก็เปิดให้
+    if (!ui.cloud) { ACTS.online(); if (!ui.cloud) return; }
+    const was = ui.board, any = (n) => Math.floor(Math.random() * n);
+    ui.note = ''; ui.board = null; A.play('tap'); render();
+    try {
+      let ok = false;
+      for (let i = 0; i < 5 && !ok; i++) { if (i) await new Promise((r) => setTimeout(r, 600)); await cloud(); ok = await C.setName([any(D.NAME_A.length), any(D.NAME_B.length), 10 + any(90)]); } // เซฟแรกต้องขึ้นไปถึงก่อน
+      if (!ok) throw 0;
+      await board();
+    } catch { ui.board = was; ui.note = 'เข้าร่วมไม่ได้ ลองใหม่อีกครั้ง'; A.play('no'); render(); }
+  },
+  async leave() {
+    const was = ui.board; ui.note = ''; ui.board = null; A.play('tap'); render();
+    try { await C.setName(null); await board(); } catch { ui.board = was; ui.note = 'ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'; render(); }
+  },
   skip() { s.tut = 99; keep(); },
   page() { ui.page = 1 - ui.page; A.play('tap'); },
   seed(k) { ui.seed = k; ui.aim = ''; A.play('tap'); say(`เลือก${D.CROPS[k].name}แล้ว แตะแปลงว่างเพื่อปลูก`); },

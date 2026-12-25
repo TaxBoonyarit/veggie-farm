@@ -16,6 +16,8 @@ export function clock(sec, spoken) { // spoken = ข้อความสำห�
 export const longClock = (sec) => (sec < 60 ? sec + ' วินาที' : sec < 3600 ? sec / 60 + ' นาที' : sec / 3600 + ' ชั่วโมง');
 const coin = (v, cls = '') => `<span class="coin ${cls}">${img('item-coin')}<b>${typeof v === 'number' ? n(v) : v}</b></span>`;
 const btn = (act, label, cls = '', more = '') => `<button type="button" class="btn ${cls}" data-act="${act}" ${more}>${label}</button>`;
+const X = '<button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button>';
+const CUP = '<svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6H3.500C3.500 10 5 12 8 12.300M17 6H20.500C20.500 10 19 12 16 12.300" fill="none"/><path d="M6.500 3H17.500V9.500C17.500 13 15 15.500 12 15.500S6.500 13 6.500 9.500Z"/><path d="M12 15.500V18.500M8 21H16V18.500H8Z"/></svg>';
 const badge = (v, cls = '') => (v ? `<i class="dot ${cls}">${v > 99 ? '99+' : v}</i>` : '');
 
 // ---------- ตัวละครและสัตว์เลี้ยง ----------
@@ -37,7 +39,7 @@ export const petAura = (s) => (s.on.pet ? topRank(s, ['pet', 'neck']) : '');
 // ---------- หน้าฟาร์ม ----------
 export function hud(s) {
   const need = D.xpNeed(s.level);
-  return `<div class="hud"><button type="button" class="pill lv" data-act="profile" aria-label="เลเวล ${s.level} อีก ${need - s.xp} แต้มถึงเลเวลถัดไป"><span class="lvnum">${s.level}</span><span class="xp"><span style="width:${(s.xp / need) * 100}%"></span></span></button>
+  return `<div class="hud"><button type="button" class="pill lv" data-act="open:rank" aria-label="ฟาร์มของฉันและอันดับ เลเวล ${s.level} อีก ${need - s.xp} แต้มถึงเลเวลถัดไป"><span class="lvnum">${s.level}</span><span class="xp"><span style="width:${(s.xp / need) * 100}%"></span></span>${CUP}</button>
 <button type="button" class="round" data-act="open:set" aria-label="ตั้งค่า">${img('item-tset')}</button>
 <div class="pill money" id="money" aria-label="${n(s.coins)} เหรียญ">${img('item-coin')}<b>${n(s.coins)}</b></div></div>`;
 }
@@ -124,10 +126,10 @@ export function shop(s, ui) {
     body = D.CROP_KEYS.map((k) => {
       const c = D.CROPS[k];
       if (c.lv > s.level) return `<div class="card row shut"><span class="pic">${img('icon-' + k)}</span><div class="info"><h2>${c.name}</h2><p>ปลดล็อกที่เลเวล ${c.lv}</p></div></div>`;
-      const q = ui.qty, star = E.masterOf(s, k), goal = D.MASTER[k][star];
-      return `<div class="card row"><span class="pic">${img('icon-' + k)}<span class="stars" role="img" aria-label="ชำนาญ ${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span></span><div class="info"><h2>${c.name}</h2><p>โตใน ${seedTime(c.time)} · มี ${s.seeds[k] || 0}</p><p>ขายได้ ${n(E.priceOf(s, k))} กำไร ${n(E.priceOf(s, k) - c.cost)}</p><p class="goal">${goal ? `เก็บอีก ${n(goal - (s.grown[k] || 0))} ได้ดาว` : 'ดาวครบแล้ว'}</p></div>${btn('buy:' + k, `<span>ซื้อ ${q}</span>${coin(c.cost * q)}`, 'gold tall', s.coins < c.cost * q ? 'data-poor' : '')}</div>`;
+      const q = ui.qty;
+      return `<div class="card row"><span class="pic">${img('icon-' + k)}</span><div class="info"><h2>${c.name}</h2><p>โตใน ${seedTime(c.time)} · มี ${s.seeds[k] || 0}</p><p>ขายได้ ${n(E.priceOf(s, k))} กำไร ${n(E.priceOf(s, k) - c.cost)}</p></div>${btn('buy:' + k, `<span>ซื้อ ${q}</span>${coin(c.cost * q)}`, 'gold tall', s.coins < c.cost * q ? 'data-poor' : '')}</div>`;
     }).join('');
-    body = `<div class="qty" role="group" aria-label="จำนวนที่ซื้อ">${[1, 5, 10].map((q) => `<button type="button" data-act="qty:${q}" class="${ui.qty === q ? 'on' : ''}" aria-pressed="${ui.qty === q}">ทีละ ${q}</button>`).join('')}</div>` + body + `<p class="note">เก็บผักชนิดเดิมครบจำนวนได้ดาว ดาวละ +${D.MASTER_PLUS}% ราคาขาย</p>`;
+    body = `<div class="qty" role="group" aria-label="จำนวนที่ซื้อ">${[1, 5, 10].map((q) => `<button type="button" data-act="qty:${q}" class="${ui.qty === q ? 'on' : ''}" aria-pressed="${ui.qty === q}">ทีละ ${q}</button>`).join('')}</div>` + body;
   } else if (tab === 'sell') {
     const all = have.reduce((a, k) => a + (E.spare(s, k) ? E.priceOf(s, k, E.spare(s, k)) : 0), 0);
     body = have.length ? have.map((k) => {
@@ -158,14 +160,13 @@ ${ui.swap ? btn('swap:' + o.id, `${img('item-bell')}<span>เปลี่ยน�
 
 export function bag(s) {
   const any = D.ITEM_KEYS.some((k) => s.items[k]);
-  return `<section class="sheet" aria-label="กระเป๋าไอเทม"><header><h1>กระเป๋าไอเทม <small>แตะเพื่อใช้</small></h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
+  return `<section class="sheet" aria-label="กระเป๋าไอเทม"><header><h1>กระเป๋าไอเทม <small>แตะเพื่อใช้</small></h1>${X}</header>
 <div class="items">${D.ITEM_KEYS.map((k) => {
     const it = D.ITEMS[k], c = s.items[k] || 0;
     return `<button type="button" class="it r-${it.rank}" data-act="use:${k}" ${c ? '' : 'disabled'} aria-label="${it.name} ระดับ ${it.rank} ${it.does} มี ${c}">${it.rank === 'A' || it.rank === 'S' ? aura(it.rank, '', !c) : ''}${img('item-' + k, 'ic')}${img('rank-' + it.rank, 'rk')}<i class="cnt">${c}</i><b>${it.name}</b><small>${it.does}</small></button>`;
   }).join('')}</div>${btn('open:shop:item', any ? 'ซื้อไอเทมเพิ่ม' : 'ไปซื้อไอเทม', 'gold wide')}</section>`;
 }
 
-const X = '<button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button>';
 const pile = (got) => `<div class="pile">${D.CROP_KEYS.filter((k) => got[k]).map((k) => `<span aria-label="${D.CROPS[k].name} ${n(got[k])}">${img('icon-' + k)}<b>${n(got[k])}</b></span>`).join('')}</div>`;
 export function book(s) {
   const today = D.CROP_KEYS.reduce((a, k) => a + (s.today[k] || 0), 0);
@@ -174,8 +175,8 @@ export function book(s) {
 <div class="crops">${D.CROP_KEYS.map((k) => {
     const c = D.CROPS[k], star = E.masterOf(s, k);
     if (c.lv > s.level) return `<div class="crop shut">${img('icon-' + k)}<div><h2>${c.name}</h2><p>ปลดล็อกเลเวล ${c.lv}</p></div></div>`;
-    return `<div class="crop">${img('icon-' + k)}<div><h2>${c.name}</h2><p>เก็บแล้ว <b>${n(s.grown[k] || 0)}</b></p><p>วันนี้ ${n(s.today[k] || 0)}</p><span class="stars" role="img" aria-label="ชำนาญ ${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span></div></div>`;
-  }).join('')}</div>${basketOf(s) ? btn('open:shop:sell', 'ไปขายผักในตะกร้า', 'gold wide') : ''}</section>`;
+    return `<div class="crop">${img('icon-' + k)}<div><h2>${c.name}</h2><p>รวม <b>${n(s.grown[k] || 0)}</b>${star < 3 ? `/${n(D.MASTER[k][star])}` : ''}</p><p>วันนี้ ${n(s.today[k] || 0)}</p><span class="stars" role="img" aria-label="ชำนาญ ${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span></div></div>`;
+  }).join('')}</div><p class="note">เก็บครบได้ดาว ดาวละ +${D.MASTER_PLUS}% ราคาขาย</p>${basketOf(s) ? btn('open:shop:sell', 'ไปขายผักในตะกร้า', 'gold wide') : ''}</section>`;
 }
 export function helper(s) {
   const on = E.helperOn(s), h = s.helper, cap = E.helperCap(s), cost = E.helperCost(s), seeds = D.CROP_KEYS.some((k) => s.seeds[k]);
@@ -183,7 +184,7 @@ export function helper(s) {
 <div class="look"><span class="pose">${img('helper')}</span><div>${on
     ? `<p class="left">${D.HELPER.name}ทำงานอยู่</p><p>เหลืออีก ${clock((h.until - s.at) / 1000, true)}</p><span class="bar"><span style="width:${((h.cap - h.left) / h.cap) * 100}%"></span></span><p>เก็บให้แล้ว ${h.cap - h.left} จาก ${h.cap} แปลง</p>`
     : `<p class="left">จ้าง${D.HELPER.name} 1 วัน</p><p>เก็บผักที่โตแล้ว รดน้ำ และปลูกซ้ำให้ แม้ปิดเกมไว้</p><p>เก็บได้วันละ ${cap} แปลง</p>`}</div></div>
-${h && Object.keys(h.got).length ? `<h2>${on ? 'เก็บให้แล้ว' : 'รอบที่แล้วเก็บให้'}</h2>${pile(h.got)}` : ''}
+${h && Object.keys(h.got).length ? `<h2>${on ? 'ผักที่ได้' : 'รอบที่แล้วเก็บให้'}</h2>${pile(h.got)}` : ''}
 <h2>เมล็ดที่ใช้ปลูกซ้ำ</h2>${seeds ? pile(s.seeds) : '<p>ไม่มีเมล็ดเหลือ เก็บแล้วแปลงจะว่าง</p>'}
 <div class="pair">${btn('open:shop:seed', 'ซื้อเมล็ดเพิ่ม', 'white')}${on ? btn('close', 'ตกลง', 'gold') : btn('hire', `<span>จ้าง</span>${coin(cost)}`, 'gold', s.coins < cost ? 'data-poor' : '')}</div></section>`;
 }
@@ -192,7 +193,7 @@ export function plotSheet(s, i) {
   const p = s.plots[i], c = p.k ? D.CROPS[p.k] : null, ripe = E.isRipe(p), wet = E.isWet(s, p);
   const next = D.SOILS[p.lv];
   const use = (k, off, why) => `<button type="button" class="mini-it r-${D.ITEMS[k].rank}" data-act="aim:${k}" ${s.items[k] && !off ? '' : 'disabled'}>${img('item-' + k)}<span><b>${D.ITEMS[k].name}</b><small>${off ? why : s.items[k] ? 'มี ' + s.items[k] : 'ยังไม่มี'}</small></span></button>`;
-  return `<section class="sheet plotinfo" aria-label="ข้อมูลแปลง"><header><h1>${c ? c.name : 'แปลงว่าง'} <small>แปลงที่ ${i + 1}</small></h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
+  return `<section class="sheet plotinfo" aria-label="ข้อมูลแปลง"><header><h1>${c ? c.name : 'แปลงว่าง'} <small>แปลงที่ ${i + 1}</small></h1>${X}</header>
 <div class="look"><span class="big">${img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil')}${c ? img(E.stageOf(p) === 1 ? 'veg-sprout' : `veg-${p.k}-${E.stageOf(p)}`, 'veg') : ''}</span><div>${c ? `<p class="left">${ripe ? 'เก็บได้แล้ว' : 'อีก ' + clock(E.leftOf(s, p)).replace(/:\d\d$/, '$& นาที')}</p><span class="bar"><span style="width:${(p.done / c.time) * 100}%"></span></span>${ripe ? '' : '<p>ปิดเกมไว้ ผักก็โตต่อ</p>'}` : ''}<p>${D.SOILS[p.lv - 1].name} ขั้น ${p.lv}/4</p><p>${p.lv > 1 ? D.SOILS.slice(1, p.lv).map((q) => q.does.replace('ผัก', '')).join(' · ') : 'ยังไม่มีโบนัส'}</p></div></div>
 ${c && !ripe ? `<div class="pair">${use('fert', p.fed, 'ใส่แล้วรอบนี้')}${use('giant', p.x2, 'ใช้แล้วรอบนี้')}</div>` : ''}
 ${next ? btn('soil:' + i, `<span>อัปเป็น${next.name}<small>${next.does}</small></span>${coin(next.cost)}`, 'gold wide', s.coins < next.cost ? 'data-poor' : '') : '<p class="note">แปลงนี้ดีที่สุดแล้ว</p>'}</section>`;
@@ -207,7 +208,6 @@ export function upgrade(s) {
   return `<section class="screen up" aria-label="อัปเกรด">${head(s, 'อัปเกรด')}<div class="view">${img('scene-hero', 'bg')}${img('house-' + s.house, 'hs')}</div><div class="scroll">
 <div class="card"><div class="ln"><h2>${h.name}</h2><span>บ้านขั้น ${s.house}/4</span></div><p>${next ? `ขั้นต่อไป ${next.name} มีแปลงได้ ${next.plots} แปลง` : 'บ้านสวยที่สุดแล้ว มีแปลงได้ครบ 24 แปลง'}</p>${next ? btn('house', `<span>อัปเกรดบ้าน</span>${coin(next.cost)}`, 'gold wide', s.coins < next.cost ? 'data-poor' : '') : ''}</div>
 <div class="card"><div class="ln"><h2>จำนวนแปลง</h2><span>${s.plots.length}/${h.plots}</span></div>${more ? `<p>เพิ่มพื้นที่ปลูกอีก 1 แปลง</p>${btn('plot', `<span>เปิดแปลงใหม่</span>${coin(cost)}`, 'gold wide', s.coins < cost ? 'data-poor' : '')}` : `<p>${next ? 'เต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม' : 'เปิดครบทุกแปลงแล้ว'}</p>`}</div>
-<div class="card hirecard">${img('item-helper')}<div><h2>คนสวนรายวัน</h2><p>${s.level < D.HELPER.lv ? `จ้างได้เมื่อถึงเลเวล ${D.HELPER.lv}` : E.helperOn(s) ? `เหลืออีก ${clock((s.helper.until - s.at) / 1000, true)}` : 'ช่วยเก็บและปลูกซ้ำทั้งวัน'}</p></div>${s.level < D.HELPER.lv ? '' : btn('open:helper', E.helperOn(s) ? 'ดูงาน' : 'จ้าง', 'white')}</div>
 <div class="card"><div class="ln"><h2>คุณภาพดิน</h2><span>ดีสุดแล้ว ${lv[3]}/${s.plots.length}</span></div><div class="soils">${D.SOILS.map((q, i) => `<div>${img(`plot-${i + 1}-${i ? 'wet' : 'dry'}`)}<b>${lv[i]} แปลง</b><small>${i ? q.does.replace('ผัก', '') : q.name}</small></div>`).join('')}</div>${nl ? btn('soil:' + low, `<span>อัปแปลงที่ ${low + 1} เป็น${nl.name}</span>${coin(nl.cost)}`, 'gold wide', s.coins < nl.cost ? 'data-poor' : '') : '<p>ทุกแปลงดีที่สุดแล้ว</p>'}</div></div></section>`;
 }
 
@@ -257,7 +257,25 @@ export function levelUp(u) {
 export const welcome = (r) => `<section class="modal" role="dialog" aria-label="ยินดีต้อนรับกลับ"><span class="gift">${img('item-tbasket')}</span><h1>กลับมาแล้ว</h1><p>ระหว่างที่ไม่อยู่<br>มีผักโตพร้อมเก็บ ${r.ripe} แปลง</p>${btn('close', 'ไปเก็บผัก', 'gold wide')}</section>`;
 export const helped = (s, got) => `<section class="modal" role="dialog" aria-label="คนสวนเก็บผักให้แล้ว"><span class="gift face">${img('face-h')}</span><h1>${D.HELPER.name}เก็บผักให้แล้ว</h1>${pile(got)}<p>${E.helperOn(s) ? `ยังทำงานต่ออีก ${clock((s.helper.until - s.at) / 1000, true)}` : 'หมดรอบจ้างแล้ว จ้างใหม่ได้เลย'}</p>${btn('close', 'ขอบคุณลุง', 'gold wide')}</section>`;
 export const giftBox = (k) => `<section class="modal" role="dialog" aria-label="ของขวัญประจำวัน">${D.ITEMS[k].rank === 'A' || D.ITEMS[k].rank === 'S' ? aura(D.ITEMS[k].rank, 'mid') : ''}<span class="gift">${img('item-' + k)}</span><h1>ส่งครบ 3 ใบแล้ว</h1><p>ได้${D.ITEMS[k].name} 1 ชิ้น<br>${D.ITEMS[k].does}</p><p class="note">พรุ่งนี้ส่งครบ 3 ใบ รับได้อีก</p>${btn('close', 'รับเลย', 'gold wide')}</section>`;
-export const profile = (s) => { const next = D.CROPS[D.CROP_KEYS.find((k) => D.CROPS[k].lv > s.level)]; return `<section class="modal" role="dialog" aria-label="สรุปฟาร์ม"><p class="big">เลเวล ${s.level}</p><p>อีก ${D.xpNeed(s.level) - s.xp} XP ถึงเลเวล ${s.level + 1}</p><dl>${next ? `<div><dt>ปลูก${next.name}ได้</dt><dd>เลเวล ${next.lv}</dd></div>` : ''}<div><dt>เก็บผักแล้ว</dt><dd>${n(s.total.harvest)}</dd></div><div><dt>ส่งออเดอร์แล้ว</dt><dd>${n(s.total.orders)}</dd></div><div><dt>เงินที่หาได้</dt><dd>${n(s.total.earned)}</dd></div><div><dt>ของสะสม</dt><dd>${Object.keys(s.own).length}/25</dd></div></dl>${btn('close', 'ปิด', 'gold wide')}</section>`; };
+export const nameOf = (q) => (q && D.NAME_A[q[0]] && D.NAME_B[q[1]] ? `${D.NAME_A[q[0]]}${D.NAME_B[q[1]]} ${Math.floor(q[2])}` : 'ฟาร์มนิรนาม');
+function weekly(ui) { // ui.board: null = กำลังโหลด, 'off' = ต่อเน็ตไม่ได้, ไม่งั้นคือคำตอบจาก farm_board
+  const q = ui.board, me = q && q.me, joined = me && me.name;
+  const top = q && q.top && q.top.length ? `<ol class="board">${q.top.map((r, i) => `<li class="${r.me ? 'me' : ''}"><i>${i + 1}</i><span>${esc(nameOf(r.name))}<small>เลเวล ${n(r.lv)}</small></span>${coin(+r.score)}</li>`).join('')}</ol>` : '';
+  if (q === 'off') return `<p>ต่อเน็ตไม่ได้ ดูอันดับไม่ได้ตอนนี้</p>${btn('board', 'ลองใหม่', 'white wide')}`;
+  if (!q) return '<p>กำลังโหลด…</p>';
+  const mine = !joined || (q.top || []).some((r) => r.me) ? '' : me.flag ? `<div class="mine"><b>${esc(nameOf(me.name))}</b><p>สัปดาห์นี้ยังไม่ขึ้นอันดับ เพราะตัวเลขในฟาร์มเพิ่มเร็วผิดปกติ เล่นต่อได้ตามเดิม วันจันทร์เริ่มนับใหม่</p></div>`
+    : `<div class="mine"><b>${esc(nameOf(me.name))}</b><p>${me.score > 0 ? `อันดับ ${n(me.rank)} จาก ${n(q.count)} · หาได้ ${n(me.score)} เหรียญ` : 'ขายผักหรือส่งออเดอร์เพื่อเริ่มนับ'}</p></div>`;
+  return `${mine}${top || (joined ? '' : '<p>สัปดาห์นี้ยังไม่มีใครขึ้นอันดับ</p>')}${joined
+    ? `<div class="pair">${btn('leave', 'ออกจากอันดับ', 'white')}${btn('join', 'สุ่มชื่อใหม่', 'white')}</div>`
+    : `<p class="note">คนอื่นเห็นแค่ชื่อที่เกมสุ่มให้ เลเวล และเงินที่หาได้${ui.cloud ? '' : '<br>เข้าร่วมแล้วจะเปิดเซฟออนไลน์ให้ด้วย'}</p>${btn('join', 'เข้าร่วมอันดับ', 'gold wide')}`}`;
+}
+export function rank(s, ui) {
+  const next = D.CROPS[D.CROP_KEYS.find((k) => D.CROPS[k].lv > s.level)], need = D.xpNeed(s.level);
+  return `<section class="sheet rank" aria-label="ฟาร์มของฉัน"><header><h1>ฟาร์มของฉัน <small>เลเวล ${s.level}</small></h1>${X}</header>
+<span class="bar"><span style="width:${(s.xp / need) * 100}%"></span></span><p>อีก ${n(need - s.xp)} XP ถึงเลเวล ${s.level + 1}${next ? ` · ปลูก${next.name}ได้ที่เลเวล ${next.lv}` : ''}</p>
+<div class="sum">${[[n(s.total.earned), 'เงินที่หาได้'], [n(s.total.orders), 'ส่งออเดอร์แล้ว'], [Object.keys(s.own).length + '/25', 'ของสะสม']].map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join('')}</div>
+<h2>${CUP}อันดับประจำสัปดาห์</h2><p>ใครหาเงินได้มากสุด เริ่มนับใหม่ทุกวันจันทร์</p>${weekly(ui)}<p class="msg" role="status">${esc(ui.note || '')}</p></section>`;
+}
 const HELP = [
   'แตะแปลงว่างเพื่อปลูก แตะที่หยดน้ำเพื่อรดน้ำ',
   'ขึ้นว่า “เก็บได้” แตะหรือลากนิ้วผ่านเพื่อเก็บ',
@@ -270,15 +288,15 @@ const HELP = [
 const CLOUD = { ok: 'เก็บออนไลน์แล้ว', off: 'ยังส่งไม่ได้ เกมจะลองส่งใหม่ให้เอง', ask: 'เซฟสองเครื่องไม่ตรงกัน รอคุณเลือก', wait: 'กำลังส่ง…' };
 const online = (ui) => (ui.cloud
   ? `<h2>เซฟออนไลน์</h2><p>${CLOUD[ui.cloudState] || CLOUD.wait}<br>เครื่องอื่นเล่นต่อได้ด้วยรหัสฟาร์ม ใครมีรหัสนี้ก็เปิดฟาร์มคุณได้ เก็บไว้ให้ดี</p><p class="farmcode">${esc(ui.cloud.code)}</p>${btn('farmcode', 'คัดลอกรหัสฟาร์ม', 'gold wide')}${btn('offline', 'เลิกใช้บนเครื่องนี้', 'plain wide')}`
-  : `<h2>เซฟออนไลน์</h2><p>เล่นต่อเครื่องอื่นได้ และเซฟไม่หายเมื่อเครื่องล้างข้อมูล ไม่ต้องสมัคร ได้รหัสฟาร์มไว้ใช้แทน</p>${btn('online', 'เปิดเซฟออนไลน์', 'gold wide')}`);
+  : `<h2>เซฟเกม</h2><p>ตอนนี้เซฟอยู่ในเครื่องนี้ที่เดียว เปิดเซฟออนไลน์แล้วเล่นต่อเครื่องอื่นได้ ไม่ต้องสมัคร</p>${btn('online', 'เปิดเซฟออนไลน์', 'gold wide')}${btn('copy', 'คัดลอกรหัสเซฟเก็บไว้เอง', 'white wide')}`);
 // เล่นไปทั้งสองที่: ให้คนเล่นเลือกเอง ไม่ทับให้
 export const versus = (mine, theirs, at) => { const row = (t, q, act, cls) => `<div class="side"><h2>${t}</h2><p>เลเวล ${q.level} · ${n(q.coins)} เหรียญ<br>ของสะสม ${Object.keys(q.own).length}/25</p>${btn(act, 'ใช้อันนี้', cls)}</div>`; return `<section class="modal" role="dialog" aria-label="เลือกเซฟ"><h1>จะใช้เซฟไหน</h1><p>เซฟสองที่ไม่ตรงกัน อันที่ไม่ได้เลือกจะหายไป</p>${row('เครื่องนี้', mine, 'mine', 'white')}${row('ออนไลน์', theirs, 'theirs', 'white')}<p class="note">ออนไลน์เซฟเมื่อ ${esc(new Date(at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))}</p>${btn('close', 'ไว้ก่อน', 'plain wide')}</section>`; };
-export const settings = (s, ui) => `<section class="sheet set" aria-label="ตั้งค่า"><header><h1>ตั้งค่า</h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
+export const settings = (s, ui) => `<section class="sheet set" aria-label="ตั้งค่า"><header><h1>ตั้งค่า</h1>${X}</header>
 <div class="opt"><span>เสียง</span>${btn('flip:sound', s.set.sound ? 'เปิด' : 'ปิด', s.set.sound ? 'green' : 'white', `aria-pressed="${s.set.sound}"`)}</div>${ui.canBuzz ? `<div class="opt"><span>สั่นตอนเก็บผัก</span>${btn('flip:buzz', s.set.buzz ? 'เปิด' : 'ปิด', s.set.buzz ? 'green' : 'white', `aria-pressed="${s.set.buzz}"`)}</div>` : ''}
 <details><summary class="btn white wide" style="list-style:none;text-align:center">วิธีเล่น</summary>${HELP.map((t, i) => `<p style="margin:${i ? 6 : 13}px 4px 0">${t}</p>`).join('')}</details>
 ${online(ui)}
-<h2>สำรองเซฟ</h2><p>คัดลอกรหัสเซฟเก็บไว้เองได้ ไม่ต้องต่อเน็ต${ui.canBuzz ? '' : '<br>ไอคอนบนหน้าจอโฮมของ iPhone ใช้เซฟแยกจาก Safari ย้ายได้ด้วยรหัสนี้'}</p>${btn('copy', 'คัดลอกรหัสเซฟ', 'gold wide')}
-<label for="code">วางรหัสฟาร์มหรือรหัสเซฟ</label><textarea id="code" rows="2" spellcheck="false" autocomplete="off"></textarea>${btn('restore', 'เปิดจากรหัส', 'white wide')}
+${ui.canBuzz ? '' : '<p class="note">ไอคอนบนหน้าจอโฮมของ iPhone ใช้เซฟแยกจาก Safari ย้ายได้ด้วยรหัส</p>'}
+<label for="code">มีรหัสจากเครื่องอื่น วางที่นี่</label><textarea id="code" rows="2" spellcheck="false" autocomplete="off"></textarea>${btn('restore', 'เปิดจากรหัส', 'white wide')}
 <p class="msg" role="status">${esc(ui.note || '')}</p>${btn('reset', ui.sure ? 'แตะอีกครั้งเพื่อลบเซฟทั้งหมด' : 'เริ่มเกมใหม่', 'red wide')}<p class="note">สุ่มของใช้เหรียญในเกมเท่านั้น ไม่มีการเติมเงิน<br>เวอร์ชัน ${D.VERSION}</p></section>`;
 
 // ---------- สอนเล่น ----------

@@ -38,7 +38,7 @@ const rng = (seed = 1) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; re
 const plain = (o) => JSON.parse(JSON.stringify(o));
 function rich() { // เซฟช่วงท้ายเกมที่ทุกฟิลด์มีค่า
   const s = E.newState(T0, rng(5));
-  Object.assign(s, { tut: 99, level: 23, xp: 40, coins: 5000, house: 4, sent: 2, gift: true, rainUntil: T0 + 9e5, freeDay: s.day });
+  Object.assign(s, { tut: 99, run: 9e5, level: 23, xp: 40, coins: 5000, house: 4, sent: 2, gift: true, rainUntil: T0 + 9e5, freeDay: s.day });
   s.plots = Array.from({ length: 24 }, (_, i) => { const k = D.CROP_KEYS[i % 8]; return { lv: 1 + (i % 4), k, done: D.CROPS[k].time * [1, 0.6, 0.3][i % 3], wet: true, fed: i % 2 === 0, x2: i % 3 === 0 }; });
   for (const k of D.CROP_KEYS) { s.seeds[k] = 8; s.basket[k] = 14; s.grown[k] = 33; s.today[k] = 3; }
   for (const k of D.ITEM_KEYS) { s.items[k] = 5; s.bought[k] = 1; }
