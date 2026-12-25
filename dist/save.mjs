@@ -14,6 +14,7 @@ export function revive(raw, now, rnd) {
   const s = newState(now, rnd);
   if (!raw || typeof raw !== 'object' || raw.v !== 1) return null;
   s.at = int(raw.at, 0, now, now);
+  s.born = int(raw.born, Math.min(D.BIRTH, now), now, Math.min(D.BIRTH, now));
   s.run = num(raw.run, 0, 1e12, 0);
   s.coins = int(raw.coins, 0, 1e12, s.coins);
   s.level = int(raw.level, 1, 999, 1);
@@ -133,6 +134,7 @@ export function fresher(now) {
   if (s) { known = t; sound = true; }
   return s;
 }
+export const stash = (s) => { if (!get(KEY + ':audit')) put(KEY + ':audit', JSON.stringify(s)); }; // เซฟก่อนถูกตัวตรวจบัญชีแก้ เก็บไว้เผื่อต้องกู้
 export const lastAt = () => { const c = read(get(KEY)) || read(get(BAK)); return (c && c.raw && +c.raw.at) || 0; }; // เวลาในเซฟ ยังไม่ผ่านการตรวจ
 export function wipe() { try { store().removeItem(KEY); store().removeItem(BAK); } catch { /* ไม่มีที่เก็บ ก็ไม่มีอะไรให้ลบ */ } known = null; sound = false; }
 

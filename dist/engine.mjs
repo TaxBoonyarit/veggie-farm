@@ -9,7 +9,7 @@ const emptyPlot = (lv = 1) => ({ lv, k: null, done: 0, wet: lv === 4, fed: false
 
 export function newState(now, rnd = Math.random) {
   const s = {
-    v: 1, at: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
+    v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
     orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,

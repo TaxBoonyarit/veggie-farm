@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 const MIN = 60, HOUR = 3600;
 
@@ -23,6 +23,7 @@ export const MASTER_PLUS = 5;
 // คนสวนรับจ้าง: จ้างครั้งละ 1 วัน เก็บได้ไม่เกิน rounds รอบต่อแปลง ค่าจ้างคิดเป็นส่วนหนึ่งของกำไรผักที่ดีที่สุดที่ปลดล็อก
 export const HELPER = { name: 'ลุงมี', lv: 3, hours: 24, rounds: 3, share: 0.25, least: 3 };
 
+export const BIRTH = Date.UTC(2026, 11, 24); // วันที่เปิดเกม ฟาร์มที่ไม่ได้จดวันเริ่มไว้ (ก่อน 0.6.0) ถือว่าเริ่มวันนี้
 export const START = { coins: 40, seeds: { bung: 6 }, plots: 6 };
 
 // ประสบการณ์ที่ต้องใช้จากเลเวล n ไป n + 1

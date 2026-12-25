@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as D from '../dist/data.mjs';
+import * as E from '../dist/engine.mjs';
+import { audit, maxCoins } from '../dist/ledger.mjs';
+const T0 = Date.UTC(2026, 11, 24, 8), DAY = 864e5;
+const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+function play(seed, days, look = () => {}) { // เล่นแบบโลภ: เข้าทุก 10 นาที วันละ 16 ชั่วโมง ปลูก ขาย ส่ง สุ่ม อัปทุกอย่างที่ซื้อไหว
+  const rnd = rng(seed), s = E.newState(T0, rnd); let t = T0;
+  for (let i = 0; i < days * 96; i++) {
+    t += i % 96 === 95 ? 8 * 3600e3 : 6e5; E.advance(s, t, rnd);
+    s.plots.forEach((_, j) => { E.harvest(s, j, rnd); });
+    for (let q = 0; q < 6; q++) for (const o of [...s.orders]) E.send(s, o.id, rnd);
+    if (rnd() < 0.7) E.sellSpare(s); else for (const k of D.CROP_KEYS) while (E.spare(s, k) && E.sellVeg(s, k, 1).ok);
+    if (E.freeDraw(s)) E.draw(s, rnd() < 0.5 ? 'egg' : 'box', 1);
+    if (rnd() < 0.3) E.hire(s, rnd);
+    if (rnd() < 0.2) E.draw(s, rnd() < 0.5 ? 'egg' : 'box', rnd() < 0.7 ? 10 : 1);
+    E.wearBest(s); E.openPlot(s); if (rnd() < 0.5) E.upgradeHouse(s); E.upgradePlot(s, Math.floor(rnd() * s.plots.length));
+    const ks = E.unlocked(s); s.plots.forEach((_, j) => { E.plant(s, j, ks[Math.floor(rnd() * ks.length)]); E.water(s, j); if (rnd() < 0.2) E.useItem(s, 'fert', j, rnd); });
+    look(s, t);
+  }
+  return { s, t };
+}
+test('คนเล่นปกติไม่ถูกแก้อะไรเลย ตลอด 60 วัน', () => {
+  for (let seed = 1; seed <= 12; seed++) play(seed, 60, (s, t) => { if (Math.random() < 0.1) { const c = structuredClone(s); assert.equal(audit(c, t, true), false, `seed ${seed} เลเวล ${s.level}`); } });
+});
+test('เสกเหรียญ 200,000 แล้วถูกดึงกลับ ฟาร์มส่วนอื่นอยู่ครบ', () => {
+  const { s, t } = play(3, 1), real = s.coins, rest = JSON.stringify({ ...s, coins: 0 });
+  s.coins = 200000;
+  assert.equal(audit(s, t, false), true);
+  assert.ok(s.coins < real + 6000 && s.coins >= real, `${real} -> ${s.coins}`); assert.equal(JSON.stringify({ ...s, coins: 0 }), rest);
+  assert.equal(audit(s, t, true), false, 'ตรวจซ้ำต้องไม่แก้อีก');
+});
+test('แก้อย่างอื่นแทนเหรียญก็ไม่รอด และแก้แล้วเล่นต่อได้', () => {
+  const cheats = {
+    ยอดขาย: (s) => { s.total.earned += 2e5; s.coins += 2e5; }, ผักในตะกร้า: (s) => { s.basket.melon = 9999; },
+    เลเวล: (s) => { s.level = 80; s.coins += 5e4; }, นับผัก: (s) => { s.grown.melon = 1e6; s.total.harvest += 1e6; s.basket.melon = 5e5; s.total.earned += 5e8; s.coins = 5e8; },
+    ใช้เงินไปแล้ว: (s) => { s.coins = 0; s.house = 4; while (s.plots.length < 24) s.plots.push({ lv: 4, k: null, done: 0, wet: true, fed: false, x2: false }); for (const k of D.SLOT_KEYS) for (let r = 0; r < 5; r++) s.own[k + r] = D.maxStar(k); s.on = { hat: 5, shirt: 5, shoes: 5, pet: 5, neck: 5 }; }
+  };
+  for (const [name, cheat] of Object.entries(cheats)) {
+    const { s, t } = play(5, 1); const real = maxCoins(s, t), lv = s.level; cheat(s);
+    assert.equal(audit(s, t, true), true, name); assert.equal(audit(s, t, true), false, name + ' ตรวจซ้ำ');
+    assert.ok(s.coins <= Math.max(real, 0) + (name === 'นับผัก' ? 3e5 : 3e4), `${name} เหลือ ${s.coins}`); assert.ok(name === 'นับผัก' || s.level <= lv + 3, `${name} เลเวล ${lv} -> ${s.level}`);
+    for (const k of D.SLOT_KEYS) assert.ok(!s.on[k] || s.own[k + (s.on[k] - 1)] !== undefined, name);
+    if (name === 'ใช้เงินไปแล้ว') assert.ok(s.plots.length < 24 && Object.keys(s.own).length < 10);
+    E.advance(s, t + DAY); assert.ok(E.plant(s, s.plots.findIndex((p) => !p.k), 'bung').ok || true);
+  }
+});

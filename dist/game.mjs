@@ -5,6 +5,7 @@ import * as V from './view.mjs';
 import * as S from './save.mjs';
 import * as A from './audio.mjs';
 import * as C from './cloud.mjs';
+import { audit } from './ledger.mjs';
 
 const $ = (q, el = document) => el.querySelector(q);
 const farm = $('#farm'), over = $('#over'), fx = $('#fx');
@@ -13,14 +14,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // ---------- เวลา ----------
 // ผักโตตามเวลาจริง: หายไปเกิน 5 นาทีหรือนาฬิกาเครื่องกระโดด ให้ถามเวลาเว็บก่อนค่อยเดินเวลา (รอไม่เกิน 1.2 วินาที) ออฟไลน์ใช้นาฬิกาเครื่อง
 const FAR = 5 * 60000;
-let skew = 0, seen = Date.now(), asking = false;
+let skew = 0, seen = Date.now(), asking = false, sure = false; // sure = เทียบเวลากับเว็บได้แล้ว
 const time = () => Date.now() + skew;
 const long = S.lastAt() > 0 && Math.abs(seen - S.lastAt()) > FAR;
-if (long) { skew = (await S.webSkew()) || 0; seen = Date.now(); }
+if (long) { const k = await S.webSkew(); sure = k !== null; skew = k || 0; seen = Date.now(); }
 function pass() { // เดินเวลา คืน null ระหว่างรอคำตอบเวลาเว็บ
   const t = Date.now(), jump = Math.abs(t - seen) > FAR;
   seen = t;
-  if (jump && !asking) { asking = true; S.webSkew().then((k) => { if (k !== null) skew = k; seen = Date.now(); asking = false; wake(); }); }
+  if (jump && !asking) { asking = true; S.webSkew().then((k) => { if (k !== null) { skew = k; sure = true; vet(); } seen = Date.now(); asking = false; wake(); }); }
   return asking ? null : E.advance(s, time());
 }
 function greet(r) { // เล่าสิ่งที่เกิดระหว่างที่ไม่อยู่
@@ -42,6 +43,13 @@ function chores(r, quietly) { // งานที่คนสวนเพิ่�
   for (const p of r.picked) if (p.star) queue.push({ html: V.mastered(p.k, p.star), sound: 'win3' });
   levels(r.ups); keep(1);
   if (!g && !quietly) news();
+}
+function vet() { // ทุกครั้งที่ได้เซฟมาจากที่เก็บหรือรหัส: เหรียญ เลเวล หรือของที่เกินกว่าประวัติในเซฟ ดึงกลับ คืน true ถ้าต้องแก้
+  const was = structuredClone(s);
+  if (!audit(s, time(), sure)) return false;
+  S.stash(was); dirty = 2; queue.push({ html: V.fixed(was, s) });
+  if (!g) news();
+  return true;
 }
 function wake() { // กลับมาที่เกม
   const r = pass();
@@ -203,7 +211,7 @@ function flush() {
   if (S.save(s)) { dirty = 0; canSave = true; }
   else if (canSave) { canSave = false; toast('เครื่องนี้บันทึกเกมไม่ได้ เปิดในโหมดปกติแล้วลองใหม่'); }
 }
-function adopt() { const k = S.fresher(time()); if (k) { s = k; dirty = 0; settle(); } } // แท็บอื่นเล่นไปไกลกว่า ใช้เซฟนั้นต่อ
+function adopt() { const k = S.fresher(time()); if (k) { s = k; dirty = 0; if (vet()) keep(); settle(); } } // แท็บอื่นเล่นไปไกลกว่า ใช้เซฟนั้นต่อ
 function settle() { // เซฟเปลี่ยนทั้งก้อน (แท็บอื่น กู้รหัส เริ่มใหม่) จัดหน้าจอให้เข้ากับเซฟนั้น
   if (!E.unlocked(s).includes(ui.seed)) ui.seed = E.unlocked(s).at(-1);
   if (D.HOUSES[s.house - 1].plots <= 12) ui.page = 0;
@@ -239,7 +247,7 @@ async function board() { // อันดับ: ส่งเซฟล่าส�
 }
 function choose(r, k) { rival = { ...r, k }; if (!r.code) ui.cloudState = 'ask'; queue.push({ html: V.versus(s, k, r.at) }); if (!g) news(); }
 function become(k) { // เปลี่ยนไปใช้เซฟอื่นทั้งก้อน
-  s = k;
+  s = k; vet();
   const r = E.advance(s, time());
   Object.assign(ui, { seed: E.unlocked(s).at(-1), page: 0, aim: '', got: [] }); settle(); greet(r); dirty = 2; flush();
 }
@@ -499,7 +507,7 @@ const ACTS = {
     if (farm) { $('#code').value = ''; join(farm); return; }
     const k = S.fromCode(v, time());
     if (!k) { ui.note = 'รหัสไม่ถูกต้องหรือไม่ครบ เซฟเดิมยังอยู่'; A.play('no'); return; }
-    s = k; const r = E.advance(s, time()); $('#code').value = ''; Object.assign(ui, { seed: E.unlocked(s).at(-1), page: 0, note: 'กู้เซฟเรียบร้อย', aim: '', got: [] }); settle(); greet(r); keep(); flush();
+    s = k; vet(); const r = E.advance(s, time()); $('#code').value = ''; Object.assign(ui, { seed: E.unlocked(s).at(-1), page: 0, note: 'กู้เซฟเรียบร้อย', aim: '', got: [] }); settle(); greet(r); keep(); flush();
   },
   online() {
     if (!C.link(C.newCode(), 0, true)) { ui.note = 'เครื่องนี้บันทึกข้อมูลไม่ได้'; return; }
@@ -564,6 +572,7 @@ document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') &
   if (zoom > 1.1) document.documentElement.style.setProperty('--k', (1.1 / zoom).toFixed(3));
 }
 A.setSound(s.set.sound);
+if (!firstRun) vet();
 const back = firstRun ? { ripe: 0, away: 0, picked: [], ups: [] } : E.advance(s, time());
 ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1);
 greet(back);
@@ -575,7 +584,7 @@ render();
 keep(1); flush(); // แปลงเซฟรุ่นเก่าเป็นแบบใหม่ และรู้ตั้งแต่แรกว่าเครื่องนี้บันทึกได้ไหม
 document.documentElement.classList.add('ready');
 // เพิ่งปิดไปไม่นานหรือเล่นครั้งแรก: เข้าเกมได้เลย ถามเวลาเว็บทีหลัง ถ้านาฬิกาเพี้ยนให้เลื่อนเวลาในเซฟตาม ผักจะได้ไม่โตพรวด
-if (!long) S.webSkew().then((k) => { if (!k || asking) return; skew = k; s.at += k; if (s.rainUntil) s.rainUntil += k; if (s.helper) s.helper.until += k; keep(1); });
+if (!long) S.webSkew().then((k) => { if (k === null) return; sure = true; if (!k || asking) { if (vet()) { settle(); keep(1); render(); } return; } skew = k; s.at += k; if (s.rainUntil) s.rainUntil += k; if (s.helper) s.helper.until += k; keep(1); });
 
 setInterval(() => {
   if (document.hidden) return;
