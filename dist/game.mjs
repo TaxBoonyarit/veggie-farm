@@ -4,6 +4,7 @@ import * as E from './engine.mjs';
 import * as V from './view.mjs';
 import * as S from './save.mjs';
 import * as A from './audio.mjs';
+import * as C from './cloud.mjs';
 
 const $ = (q, el = document) => el.querySelector(q);
 const farm = $('#farm'), over = $('#over'), fx = $('#fx');
@@ -52,7 +53,7 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator };
+const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '' };
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
 
@@ -193,7 +194,7 @@ const buzz = (n) => { if (s.set.buzz && navigator.vibrate) try { navigator.vibra
 // ---------- บันทึก ----------
 // เขียนเฉพาะตอนมีอะไรเปลี่ยนจริง: 2 = คนเล่นทำ, 1 = เกมทำเอง (เช่นงานคนสวน) ซึ่งต้องไม่ทับแท็บที่คนกำลังเล่นอยู่
 let canSave = true, dirty = 0;
-function keep(by = 2) { dirty = Math.max(dirty, by); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
+function keep(by = 2) { if (by === 2) C.touch(); dirty = Math.max(dirty, by); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
 function flush() {
   clearTimeout(saveT);
   if (dirty === 1) adopt();
@@ -211,6 +212,40 @@ function settle() { // เซฟเปลี่ยนทั้งก้อน (�
   A.setSound(s.set.sound);
 }
 addEventListener('storage', (e) => { if (e.key !== S.KEY) return; if (dirty === 2) flush(); else { adopt(); render(); } });
+
+// ---------- เซฟออนไลน์ ----------
+let rival = null, met = 0, later = false; // rival = เซฟออนไลน์ที่รอให้เลือก, later = กดไว้ก่อน ถามใหม่ตอนกลับเข้าเกม
+async function cloud(hello) {
+  if (hello) { met = Date.now(); later = false; }
+  if (!C.info() || rival || later || ui.phase === 'shake') return;
+  const r = await C.sync(() => { adopt(); return S.toCode(s); }, hello);
+  if (!r) return;
+  ui.cloudState = r.state;
+  if (r.save && !rival && ui.phase !== 'shake') {
+    const k = S.fromCode(r.save, time());
+    if (!k) ui.cloudState = 'off'; // เซฟออนไลน์มาจากเกมรุ่นใหม่กว่าหรือเสีย ไม่แตะเซฟในเครื่อง
+    else if (r.state === 'take' && C.info() && !C.info().dirty) { C.took(r.ver); become(k); say('เล่นต่อจากเซฟออนไลน์แล้ว'); ui.cloudState = 'ok'; }
+    else choose(r, k);
+  }
+  ui.cloud = C.info(); render();
+}
+function choose(r, k) { rival = { ...r, k }; if (!r.code) ui.cloudState = 'ask'; queue.push({ html: V.versus(s, k, r.at) }); if (!g) news(); }
+function become(k) { // เปลี่ยนไปใช้เซฟอื่นทั้งก้อน
+  s = k;
+  const r = E.advance(s, time());
+  Object.assign(ui, { seed: E.unlocked(s).at(-1), page: 0, aim: '', got: [] }); settle(); greet(r); dirty = 2; flush();
+}
+async function join(code) { // วางรหัสฟาร์มจากเครื่องอื่น
+  ui.note = 'กำลังเปิดฟาร์ม…'; render();
+  try {
+    const r = await C.look(code), k = r && S.fromCode(r.save, time());
+    ui.note = !r ? 'ไม่พบฟาร์มนี้ ตรวจรหัสอีกครั้ง' : k ? '' : 'เปิดเซฟนี้ไม่ได้ ลองโหลดหน้าเว็บใหม่';
+    if (!k) A.play('no');
+    else if (s.level === 1 && !s.total.draws) { C.link(code, r.ver, false); become(k); ui.note = 'เปิดฟาร์มเรียบร้อย'; ui.cloudState = 'ok'; }
+    else choose({ ...r, at: Date.parse(r.at), code }, k);
+  } catch { ui.note = 'ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'; A.play('no'); }
+  ui.cloud = C.info(); render();
+}
 
 function levels(ups) { for (const u of ups || []) { queue.push({ html: V.levelUp(u), sound: 'level' }); if (u.crop && s.orders.some((o) => o.need.some((q) => q.k === u.crop))) { ui.seed = u.crop; seedAt = ''; } } }
 let seedAt = '';
@@ -337,7 +372,7 @@ const ACTS = {
   },
   close() {
     A.play('tap');
-    if (modal) { next(); if (modal) deaf = performance.now() + 450; return; }
+    if (modal) { if (rival && modal.includes('data-act="theirs"')) { later = !rival.code; rival = null; } next(); if (modal) deaf = performance.now() + 450; return; }
     if (ui.phase === 'shake') return;
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
@@ -423,14 +458,38 @@ const ACTS = {
   restore() {
     const v = $('#code').value.trim();
     if (!v) { ui.note = 'วางรหัสเซฟในช่องก่อน'; return; }
+    const farm = C.parse(v);
+    if (farm) { $('#code').value = ''; join(farm); return; }
     const k = S.fromCode(v, time());
     if (!k) { ui.note = 'รหัสไม่ถูกต้องหรือไม่ครบ เซฟเดิมยังอยู่'; A.play('no'); return; }
     s = k; const r = E.advance(s, time()); $('#code').value = ''; Object.assign(ui, { seed: E.unlocked(s).at(-1), page: 0, note: 'กู้เซฟเรียบร้อย', aim: '', got: [] }); settle(); greet(r); keep(); flush();
   },
+  online() {
+    if (!C.link(C.newCode(), 0, true)) { ui.note = 'เครื่องนี้บันทึกข้อมูลไม่ได้'; return; }
+    ui.cloud = C.info(); ui.cloudState = 'wait'; ui.note = ''; A.play('up'); cloud();
+  },
+  offline() { C.unlink(); ui.cloud = null; toast('เลิกใช้แล้ว เซฟทั้งสองที่ยังอยู่'); A.play('tap'); },
+  async farmcode() {
+    try { await navigator.clipboard.writeText(ui.cloud.code); toast('คัดลอกแล้ว ไปวางในหน้าตั้งค่าของอีกเครื่อง'); } catch { toast('คัดลอกไม่ได้ กดค้างที่รหัสแทน'); }
+    render();
+  },
+  mine() {
+    const r = rival; rival = null; next(); A.play('tap');
+    if (!r) return;
+    if (r.code) C.link(r.code, r.ver, true); else C.keepMine(r.ver);
+    ui.cloud = C.info(); ui.cloudState = 'wait'; cloud();
+  },
+  theirs() {
+    const r = rival; rival = null; next();
+    if (!r) return;
+    if (r.code) C.link(r.code, r.ver, false); else C.took(r.ver);
+    become(r.k); ui.cloud = C.info(); ui.cloudState = 'ok'; A.play('up'); say('ใช้เซฟออนไลน์แล้ว');
+  },
   reset() {
     const t = performance.now();
-    if (!ui.sure || t - ui.sure < 900) { ui.sure = t; ui.note = 'ลบแล้วกู้คืนไม่ได้ ถ้ายังไม่ได้คัดลอกรหัสเซฟ'; return; } // แตะรัวต้องไม่ลบเซฟ ต้องหยุดก่อนแล้วแตะอีกครั้ง
+    if (!ui.sure || t - ui.sure < 900) { ui.sure = t; ui.note = ui.cloud ? 'ฟาร์มใหม่จะไม่ต่อกับเซฟออนไลน์เดิม คัดลอกรหัสฟาร์มไว้ก่อน ถ้าอยากกลับมาเล่นต่อ' : 'ลบแล้วกู้คืนไม่ได้ ถ้ายังไม่ได้คัดลอกรหัสเซฟ'; return; } // แตะรัวต้องไม่ลบเซฟ ต้องหยุดก่อนแล้วแตะอีกครั้ง
     const set = s.set;
+    C.unlink(); ui.cloud = null; // เซฟออนไลน์เดิมต้องไม่ถูกฟาร์มใหม่ทับ
     S.wipe(); s = Object.assign(E.newState(time()), { set });
     Object.assign(ui, { seed: 'bung', page: 0, screen: '', sure: false, note: '', aim: '', got: [], qty: 1, sayOn: false }); settle(); keep(); flush();
   }
@@ -494,10 +553,14 @@ setInterval(() => {
   if (ui.phase !== 'shake' && !(ui.screen === 'set')) render();
 }, 1000);
 setInterval(flush, 15000);
+setInterval(() => { if (!document.hidden && !asking) cloud(); }, 60000);
+cloud(true);
+addEventListener('online', () => cloud(true));
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return flush();
+  if (document.hidden) { flush(); cloud(); return; }
   adopt();
   wake();
+  if (Date.now() - met > 30000) cloud(true);
 });
 addEventListener('pagehide', flush);
 addEventListener('resize', () => render());

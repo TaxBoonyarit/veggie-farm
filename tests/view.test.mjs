@@ -26,7 +26,7 @@ function states() {
 }
 function pages(s) {
   const got = D.SLOT_KEYS.flatMap((slot) => [0, 1, 2, 3, 4].map((r) => ({ slot, r, fresh: r % 2 === 0, paid: r === 1 ? 50 : 0, star: r })));
-  const out = [V.strip(s), V.tickets(s), V.field(s, 0, ui()), V.field(s, 1, ui()), V.dock(s, ui()), V.dock(s, ui({ aim: 'fert' })), V.shop(s, ui()), V.shop(s, ui({ tab: 'sell' })), V.shop(s, ui({ tab: 'item' })), V.orders(s, ui()), V.orders(s, ui({ swap: true })), V.bag(s), V.upgrade(s), V.dress(s, ui()), V.settings(s, ui()), V.profile(s), V.welcome({ ripe: 3 }), V.askPlot(s), V.book(s), V.helper(s), V.helper({ ...s, helper: null }), V.helper({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: { bung: 9, kad: 7 } } }), V.strip({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: {} } }), V.helped(s, { bung: 3 })];
+  const out = [V.strip(s), V.tickets(s), V.field(s, 0, ui()), V.field(s, 1, ui()), V.dock(s, ui()), V.dock(s, ui({ aim: 'fert' })), V.shop(s, ui()), V.shop(s, ui({ tab: 'sell' })), V.shop(s, ui({ tab: 'item' })), V.orders(s, ui()), V.orders(s, ui({ swap: true })), V.bag(s), V.upgrade(s), V.dress(s, ui()), V.settings(s, ui()), V.settings(s, ui({ cloud: { code: 'FARM-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE' }, cloudState: 'off' })), V.versus(s, s, T0), V.profile(s), V.welcome({ ripe: 3 }), V.askPlot(s), V.book(s), V.helper(s), V.helper({ ...s, helper: null }), V.helper({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: { bung: 9, kad: 7 } } }), V.strip({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: {} } }), V.helped(s, { bung: 3 })];
   for (const m of Object.keys(D.MACHINES)) out.push(V.gacha(s, ui({ machine: m })), V.gacha(s, ui({ machine: m, phase: 'shake', got })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(0, 10) })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(10, 20) })), ...got.map((g) => V.gacha(s, ui({ machine: m, phase: 'show', got: [g] }))));
   for (const slot of ['hat', 'shirt', 'shoes', 'pet', 'neck']) for (let r = 0; r <= 5; r++) { const on = { hat: 0, shirt: 0, shoes: 0, pet: 1, neck: 0, [slot]: r }; out.push(V.farmer(on), V.pet(on.pet, on.neck), V.strip({ ...s, on })); }
   s.plots.forEach((_, i) => out.push(V.plotSheet(s, i)));
@@ -56,7 +56,7 @@ test('หน้าแรกไม่วาดซ้ำเมื่อ state เ�
 
 test('ไฟล์สำหรับเล่นออฟไลน์ครบ และทุกไฟล์ในรายการมีจริง', () => {
   const list = JSON.parse(readFileSync(new URL('files.json', dist), 'utf8'));
-  for (const f of ['index.html', 'style.css', 'game.mjs', 'engine.mjs', 'view.mjs', 'data.mjs', 'save.mjs', 'audio.mjs', 'manifest.webmanifest', 'icon/icon-192.png']) assert.ok(list.includes(f), f);
+  for (const f of ['index.html', 'style.css', 'game.mjs', 'engine.mjs', 'view.mjs', 'data.mjs', 'save.mjs', 'cloud.mjs', 'audio.mjs', 'manifest.webmanifest', 'icon/icon-192.png']) assert.ok(list.includes(f), f);
   for (const f of list) assert.ok(existsSync(new URL(f, dist)), f);
   const m = JSON.parse(readFileSync(new URL('manifest.webmanifest', dist), 'utf8'));
   for (const i of m.icons) assert.ok(list.includes(i.src), i.src);

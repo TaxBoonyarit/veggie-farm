@@ -267,11 +267,18 @@ const HELP = [
   'ทุกวันสุ่มฟรี 1 ครั้ง ส่งครบ 3 ใบได้ไอเทมฟรี'
 ];
 // ui.canBuzz เป็น false บน iPhone เพราะ Safari สั่นไม่ได้ ใช้เลือกข้อความเรื่องเซฟด้วย
+const CLOUD = { ok: 'เก็บออนไลน์แล้ว', off: 'ต่อเน็ตไม่ได้ จะส่งให้เองเมื่อมีเน็ต', ask: 'เซฟสองเครื่องไม่ตรงกัน รอคุณเลือก', wait: 'กำลังส่ง…' };
+const online = (ui) => (ui.cloud
+  ? `<h2>เซฟออนไลน์</h2><p>${CLOUD[ui.cloudState] || CLOUD.wait}<br>เครื่องอื่นเล่นต่อได้ด้วยรหัสฟาร์ม ใครมีรหัสนี้ก็เปิดฟาร์มคุณได้ เก็บไว้ให้ดี</p><p class="farmcode">${esc(ui.cloud.code)}</p>${btn('farmcode', 'คัดลอกรหัสฟาร์ม', 'gold wide')}${btn('offline', 'เลิกใช้บนเครื่องนี้', 'plain wide')}`
+  : `<h2>เซฟออนไลน์</h2><p>เล่นต่อเครื่องอื่นได้ และเซฟไม่หายเมื่อเครื่องล้างข้อมูล ไม่ต้องสมัคร ได้รหัสฟาร์มไว้ใช้แทน</p>${btn('online', 'เปิดเซฟออนไลน์', 'gold wide')}`);
+// เล่นไปทั้งสองที่: ให้คนเล่นเลือกเอง ไม่ทับให้
+export const versus = (mine, theirs, at) => { const row = (t, q, act, cls) => `<div class="side"><h2>${t}</h2><p>เลเวล ${q.level} · ${n(q.coins)} เหรียญ<br>ของสะสม ${Object.keys(q.own).length}/25</p>${btn(act, 'ใช้อันนี้', cls)}</div>`; return `<section class="modal" role="dialog" aria-label="เลือกเซฟ"><h1>จะใช้เซฟไหน</h1><p>เซฟสองที่ไม่ตรงกัน อันที่ไม่ได้เลือกจะหายไป</p>${row('เครื่องนี้', mine, 'mine', 'white')}${row('ออนไลน์', theirs, 'theirs', 'white')}<p class="note">ออนไลน์เซฟเมื่อ ${esc(new Date(at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }))}</p>${btn('close', 'ไว้ก่อน', 'plain wide')}</section>`; };
 export const settings = (s, ui) => `<section class="sheet set" aria-label="ตั้งค่า"><header><h1>ตั้งค่า</h1><button type="button" class="round" data-act="close" aria-label="ปิด"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4L16 16M16 4L4 16"/></svg></button></header>
 <div class="opt"><span>เสียง</span>${btn('flip:sound', s.set.sound ? 'เปิด' : 'ปิด', s.set.sound ? 'green' : 'white', `aria-pressed="${s.set.sound}"`)}</div>${ui.canBuzz ? `<div class="opt"><span>สั่นตอนเก็บผัก</span>${btn('flip:buzz', s.set.buzz ? 'เปิด' : 'ปิด', s.set.buzz ? 'green' : 'white', `aria-pressed="${s.set.buzz}"`)}</div>` : ''}
 <details><summary class="btn white wide" style="list-style:none;text-align:center">วิธีเล่น</summary>${HELP.map((t, i) => `<p style="margin:${i ? 6 : 13}px 4px 0">${t}</p>`).join('')}</details>
-<h2>สำรองเซฟ</h2><p>เซฟอยู่ในเครื่องนี้เท่านั้น คัดลอกรหัสเก็บไว้ เผื่อเปลี่ยนเครื่องหรือเซฟหาย${ui.canBuzz ? '' : '<br>ไอคอนบนหน้าจอโฮมของ iPhone ใช้เซฟแยกจาก Safari ย้ายได้ด้วยรหัสนี้'}</p>${btn('copy', 'คัดลอกรหัสเซฟ', 'gold wide')}
-<label for="code">วางรหัสเซฟเพื่อกู้คืน</label><textarea id="code" rows="2" spellcheck="false" autocomplete="off"></textarea>${btn('restore', 'กู้เซฟจากรหัส', 'white wide')}
+${online(ui)}
+<h2>สำรองเซฟ</h2><p>คัดลอกรหัสเซฟเก็บไว้เองได้ ไม่ต้องต่อเน็ต${ui.canBuzz ? '' : '<br>ไอคอนบนหน้าจอโฮมของ iPhone ใช้เซฟแยกจาก Safari ย้ายได้ด้วยรหัสนี้'}</p>${btn('copy', 'คัดลอกรหัสเซฟ', 'gold wide')}
+<label for="code">วางรหัสฟาร์มหรือรหัสเซฟ</label><textarea id="code" rows="2" spellcheck="false" autocomplete="off"></textarea>${btn('restore', 'เปิดจากรหัส', 'white wide')}
 <p class="msg" role="status">${esc(ui.note || '')}</p>${btn('reset', ui.sure ? 'แตะอีกครั้งเพื่อลบเซฟทั้งหมด' : 'เริ่มเกมใหม่', 'red wide')}<p class="note">สุ่มของใช้เหรียญในเกมเท่านั้น ไม่มีการเติมเงิน<br>เวอร์ชัน ${D.VERSION}</p></section>`;
 
 // ---------- สอนเล่น ----------
