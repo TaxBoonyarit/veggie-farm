@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as D from '../dist/data.mjs';
-import { nameOf, visit } from '../dist/view.mjs';
+import { nameOf, rival, timeLeft, visit } from '../dist/view.mjs';
 import { guest } from '../dist/save.mjs';
 const dir = new URL('../supabase/migrations/', import.meta.url);
 const sql = readdirSync(dir).sort().map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
@@ -22,4 +22,13 @@ test('ฟาร์มที่เข้าชม: ผักโตต่อตา
   assert.equal(s.on.hat, 3); assert.equal(s.on.pet, 2); assert.equal(s.plots[0].k, 'kad'); assert.equal(s.at, now - 60000);
   const X = '<img src=x>';
   for (const q of [null, {}, { on: X, plots: X, level: X }, { title: X, house: 99, level: 1e99, age: -5, plots: [null, { lv: X, k: X, done: X }, { k: 'constructor' }], on: { hat: X, pet: 99 } }]) { const g = guest(q, now); if (g) assert.ok(!visit({ title: X, s: g }).includes('<img src=x>')); }
+});
+test('เป้าถัดไปบอกถูกทุกตำแหน่ง ระดับไล่ตามเงินที่หาได้', () => {
+  const r = (title, score, me) => ({ title, score, me }), q = (top, score) => ({ top, me: { score } });
+  assert.equal(rival(q([r('ก', 900, true), r('ข', 400)], 900)), 'นำ ข อยู่ 500 เหรียญ');
+  assert.equal(rival(q([r('ก', 900), r('ข', 400, true)], 400)), 'อีก 501 เหรียญ แซง ก');
+  assert.equal(rival(q([r('ก', 900)], 0)), 'อีก 901 เหรียญ แซง ก');
+  assert.match(rival(q([], 0)), /ที่ 1/); assert.match(rival(q([r('ก', 9, true)], 9)), /ชวนเพื่อน/);
+  assert.deepEqual([0, 1499, 1500, 6000, 49999, 9e9].map(D.tierOf), [0, 0, 1, 2, 4, 5]);
+  assert.equal(timeLeft(226800), 'เหลือ 2 วัน 15 ชม.'); assert.equal(timeLeft(3600), 'เหลือ 1 ชั่วโมง'.replace('ชั่วโมง', 'ชม.'));
 });

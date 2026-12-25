@@ -6,6 +6,7 @@ import * as S from './save.mjs';
 import * as A from './audio.mjs';
 import * as C from './cloud.mjs';
 import { audit } from './ledger.mjs';
+import * as P from './card.mjs';
 
 const $ = (q, el = document) => el.querySelector(q);
 const farm = $('#farm'), over = $('#over'), fx = $('#fx');
@@ -61,7 +62,7 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null };
+const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, shot: null, sky: 'day', canShare: false };
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
 
@@ -91,7 +92,7 @@ function overHtml() {
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
   if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit); } // ผักของเขาโตต่อให้เห็นด้วย
-  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'rank' ? V.rank(s, ui) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
@@ -124,7 +125,7 @@ function render() {
 
 // ปุ่มย้อนกลับของมือถือปิดหน้าต่างที่เปิดอยู่ก่อน ไม่พาออกจากเกมทันที
 let step = !!(history.state && history.state.farm);
-addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) return; if (!modal && ui.screen === 'draw') ACTS.open('dress'); else if (!modal && ui.screen === 'visit') ACTS.open('rank'); else ACTS.close(); render(); });
+addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) return; if (!modal && ui.screen === 'draw') ACTS.open('dress'); else if (!modal && (ui.screen === 'visit' || ui.screen === 'share')) ACTS.open('rank'); else ACTS.close(); render(); });
 
 // ---------- สอนเล่น ----------
 function tutorStep() {
@@ -237,6 +238,26 @@ async function cloud(hello) {
     else choose(r, k);
   }
   ui.cloud = C.info(); render();
+}
+// ภาพอวดฟาร์ม: วาดเสร็จก่อนค่อยให้กดแชร์ เพราะ Safari ยอมเปิดหน้าต่างแชร์เฉพาะทันทีที่แตะ
+let shots = 0;
+const shotFile = () => new File([ui.shot.blob], 'veggie-farm.png', { type: 'image/png' });
+const home = () => location.origin + location.pathname.replace(/index\.html$/, '');
+async function shoot() {
+  const id = ++shots, old = ui.shot, me = ui.board && ui.board.me, on = me && me.name;
+  ui.shot = null;
+  let shot = 'off';
+  try {
+    const canvas = document.createElement('canvas');
+    await P.draw(canvas, structuredClone(s), { name: on ? V.nameOf(me) : 'ฟาร์มของฉัน', place: on && !me.flag && me.score > 0 && me.rank <= 100 ? me.rank : 0, tier: on && !me.flag && me.score > 0 ? D.TIERS[D.tierOf(me.score)].name : '', sky: ui.sky, link: home().replace(/^https?:\/\//, '').replace(/\/$/, '') });
+    const blob = await P.toBlob(canvas);
+    shot = { blob, url: URL.createObjectURL(blob) };
+  } catch { /* ภาพโหลดไม่ครบหรือหน่วยความจำไม่พอ */ }
+  if (old && old.url) URL.revokeObjectURL(old.url);
+  if (id !== shots) { if (shot.url) URL.revokeObjectURL(shot.url); return; }
+  ui.shot = shot;
+  try { ui.canShare = shot !== 'off' && !!navigator.canShare && navigator.canShare({ files: [shotFile()] }); } catch { ui.canShare = false; }
+  if (ui.screen === 'share') render();
 }
 let asked = 0, joining = false;
 async function board() { // อันดับ: ส่งเซฟล่าสุดขึ้นไปก่อน คะแนนจะได้ตรงกับที่เล่น
@@ -386,6 +407,7 @@ const ACTS = {
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = ''; ui.naming = null;
     A.play('tap');
     if (x === 'rank') ACTS.board();
+    if (x === 'share') shoot();
   },
   close() {
     A.play('tap');
@@ -396,6 +418,19 @@ const ACTS = {
   hire() { const r = E.hire(s); if (!r.ok) return fail(r); A.play('level'); ui.screen = ''; say(`${D.HELPER.name}เริ่มงานแล้ว`); chores(r); done(); },
   board() { ui.board = null; board(); },
   dice() { const any = (list) => list[Math.floor(Math.random() * list.length)]; const t = any(D.NAME_A) + any(D.NAME_B); ui.naming = t; const el = $('#fname'); if (el) el.value = t; ui.note = ''; A.play('tap'); },
+  sky(k) { if (!P.SKIES[k] || k === ui.sky) return; ui.sky = k; ui.note = ''; A.play('tap'); shoot(); },
+  async sendshot() {
+    if (!ui.shot || !ui.shot.blob) return;
+    try { await navigator.share({ files: [shotFile()], text: 'มาดูฟาร์มของฉันในไร่ผักบ้านทุ่ง ' + home() }); } // ปิดหน้าต่างแชร์เองไม่ถือว่าผิดพลาด
+    catch (e) { if (e.name !== 'AbortError') { ui.note = 'แชร์ไม่ได้ ลองบันทึกรูปแทน'; render(); } }
+  },
+  saveshot() {
+    if (!ui.shot || !ui.shot.url) return;
+    const a = document.createElement('a');
+    a.href = ui.shot.url; a.download = 'veggie-farm.png';
+    document.body.append(a); a.click(); a.remove();
+    A.play('tap');
+  },
   rename() { const me = ui.board && ui.board.me; ui.naming = me ? V.nameOf(me) : ''; ui.note = ''; A.play('tap'); },
   unname() { ui.naming = null; ui.note = ''; A.play('tap'); },
   async join() { // เข้าร่วมอันดับหรือเปลี่ยนชื่อ ยังไม่มีเซฟออนไลน์ก็เปิดให้

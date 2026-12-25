@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import * as D from '../dist/data.mjs';
 import * as E from '../dist/engine.mjs';
 import * as V from '../dist/view.mjs';
+import { SKIES, showPlots } from '../dist/card.mjs';
 
 const T0 = Date.UTC(2026, 11, 24, 5, 0, 0);
 const rng = (seed = 1) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
@@ -26,7 +27,7 @@ function states() {
 }
 function pages(s) {
   const got = D.SLOT_KEYS.flatMap((slot) => [0, 1, 2, 3, 4].map((r) => ({ slot, r, fresh: r % 2 === 0, paid: r === 1 ? 50 : 0, star: r })));
-  const out = [V.strip(s), V.tickets(s), V.field(s, 0, ui()), V.field(s, 1, ui()), V.dock(s, ui()), V.dock(s, ui({ aim: 'fert' })), V.shop(s, ui()), V.shop(s, ui({ tab: 'sell' })), V.shop(s, ui({ tab: 'item' })), V.orders(s, ui()), V.orders(s, ui({ swap: true })), V.bag(s), V.upgrade(s), V.dress(s, ui()), V.settings(s, ui()), V.settings(s, ui({ cloud: { code: 'FARM-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE' }, cloudState: 'off' })), V.versus(s, s, T0), V.rank(s, ui()), V.rank(s, ui({ board: 'off' })), V.rank(s, ui({ cloud: {}, board: { count: 1, top: [{ name: [0, 1, 22], score: 900, lv: 5, me: true }], me: { name: [0, 1, 22], score: 900, rank: 1, flag: false } } })), V.rank(s, ui({ cloud: {}, board: { count: 0, top: [], me: { name: [19, 19, 99], score: 0, rank: 1, flag: true } } })), V.rank(s, ui({ naming: '"x', cloud: {}, board: { count: 1, top: [{ title: 'สวนป้า', name: [0, 1, 22], pub: '00000000-0000-4000-8000-000000000000', score: 9, lv: 5 }], me: { name: [1, 1, 11], title: 'บ้านฉัน', score: 0, rank: 1 } } })), V.visit(null), V.visit('off'), V.visit({ title: 'สวนป้า', s }), V.fixed({ ...s, coins: 2e5, level: 99 }, s), V.welcome({ ripe: 3 }), V.askPlot(s), V.book(s), V.helper(s), V.helper({ ...s, helper: null }), V.helper({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: { bung: 9, kad: 7 } } }), V.strip({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: {} } }), V.helped(s, { bung: 3 })];
+  const out = [V.strip(s), V.tickets(s), V.field(s, 0, ui()), V.field(s, 1, ui()), V.dock(s, ui()), V.dock(s, ui({ aim: 'fert' })), V.shop(s, ui()), V.shop(s, ui({ tab: 'sell' })), V.shop(s, ui({ tab: 'item' })), V.orders(s, ui()), V.orders(s, ui({ swap: true })), V.bag(s), V.upgrade(s), V.dress(s, ui()), V.settings(s, ui()), V.settings(s, ui({ cloud: { code: 'FARM-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE' }, cloudState: 'off' })), V.versus(s, s, T0), V.rank(s, ui()), V.rank(s, ui({ board: 'off' })), V.rank(s, ui({ cloud: {}, board: { count: 1, top: [{ name: [0, 1, 22], score: 900, lv: 5, me: true }], me: { name: [0, 1, 22], score: 900, rank: 1, flag: false } } })), V.rank(s, ui({ cloud: {}, board: { count: 0, top: [], me: { name: [19, 19, 99], score: 0, rank: 1, flag: true } } })), V.rank(s, ui({ naming: '"x', cloud: {}, board: { count: 1, top: [{ title: 'สวนป้า', name: [0, 1, 22], pub: '00000000-0000-4000-8000-000000000000', score: 9, lv: 5 }], me: { name: [1, 1, 11], title: 'บ้านฉัน', score: 0, rank: 1 } } })), V.visit(null), V.visit('off'), V.visit({ title: 'สวนป้า', s }), V.rank(s, ui({ cloud: {}, board: { left: 200000, count: 5, past: { count: 4, mine: 2, champ: { title: 'สวนป้า', score: 900 } }, top: [1, 2, 3, 4, 5].map((i) => ({ title: 'สวน' + i, name: [0, 1, 22], pub: '00000000-0000-4000-8000-000000000000', score: 60000 / i, lv: i, medals: [i, 0, 1], on: i < 4 ? { hat: i, shirt: 5, shoes: 9, pet: i, neck: 1 } : null, me: i === 4 })), me: { name: [1, 1, 11], title: 'สวน4', score: 15000, rank: 4, medals: [4, 0, 1] } } })), V.share({ shot: null, sky: 'day' }, SKIES), V.share({ shot: 'off', sky: 'dusk', note: 'x' }, SKIES), V.share({ shot: { url: 'blob:x' }, sky: 'night', canShare: true }, SKIES), V.fixed({ ...s, coins: 2e5, level: 99 }, s), V.welcome({ ripe: 3 }), V.askPlot(s), V.book(s), V.helper(s), V.helper({ ...s, helper: null }), V.helper({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: { bung: 9, kad: 7 } } }), V.strip({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: {} } }), V.helped(s, { bung: 3 })];
   for (const m of Object.keys(D.MACHINES)) out.push(V.gacha(s, ui({ machine: m })), V.gacha(s, ui({ machine: m, phase: 'shake', got })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(0, 10) })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(10, 20) })), ...got.map((g) => V.gacha(s, ui({ machine: m, phase: 'show', got: [g] }))));
   for (const slot of ['hat', 'shirt', 'shoes', 'pet', 'neck']) for (let r = 0; r <= 5; r++) { const on = { hat: 0, shirt: 0, shoes: 0, pet: 1, neck: 0, [slot]: r }; out.push(V.farmer(on), V.pet(on.pet, on.neck), V.strip({ ...s, on })); }
   s.plots.forEach((_, i) => out.push(V.plotSheet(s, i)));
@@ -75,4 +76,16 @@ test('หน้าเว็บจำกัดปลายทาง และไ�
   const api = /https:\/\/\w+\.supabase\.co/.exec(readFileSync(new URL('cloud.mjs', dist), 'utf8'))[0];
   assert.ok(csp.includes(api), 'connect-src ต้องตรงกับที่อยู่ใน cloud.mjs');
   for (const f of readdirSync(dist).filter((x) => /\.(mjs|js|html|json)$/.test(x))) assert.doesNotMatch(readFileSync(new URL(f, dist), 'utf8'), /sb_secret_|service_role|eyJhbGci/, f);
+});
+test('ภาพแชร์: เลือกแปลงที่โตก่อน ไม่เกิน 12 แปลง และภาพทุกชั้นมีไฟล์จริง', () => {
+  const s = E.newState(0); s.plots[4].k = 'bung'; s.plots[4].done = 99;
+  assert.equal(showPlots(s).length, 6);
+  while (s.plots.length < 24) s.plots.push({ ...s.plots[0] });
+  s.plots[20].k = 'melon'; s.plots[20].done = 1e6;
+  const show = showPlots(s); assert.equal(show.length, 12); assert.ok(show.includes(s.plots[4]) && show.includes(s.plots[20]));
+  for (let i = 0; i < 6; i++) for (const k of [...V.manLayers({ hat: i, shirt: i, shoes: i }), ...V.petLayers(i, i)]) assert.ok(existsSync(new URL(`../dist/art/${k}.svg`, import.meta.url)), k);
+});
+test('คำสั่งของปุ่มไม่มีชื่อซ้ำ ไม่งั้นปุ่มหลังจะทับปุ่มเดิมเงียบ ๆ', () => {
+  const src = readFileSync(new URL('game.mjs', dist), 'utf8'), body = src.slice(src.indexOf('const ACTS = {')), names = [...body.slice(0, body.indexOf('\n};')).matchAll(/^  (?:async )?(\w+)\(/gm)].map((m) => m[1]);
+  assert.ok(names.length > 30); assert.deepEqual(names.filter((k, i) => names.indexOf(k) !== i), []);
 });

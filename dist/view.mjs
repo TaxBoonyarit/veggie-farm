@@ -22,16 +22,12 @@ const badge = (v, cls = '') => (v ? `<i class="dot ${cls}">${v > 99 ? '99+' : v}
 
 // ---------- ตัวละครและสัตว์เลี้ยง ----------
 export const aura = (rank, cls = '', still = false) => (rank ? `<span class="aura ${rank} ${cls} ${still ? 'still' : ''}" aria-hidden="true">${still ? '' : ''}${img('aura-' + rank + '-1')}${img('aura-' + rank + '-2')}${img('aura-' + rank + '-3')}</span>` : '');
-export function farmer(on, cls = '') {
-  const { hat, shirt, shoes } = on;
-  const l = ['f-shade', shirt === 5 && 'f-cape', 'f-hairback', (shoes === 0 || shoes === 1 || shoes === 3) && 'f-legs', shoes === 0 && 'f-feet', 'f-arms', 'f-shirt' + shirt, shoes && 'f-shoes' + shoes, 'f-head', (hat === 0 || hat === 3) && 'f-ahoge', hat === 2 && 'f-cord', hat && 'f-hat' + hat];
-  return `<span class="stack man ${cls}" aria-hidden="true">${l.filter(Boolean).map((k) => img(k)).join('')}</span>`;
+export function manLayers({ hat, shirt, shoes }) { // ชื่อภาพจากหลังไปหน้า
+  return ['f-shade', shirt === 5 && 'f-cape', 'f-hairback', (shoes === 0 || shoes === 1 || shoes === 3) && 'f-legs', shoes === 0 && 'f-feet', 'f-arms', 'f-shirt' + shirt, shoes && 'f-shoes' + shoes, 'f-head', (hat === 0 || hat === 3) && 'f-ahoge', hat === 2 && 'f-cord', hat && 'f-hat' + hat].filter(Boolean);
 }
-export function pet(p, neck, cls = '') {
-  if (!p) return '';
-  const l = ['p-shade', neck === 5 && 'p-neck5b', 'p-body' + p, neck && 'p-neck' + neck, 'p-head' + p];
-  return `<span class="stack pet ${cls}" aria-hidden="true">${l.filter(Boolean).map((k) => img(k)).join('')}</span>`;
-}
+export const petLayers = (p, neck) => (p ? ['p-shade', neck === 5 && 'p-neck5b', 'p-body' + p, neck && 'p-neck' + neck, 'p-head' + p].filter(Boolean) : []);
+export const farmer = (on, cls = '') => `<span class="stack man ${cls}" aria-hidden="true">${manLayers(on).map((k) => img(k)).join('')}</span>`;
+export const pet = (p, neck, cls = '') => (p ? `<span class="stack pet ${cls}" aria-hidden="true">${petLayers(p, neck).map((k) => img(k)).join('')}</span>` : '');
 const topRank = (s, slots) => { const m = Math.max(...slots.map((k) => s.on[k])); return m >= 3 ? D.RANKS[m - 1] : ''; };
 export const heroAura = (s) => topRank(s, ['hat', 'shirt', 'shoes']);
 export const petAura = (s) => (s.on.pet ? topRank(s, ['pet', 'neck']) : '');
@@ -260,18 +256,41 @@ export const helped = (s, got) => `<section class="modal" role="dialog" aria-lab
 export const giftBox = (k) => `<section class="modal" role="dialog" aria-label="ของขวัญประจำวัน">${D.ITEMS[k].rank === 'A' || D.ITEMS[k].rank === 'S' ? aura(D.ITEMS[k].rank, 'mid') : ''}<span class="gift">${img('item-' + k)}</span><h1>ส่งครบ 3 ใบแล้ว</h1><p>ได้${D.ITEMS[k].name} 1 ชิ้น<br>${D.ITEMS[k].does}</p><p class="note">พรุ่งนี้ส่งครบ 3 ใบ รับได้อีก</p>${btn('close', 'รับเลย', 'gold wide')}</section>`;
 export const nameOf = (r) => { const q = r && r.name; return r && typeof r.title === 'string' && r.title ? r.title.slice(0, 20) : q && D.NAME_A[q[0]] && D.NAME_B[q[1]] ? `${D.NAME_A[q[0]]}${D.NAME_B[q[1]]} ${Math.floor(q[2])}` : 'ฟาร์มนิรนาม'; };
 const PUB = /^[0-9a-f-]{36}$/;
+const tierChip = (score) => { const t = D.TIERS[D.tierOf(score)]; return `<em class="tier" style="background:${t.color}">${t.name}</em>`; };
+const MEDAL = ['ทอง', 'เงิน', 'ทองแดง'];
+const medals = (m) => (Array.isArray(m) ? m : []).slice(0, 3).map((v, i) => (v > 0 ? `<span class="medal m${i + 1}" role="img" aria-label="เหรียญ${MEDAL[i]} ${n(v)}"><svg viewBox="0 0 20 24" aria-hidden="true"><path class="rib" d="M4 1H9L11 10H7ZM16 1H11L9 10H13Z"/><circle cx="10" cy="16" r="6.500"/></svg>${v > 1 ? n(v) : ''}</span>` : '')).join('');
+const wearing = (on) => Object.fromEntries(D.SLOT_KEYS.map((k) => [k, on && on[k] >= 0 && on[k] <= 5 ? Math.floor(on[k]) : 0])); // ชุดของคนอื่นมาจากเครื่องเขา รับเฉพาะเลขที่มีภาพ
+export const timeLeft = (sec) => (sec >= 86400 ? `เหลือ ${Math.floor(sec / 86400)} วัน ${Math.floor((sec % 86400) / 3600)} ชม.` : `เหลือ ${clock(Math.max(60, sec), true)}`);
+function podium(top) { // แท่นรางวัล 3 อันดับแรก ใส่ชุดจริงของเจ้าของฟาร์ม
+  return `<ol class="podium">${[0, 1, 2].map((i) => {
+    const r = top[i];
+    if (!r) return `<li class="p${i + 1} free"><div><span class="step"><i>${i + 1}</i><small>ยังว่าง</small></span></div></li>`;
+    const on = wearing(r.on), k = { on }, go = !r.me && PUB.test(r.pub);
+    const body = `<span class="who"><span class="one">${aura(heroAura(k))}${farmer(on)}</span>${on.pet ? `<span class="one">${aura(petAura(k))}${pet(on.pet, on.neck)}</span>` : ''}</span><span class="step"><i>${i + 1}</i><b>${esc(nameOf(r))}</b>${medals(r.medals) ? `<span class="medals">${medals(r.medals)}</span>` : ''}${coin(+r.score)}${go ? '<u>เข้าดูฟาร์ม</u>' : r.me ? '<small>ฟาร์มคุณ</small>' : ''}</span>`;
+    return `<li class="p${i + 1} ${r.me ? 'me' : ''}">${go ? `<button type="button" data-act="visit:${r.pub}">${body}</button>` : `<div>${body}</div>`}</li>`;
+  }).join('')}</ol>`;
+}
+// เป้าถัดไปของฉัน: แซงคนข้างหน้า หรือรักษาที่หนึ่ง
+export function rival(q) {
+  const top = q.top || [], at = top.findIndex((r) => r.me), mine = q.me ? +q.me.score : 0;
+  if (at === 0) return top[1] ? `นำ ${esc(nameOf(top[1]))} อยู่ ${n(mine - top[1].score)} เหรียญ` : 'ชวนเพื่อนมาแข่งกัน';
+  if (at > 0) return `อีก ${n(top[at - 1].score - mine + 1)} เหรียญ แซง ${esc(nameOf(top[at - 1]))}`;
+  const last = top.at(-1);
+  return !last ? 'ขายผักหรือส่งออเดอร์ก่อนใคร ได้ที่ 1 ทันที' : `อีก ${n(last.score - mine + 1)} เหรียญ ${top.length < 20 ? `แซง ${esc(nameOf(last))}` : 'ติด 20 อันดับแรก'}`;
+}
 function weekly(ui) { // ui.board: null = กำลังโหลด, 'off' = ต่อเน็ตไม่ได้, ไม่งั้นคือคำตอบจาก farm_board / ui.naming = ชื่อที่กำลังแก้ ('' ก็นับว่ากำลังแก้)
   const q = ui.board, me = q && q.me, joined = me && me.name;
   if (q === 'off') return `<p>ต่อเน็ตไม่ได้ ดูอันดับไม่ได้ตอนนี้</p>${btn('board', 'ลองใหม่', 'white wide')}`;
   if (!q) return '<p>กำลังโหลด…</p>';
-  const row = (r, i) => { const go = !r.me && PUB.test(r.pub), body = `<i>${i + 1}</i><span>${esc(nameOf(r))}<small>เลเวล ${n(r.lv)}${go ? ' · <u>เข้าดูฟาร์ม</u>' : ''}</small></span>${coin(+r.score)}`; return `<li class="${r.me ? 'me' : ''}">${go ? `<button type="button" data-act="visit:${r.pub}">${body}</button>` : `<div>${body}</div>`}</li>`; };
-  const top = q.top && q.top.length ? `<ol class="board">${q.top.map(row).join('')}</ol>` : '';
-  const mine = !joined || (q.top || []).some((r) => r.me) ? '' : me.flag ? `<div class="mine"><b>${esc(nameOf(me))}</b><p>สัปดาห์นี้ยังไม่ขึ้นอันดับ เพราะตัวเลขในฟาร์มเพิ่มเร็วผิดปกติ เล่นต่อได้ตามเดิม วันจันทร์เริ่มนับใหม่</p></div>`
-    : `<div class="mine"><b>${esc(nameOf(me))}</b><p>${me.score > 0 ? `อันดับ ${n(me.rank)} จาก ${n(q.count)} · หาได้ ${n(me.score)} เหรียญ` : 'ขายผักหรือส่งออเดอร์เพื่อเริ่มนับ'}</p></div>`;
+  const top = q.top || [], past = q.past || {}, score = joined ? +me.score : 0, t = D.tierOf(score), next = D.TIERS[t + 1];
+  const row = (r, i) => { const go = !r.me && PUB.test(r.pub), body = `<i>${i + 4}</i><span>${esc(nameOf(r))} ${medals(r.medals)}<small>${tierChip(+r.score)} เลเวล ${n(r.lv)}${go ? ' · <u>เข้าดูฟาร์ม</u>' : ''}</small></span>${coin(+r.score)}`; return `<li class="${r.me ? 'me' : ''}">${go ? `<button type="button" data-act="visit:${r.pub}">${body}</button>` : `<div>${body}</div>`}</li>`; };
+  const mine = !joined ? '' : me.flag ? `<div class="mine"><b>${esc(nameOf(me))}</b><p>สัปดาห์นี้ยังไม่ขึ้นอันดับ เพราะตัวเลขในฟาร์มเพิ่มเร็วผิดปกติ เล่นต่อได้ตามเดิม วันจันทร์เริ่มนับใหม่</p></div>`
+    : `<div class="mine"><div class="line">${tierChip(score)}<b>${score > 0 ? `อันดับ ${n(me.rank)} จาก ${n(q.count)}` : 'ยังไม่มีคะแนน'}</b>${medals(me.medals)}${coin(score)}</div><p>${rival(q)}</p>
+${next ? `<span class="bar"><span style="width:${Math.min(100, ((score - D.TIERS[t].from) / (next.from - D.TIERS[t].from)) * 100)}%"></span></span><p>อีก ${n(next.from - score)} เหรียญ เลื่อนเป็นระดับ${next.name}</p>` : '<p>ถึงระดับสูงสุดของสัปดาห์แล้ว</p>'}</div>`;
   const form = !joined || ui.naming != null;
-  return `${mine}${form
-    ? `<div class="namer"><label for="fname">ชื่อฟาร์ม</label><div><input id="fname" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(ui.naming || '')}">${btn('dice', 'สุ่ม', 'white')}</div><p>คนอื่นเห็นชื่อ เลเวล เงินที่หาได้ และเข้ามาดูฟาร์มได้ อย่าใช้ชื่อจริง${ui.cloud ? '' : '<br>เข้าร่วมแล้วจะเปิดเซฟออนไลน์ให้ด้วย'}</p></div>${joined ? `<div class="pair">${btn('unname', 'ยกเลิก', 'white')}${btn('join', 'ใช้ชื่อนี้', 'gold')}</div>` : btn('join', 'เข้าร่วมอันดับ', 'gold wide')}`
-    : `<div class="pair">${btn('leave', 'ออกจากอันดับ', 'white')}${btn('rename', 'เปลี่ยนชื่อ', 'white')}</div>`}<p class="msg" role="status">${esc(ui.note || '')}</p>${top || (joined ? '' : '<p>สัปดาห์นี้ยังไม่มีใครขึ้นอันดับ</p>')}`;
+  return `<div class="race"><span>หาเงินได้มากสุดชนะ</span>${q.left > 0 ? `<b>${timeLeft(q.left)}</b>` : ''}</div>${top.length ? podium(top) : joined ? '' : '<p>สัปดาห์นี้ยังไม่มีใครขึ้นอันดับ เริ่มก่อนได้ที่ 1 ก่อน</p>'}${mine}${form
+    ? `<div class="namer"><label for="fname">ชื่อฟาร์ม</label><div><input id="fname" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(ui.naming || '')}">${btn('dice', 'สุ่ม', 'white')}</div><p>คนอื่นเห็นชื่อ เลเวล เงินที่หาได้ ชุดที่ใส่ และเข้ามาดูฟาร์มได้ อย่าใช้ชื่อจริง${ui.cloud ? '' : '<br>เข้าร่วมแล้วจะเปิดเซฟออนไลน์ให้ด้วย'}</p></div>${joined ? `<div class="pair">${btn('unname', 'ยกเลิก', 'white')}${btn('join', 'ใช้ชื่อนี้', 'gold')}</div>` : btn('join', 'เข้าร่วมอันดับ', 'gold wide')}` : ''}<p class="msg" role="status">${esc(ui.note || '')}</p>${top.length > 3 ? `<ol class="board">${top.slice(3).map(row).join('')}</ol>` : ''}${past.champ ? `<p class="past">${medals([1])} แชมป์สัปดาห์ก่อน <b>${esc(nameOf(past.champ))}</b> ${n(past.champ.score)} เหรียญ${past.mine ? `<br>คุณได้อันดับ ${n(past.mine)} จาก ${n(past.count)}` : ''}</p>` : ''}
+<p class="note">จบสัปดาห์ 3 อันดับแรกได้เหรียญรางวัลติดชื่อ เมื่อมีคนแข่งอย่างน้อย 3 ฟาร์ม</p>${form ? '' : `<div class="pair">${btn('leave', 'ออกจากอันดับ', 'white')}${btn('rename', 'เปลี่ยนชื่อ', 'white')}</div>`}`;
 }
 // ฟาร์มของคนอื่น: ดูอย่างเดียว ไม่มีปุ่มในฟาร์ม / v: null = กำลังโหลด, 'off' = เปิดไม่ได้, ไม่งั้น { title, s }
 export function visit(v) {
@@ -288,7 +307,17 @@ export function rank(s, ui) {
   return `<section class="sheet rank" aria-label="ฟาร์มของฉัน"><header><h1>ฟาร์มของฉัน <small>เลเวล ${s.level}</small></h1>${X}</header>
 <span class="bar"><span style="width:${(s.xp / need) * 100}%"></span></span><p>อีก ${n(need - s.xp)} XP ถึงเลเวล ${s.level + 1}${next ? ` · ปลูก${next.name}ได้ที่เลเวล ${next.lv}` : ''}</p>
 <div class="sum">${[[n(s.total.earned), 'เงินที่หาได้'], [n(s.total.orders), 'ส่งออเดอร์แล้ว'], [Object.keys(s.own).length + '/25', 'ของสะสม']].map(([v, t]) => `<div><b>${v}</b><small>${t}</small></div>`).join('')}</div>
-<h2>${CUP}อันดับประจำสัปดาห์</h2><p>ใครหาเงินได้มากสุด เริ่มนับใหม่ทุกวันจันทร์</p>${weekly(ui)}</section>`;
+${btn('open:share', 'แชร์ภาพฟาร์มอวดเพื่อน', 'white wide')}
+<h2>${CUP}อันดับประจำสัปดาห์</h2>${weekly(ui)}</section>`;
+}
+// ภาพอวดฟาร์ม ui.shot: null = กำลังวาด, 'off' = วาดไม่ได้, ไม่งั้น { url } / ui.canShare = เครื่องนี้ส่งไฟล์เข้าแอปอื่นได้
+export function share(ui, skies) {
+  const q = ui.shot, ready = q && q !== 'off';
+  return `<section class="sheet share" aria-label="แชร์ภาพฟาร์ม"><header><h1>แชร์ภาพฟาร์ม</h1>${X}</header>
+<div class="shot">${ready ? `<img src="${esc(q.url)}" alt="ภาพฟาร์มของคุณ">` : `<p>${q === 'off' ? 'สร้างภาพไม่ได้ ลองใหม่อีกครั้ง' : 'กำลังวาด…'}</p>`}</div>
+<div class="skies" role="group" aria-label="ฉากหลัง">${Object.entries(skies).map(([k, t]) => `<button type="button" data-act="sky:${k}" class="${ui.sky === k ? 'on' : ''}" aria-pressed="${ui.sky === k}">${t}</button>`).join('')}</div>
+${ui.canShare ? `<div class="pair">${btn('saveshot', 'บันทึกรูป', 'white', ready ? '' : 'disabled')}${btn('sendshot', 'แชร์', 'gold', ready ? '' : 'disabled')}</div>` : btn('saveshot', 'บันทึกรูป', 'gold wide', ready ? '' : 'disabled')}
+<p class="msg" role="status">${esc(ui.note || '')}</p><p class="note">ถ้าบันทึกไม่ได้ ให้กดค้างที่ภาพแล้วเลือกบันทึก</p></section>`;
 }
 const HELP = [
   'แตะแปลงว่างเพื่อปลูก แตะที่หยดน้ำเพื่อรดน้ำ',

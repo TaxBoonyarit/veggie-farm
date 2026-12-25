@@ -154,6 +154,7 @@
 "art/veg-tomato-2.svg",
 "art/veg-tomato-3.svg",
 "audio.mjs",
+"card.mjs",
 "cloud.mjs",
 "data.mjs",
 "engine.mjs",
