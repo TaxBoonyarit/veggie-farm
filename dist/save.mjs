@@ -61,6 +61,15 @@ export function revive(raw, now, rnd) {
   return s;
 }
 
+// ฟาร์มของคนอื่นจาก farm_visit ทำเป็นเซฟสำหรับดูอย่างเดียว ผ่าน revive เหมือนเซฟทั่วไปเพราะข้อมูลมาจากเครื่องคนอื่น
+export function guest(q, now) {
+  try {
+    const on = q.on || {}, own = {};
+    for (const k of D.SLOT_KEYS) if (on[k] >= 1 && on[k] <= 5) own[k + (Math.floor(on[k]) - 1)] = 0;
+    return revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, level: q.level, house: q.house, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
+  } catch { return null; }
+}
+
 const sum = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
 // ลายเซ็นของเซฟ: กันคนแก้ตัวเลขในเซฟเล่น ๆ เท่านั้น คนที่อ่านโค้ดนี้ปลอมได้ ห้ามเปลี่ยน SALT หรือวิธีคิด ไม่งั้นเซฟของคนที่เล่นอยู่จะไม่ผ่าน
 const SALT = 'veggie-farm/บ้านทุ่ง/8c1e5f07';

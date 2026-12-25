@@ -53,7 +53,7 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null };
+const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null };
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
 
@@ -82,6 +82,7 @@ function overHtml() {
   if (x === 'dress') return V.dress(s, ui);
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
+  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit); } // ผักของเขาโตต่อให้เห็นด้วย
   const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'rank' ? V.rank(s, ui) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
@@ -101,7 +102,7 @@ function fit() {
   farm.style.setProperty('--pw', Math.floor(best.pw) + 'px');
 }
 function render() {
-  const full = !modal && ['shop', 'order', 'dress', 'draw', 'up'].includes(ui.screen);
+  const full = !modal && ['shop', 'order', 'dress', 'draw', 'up', 'visit'].includes(ui.screen);
   if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
   if (!full) fit();
   farm.inert = !!(modal || ui.screen);
@@ -115,7 +116,7 @@ function render() {
 
 // ปุ่มย้อนกลับของมือถือปิดหน้าต่างที่เปิดอยู่ก่อน ไม่พาออกจากเกมทันที
 let step = !!(history.state && history.state.farm);
-addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) return; if (!modal && ui.screen === 'draw') ACTS.open('dress'); else ACTS.close(); render(); });
+addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) return; if (!modal && ui.screen === 'draw') ACTS.open('dress'); else if (!modal && ui.screen === 'visit') ACTS.open('rank'); else ACTS.close(); render(); });
 
 // ---------- สอนเล่น ----------
 function tutorStep() {
@@ -229,7 +230,7 @@ async function cloud(hello) {
   }
   ui.cloud = C.info(); render();
 }
-let asked = 0;
+let asked = 0, joining = false;
 async function board() { // อันดับ: ส่งเซฟล่าสุดขึ้นไปก่อน คะแนนจะได้ตรงกับที่เล่น
   const id = ++asked;
   await cloud();
@@ -374,7 +375,7 @@ const ACTS = {
   open(x, tab) {
     if (ui.phase === 'shake') return; // รอดูผลสุ่มก่อน
     if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
-    ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = '';
+    ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = ''; ui.naming = null;
     A.play('tap');
     if (x === 'rank') ACTS.board();
   },
@@ -386,20 +387,33 @@ const ACTS = {
   },
   hire() { const r = E.hire(s); if (!r.ok) return fail(r); A.play('level'); ui.screen = ''; say(`${D.HELPER.name}เริ่มงานแล้ว`); chores(r); done(); },
   board() { ui.board = null; board(); },
-  async join() { // เข้าร่วมหรือสุ่มชื่อใหม่ ยังไม่มีเซฟออนไลน์ก็เปิดให้
+  dice() { const any = (list) => list[Math.floor(Math.random() * list.length)]; const t = any(D.NAME_A) + any(D.NAME_B); ui.naming = t; const el = $('#fname'); if (el) el.value = t; ui.note = ''; A.play('tap'); },
+  rename() { const me = ui.board && ui.board.me; ui.naming = me ? V.nameOf(me) : ''; ui.note = ''; A.play('tap'); },
+  unname() { ui.naming = null; ui.note = ''; A.play('tap'); },
+  async join() { // เข้าร่วมอันดับหรือเปลี่ยนชื่อ ยังไม่มีเซฟออนไลน์ก็เปิดให้
+    if (joining) return;
+    const t = ($('#fname') ? $('#fname').value : '').normalize('NFC').trim().replace(/\s+/g, ' ');
+    ui.naming = t;
+    if (!t) { ui.note = 'ตั้งชื่อฟาร์มก่อน หรือกด “สุ่ม”'; A.play('no'); return; }
     if (!ui.cloud) { ACTS.online(); if (!ui.cloud) return; }
-    const was = ui.board, any = (n) => Math.floor(Math.random() * n);
-    ui.note = ''; ui.board = null; A.play('tap'); render();
+    joining = true; ui.note = 'กำลังบันทึก…'; A.play('tap'); render();
     try {
-      let ok = false;
-      for (let i = 0; i < 5 && !ok; i++) { if (i) await new Promise((r) => setTimeout(r, 600)); await cloud(); ok = await C.setName([any(D.NAME_A.length), any(D.NAME_B.length), 10 + any(90)]); } // เซฟแรกต้องขึ้นไปถึงก่อน
-      if (!ok) throw 0;
-      await board();
-    } catch { ui.board = was; ui.note = 'เข้าร่วมไม่ได้ ลองใหม่อีกครั้ง'; A.play('no'); render(); }
+      let r = 'none';
+      for (let i = 0; i < 5 && r === 'none'; i++) { if (i) await new Promise((ok) => setTimeout(ok, 600)); await cloud(); r = await C.setName(t); } // เซฟแรกต้องขึ้นไปถึงก่อน
+      if (r === 'ok') { ui.naming = null; ui.note = ''; A.play('up'); await board(); }
+      else { ui.note = { taken: 'มีคนใช้ชื่อนี้แล้ว ลองชื่ออื่น', bad: 'ชื่อนี้ใช้ไม่ได้ ใช้ตัวอักษรไทย อังกฤษ หรือตัวเลข 2-20 ตัว และไม่มีคำหยาบ' }[r] || 'เข้าร่วมไม่ได้ ลองใหม่อีกครั้ง'; A.play('no'); }
+    } catch { ui.note = 'ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'; A.play('no'); }
+    joining = false; render();
   },
   async leave() {
     const was = ui.board; ui.note = ''; ui.board = null; A.play('tap'); render();
     try { await C.setName(null); await board(); } catch { ui.board = was; ui.note = 'ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'; render(); }
+  },
+  async visit(pub) {
+    ACTS.open('visit'); ui.visit = null; const id = ++asked; render();
+    const q = await C.visit(pub).catch(() => null), k = q && S.guest(q, time());
+    if (id !== asked) return;
+    ui.visit = k ? { title: V.nameOf(q), s: k } : 'off'; render();
   },
   skip() { s.tut = 99; keep(); },
   page() { ui.page = 1 - ui.page; A.play('tap'); },
@@ -535,7 +549,7 @@ document.addEventListener('click', (e) => {
   if (t && t.i === i) onPlot(t.kind, i, true);
   else if (e.detail === 0) onPlot(intent(i), i, true); // กดจากแป้นพิมพ์หรือโปรแกรมอ่านจอ
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (modal || ui.screen || ui.aim)) { if (!modal && !ui.screen) ACTS.unaim(); else ACTS.close(); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fname' && !e.isComposing) { e.target.blur(); ACTS.join(); render(); return; } if (e.key === 'Escape' && (modal || ui.screen || ui.aim)) { if (!modal && !ui.screen) ACTS.unaim(); else ACTS.close(); render(); } });
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') && e.target.nodeName !== 'TEXTAREA') e.preventDefault(); });
 
 // ---------- เริ่มเกม ----------
