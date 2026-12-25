@@ -68,3 +68,11 @@ test('ไม่เรียกไฟล์จากเว็บอื่น', ()
     assert.doesNotMatch(text, /(?:src|href|fetch|import|url)\s*[=(]\s*["']?https?:/);
   }
 });
+
+test('หน้าเว็บจำกัดปลายทาง และไม่มีคีย์ลับหลุดในไฟล์ที่ขึ้นเว็บ', () => {
+  const html = readFileSync(new URL('index.html', dist), 'utf8'), csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
+  assert.match(csp, /default-src 'none'; script-src 'self';/);
+  const api = /https:\/\/\w+\.supabase\.co/.exec(readFileSync(new URL('cloud.mjs', dist), 'utf8'))[0];
+  assert.ok(csp.includes(api), 'connect-src ต้องตรงกับที่อยู่ใน cloud.mjs');
+  for (const f of readdirSync(dist).filter((x) => /\.(mjs|js|html|json)$/.test(x))) assert.doesNotMatch(readFileSync(new URL(f, dist), 'utf8'), /sb_secret_|service_role|eyJhbGci/, f);
+});
