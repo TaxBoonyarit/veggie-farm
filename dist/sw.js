@@ -1,5 +1,5 @@
 // เล่นออฟไลน์ได้: โค้ดเอาของใหม่จากเน็ตก่อน ภาพ ฟอนต์ และไอคอนใช้ที่เก็บไว้ก่อน
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const PREFIX = 'veggie-farm-', CACHE = PREFIX + VERSION; // โดเมนนี้มีเกมอื่นด้วย ลบเฉพาะแคชที่ขึ้นต้นด้วยชื่อเกมนี้
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const list = await (await fetch('files.json', { cache: 'no-store' })).json();
@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const box = await caches.open(CACHE);
     const old = () => box.match(e.request, { ignoreSearch: true });
-    if (Date.now() < poor || /\/(art|font|icon)\//.test(url.pathname)) { const hit = await old(); if (hit) return hit; }
+    if (Date.now() < poor || /\/(art|font|icon|music)\//.test(url.pathname)) { const hit = await old(); if (hit) return hit; }
     let kept;
     const net = fetch(e.request.mode === 'navigate' ? e.request : new Request(e.request, { cache: 'no-cache' })).then((res) => { if (res.ok) kept = box.put(e.request, res.clone()); return res; });
     e.waitUntil(net.then(() => kept).catch(() => {}));

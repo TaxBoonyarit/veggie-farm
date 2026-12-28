@@ -221,7 +221,7 @@ function settle() { // เซฟเปลี่ยนทั้งก้อน (�
   if (ui.screen === 'plot' && !s.plots[ui.plot]) ui.screen = '';
   if (!s.items[ui.aim]) ui.aim = '';
   for (const k of ui.news) if (s.own[k] === undefined) ui.news.delete(k);
-  A.setSound(s.set.sound);
+  A.setSound(s.set.sound, s.set.music);
 }
 addEventListener('storage', (e) => { if (e.key !== S.KEY) return; if (dirty === 2) flush(); else { adopt(); render(); } });
 
@@ -565,7 +565,7 @@ const ACTS = {
     if (p) p.animate([0, -9, 9, -11, 11, -7, 7, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 640, easing: 'ease-in-out' });
     setTimeout(show, 660);
   },
-  flip(k) { s.set[k] = !s.set[k]; A.setSound(s.set.sound); A.wake(); A.play('tap'); keep(); },
+  flip(k) { s.set[k] = !s.set[k]; A.setSound(s.set.sound, s.set.music); A.wake(); A.play('tap'); keep(); },
   async copy() {
     const c = S.toCode(s), box = $('#code');
     try { await navigator.clipboard.writeText(c); ui.note = 'คัดลอกแล้ว เก็บไว้ในโน้ตหรือส่งให้ตัวเองได้เลย'; } catch { box.value = c; box.select(); ui.note = 'คัดลอกอัตโนมัติไม่ได้ รหัสอยู่ในช่องด้านล่าง กดค้างเพื่อคัดลอก'; }
@@ -642,7 +642,7 @@ document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') &
   probe.remove();
   if (zoom > 1.1) document.documentElement.style.setProperty('--k', (1.1 / zoom).toFixed(3));
 }
-A.setSound(s.set.sound);
+A.setSound(s.set.sound, s.set.music);
 if (!firstRun) vet();
 const back = firstRun ? { ripe: 0, away: 0, picked: [], ups: [] } : E.advance(s, time());
 ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1);
@@ -675,6 +675,7 @@ setInterval(() => { if (!document.hidden && !asking) cloud(); }, 60000);
 cloud(true);
 addEventListener('online', () => cloud(true));
 document.addEventListener('visibilitychange', () => {
+  A.setAway(document.hidden);
   if (document.hidden) { flush(); cloud(); return; }
   adopt();
   wake();

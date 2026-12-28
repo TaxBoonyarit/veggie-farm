@@ -15,7 +15,7 @@ export function newState(now, rnd = Math.random) {
     bugs: [], orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
-    total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true }
+    total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
   };
   newDay(s, now);
   s.orders = [{ id: ++s.orderId, who: 'a', say: 0, need: [{ k: 'bung', n: 3 }], pay: 40, xp: 10 }];

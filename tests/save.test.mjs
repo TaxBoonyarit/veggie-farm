@@ -49,7 +49,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const k in s.total) s.total[k] = 77;
   s.bugs = [{ k: 'locust', from: 'สวน ข' }];
   s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
-  s.set = { sound: false, buzz: false };
+  s.set = { sound: false, buzz: false, music: false };
   return s;
 }
 test('ทุกฟิลด์ในเซฟอยู่ครบหลังบันทึก โหลด และย้ายเครื่อง', () => {
@@ -202,4 +202,9 @@ test('แมลงอยู่ในเซฟ เซฟเก่าที่ไ�
   const bad = S.revive({ ...raw, bugs: [1, null, {}, { k: 'storm', from: 'ก' }, { k: 'constructor' }, ...Array(50).fill({ k: 'worm', from: '<img src=x>'.repeat(9) })], plots: [{ lv: 1, k: null, bug: a }, { lv: 1, k: 'bung', bug: 'worm' }] }, T0);
   assert.equal(bad.bugs.length, 18); assert.ok(bad.bugs.every((w) => w.k === 'worm' && w.from.length <= 20 && !w.from.includes('<')));
   assert.equal(bad.plots[0].bug, null); assert.equal(bad.plots[1].bug, null);
+});
+
+test('เพลงเปิดเป็นค่าเริ่มต้น แต่คนที่ปิดเสียงไว้ก่อนมีเพลงต้องเงียบเหมือนเดิม', () => {
+  const at = (set) => S.revive({ ...JSON.parse(JSON.stringify(E.newState(T0))), set }, T0).set.music;
+  assert.deepEqual([at({}), at({ sound: false }), at({ sound: true }), at({ sound: false, music: true }), at({ sound: true, music: false })], [true, false, true, true, false]);
 });

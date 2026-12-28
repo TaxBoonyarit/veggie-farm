@@ -53,4 +53,6 @@ push ขึ้น `main` แล้ว GitHub Actions ตรวจ เทสต�
 
 แก้ภาพ: `cd art-source && python3 export.py ../dist/art` แล้ว `npm run sync`
 
+เพลง `dist/music/farm.mp3` ย่อจาก Agriculture Farming Farm Music โดย andriig ไม่อยู่ใน `files.json` โหลดเมื่อเริ่มเล่นและเปิดเพลงไว้เท่านั้น
+
 ฟอนต์ Mali ใช้สัญญาอนุญาต SIL Open Font License (`dist/font/OFL.txt`)

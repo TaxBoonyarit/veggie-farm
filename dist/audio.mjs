@@ -1,14 +1,37 @@
-// เสียงประกอบสังเคราะห์สด ไม่ต้องโหลดไฟล์ เริ่มทำงานหลังแตะครั้งแรกตามกติกาของเบราว์เซอร์มือถือ
-let ctx = null, on = true, held = false;
+// เสียงประกอบสังเคราะห์สด ส่วนเพลงโหลดจากไฟล์ เริ่มทำงานหลังแตะครั้งแรกตามกติกาของเบราว์เซอร์มือถือ
+// เพลงเล่นผ่าน Web Audio ไม่ใช้แท็ก audio: บน iPhone จะเงียบตามสวิตช์ปิดเสียงของเครื่อง และปรับความดังได้
+let ctx = null, on = true, mus = true, away = false, held = false;
+let song = null, band = null, loading = false; // song = เพลงที่ถอดรหัสแล้ว, band = ตัวที่กำลังเล่น { ctx, src, vol }
+const LOUD = 0.18;
 const ask = (p) => { if (p && p.catch) p.catch(() => {}); }; // เบราว์เซอร์ปฏิเสธได้ ไม่ต้องโวย
-export const setSound = (v) => { on = v; if (!v && ctx && ctx.state === 'running') ask(ctx.suspend()); };
+const rest = () => { if (ctx && ctx.state === 'running' && (away || !(on || mus))) ask(ctx.suspend()); };
+export function setSound(sound, music) { on = sound; mus = music; if (!mus) hush(); rest(); }
+export function setAway(v) { away = v; if (v) rest(); else if (ctx) wake(); } // พับจอหรือสลับแอป เพลงหยุด กลับมาเล่นต่อจากเดิม
 export function wake() {
-  if (!on) return; // ปิดเสียงอยู่ ไม่ต้องเปิดระบบเสียงของเครื่อง
+  if (away || !(on || mus)) return; // ปิดเสียงอยู่ ไม่ต้องเปิดระบบเสียงของเครื่อง
   try {
     if (!ctx || ctx.state === 'closed') ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
     if (ctx.state !== 'running') ask(ctx.resume()); // iOS เป็น interrupted หลังมีสายเข้าหรือสลับแอป
+    if (mus) music();
   } catch { ctx = null; }
 }
+async function music() {
+  if (band && band.ctx === ctx) return;
+  if (!song) {
+    if (loading || (navigator.connection && navigator.connection.saveData)) return; // เปิดโหมดประหยัดเน็ตไว้ ไม่โหลดเพลง
+    loading = true;
+    try { const res = await fetch('music/farm.mp3'); if (!res.ok) throw new Error('HTTP ' + res.status); const raw = await res.arrayBuffer(); song = await new Promise((ok, no) => ask(ctx.decodeAudioData(raw, ok, no))); }
+    catch { setTimeout(() => { loading = false; }, 30000); return; } // เน็ตหลุด ลองใหม่ตอนแตะครั้งต่อ ๆ ไป
+    loading = false;
+    if (!mus || !ctx || (band && band.ctx === ctx)) return;
+  }
+  const src = ctx.createBufferSource(), vol = ctx.createGain(), t = ctx.currentTime;
+  src.buffer = song; src.loop = true;
+  vol.gain.setValueAtTime(0.0001, t); vol.gain.linearRampToValueAtTime(LOUD, t + 1.5);
+  src.connect(vol).connect(ctx.destination); src.start();
+  band = { ctx, src, vol };
+}
+function hush() { if (band) try { band.src.stop(); } catch { /* หยุดไปแล้ว */ } band = null; }
 function tone(f, at, len, { type = 'triangle', vol = 0.16, to = 0 } = {}) {
   const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type;

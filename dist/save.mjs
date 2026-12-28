@@ -63,6 +63,7 @@ export function revive(raw, now, rnd) {
   for (const m of ['egg', 'box']) { const p = (raw.pity && raw.pity[m]) || {}; s.pity[m] = { a: int(p.a, 0, D.SURE_A - 1, 0), ss: int(p.ss, 0, D.SURE_SS - 1, 0) }; }
   for (const k in s.total) s.total[k] = int(raw.total && raw.total[k], 0, 1e12, 0);
   s.set = { sound: !(raw.set && raw.set.sound === false), buzz: !(raw.set && raw.set.buzz === false) };
+  s.set.music = raw.set && typeof raw.set.music === 'boolean' ? raw.set.music : s.set.sound; // คนที่ปิดเสียงไว้ก่อนมีเพลง ไม่ให้เพลงดังขึ้นมาเอง
   return s;
 }
 
