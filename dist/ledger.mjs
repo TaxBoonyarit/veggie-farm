@@ -6,7 +6,7 @@ import { powerOf, statOf } from './engine.mjs';
 
 const RUSH = 5; // ชุดและดิน 1.6 x ปุ๋ย 2 x โชคดีเฉลี่ย 1.4 รวมไม่เกิน 5 เท่าของเวลาจริง
 const sum = (list, f) => list.reduce((a, k) => a + f(k), 0);
-const gear = (s) => D.SLOT_KEYS.flatMap((slot) => D.RANKS.map((_, r) => ({ slot, r, id: slot + r }))).filter((g) => s.own[g.id] !== undefined);
+const gear = (s) => D.SLOT_KEYS.flatMap((slot) => D.SLOTS[slot].names.map((_, r) => ({ slot, r, id: slot + r }))).filter((g) => s.own[g.id] !== undefined);
 const pulls = (s) => gear(s).reduce((a, g) => a + s.own[g.id] + (g.id === 'hat0' || g.id === 'shirt0' ? 0 : 1), 0); // จำนวนครั้งที่ต้องสุ่มถึงจะมีของเท่านี้ หมวกฟางกับเสื้อม่อฮ่อมได้มาฟรี
 
 export function maxEarned(s) {
@@ -23,7 +23,7 @@ export function maxCoins(s, now) {
   let gain = D.START.coins + 100 + s.total.earned + Math.min(s.loot, days * D.LOOT_DAY), spent = 0;
   for (let l = 2; l <= s.level; l++) gain += 20 + l * 15;
   const drawn = Math.max(s.total.draws, pulls(s)), free = days;
-  const back = Math.max(0, ...gear(s).filter((g) => s.own[g.id] >= D.maxStar(g.slot)).map((g) => D.REFUND[g.r]));
+  const back = Math.max(0, ...gear(s).filter((g) => s.own[g.id] >= D.maxStar(g.slot)).map((g) => D.REFUND[D.rankOf(g.r)]));
   gain += (drawn - pulls(s)) * back;
   for (let i = 7; i <= s.plots.length; i++) spent += D.plotCost(i);
   for (let h = 1; h < s.house; h++) spent += D.HOUSES[h].cost;
@@ -47,7 +47,7 @@ export function audit(s, now, sure) {
   return JSON.stringify(s) !== before;
 }
 function repossess(s, now) { // คืนของที่ซื้อด้วยเงินที่ไม่มีอยู่จริง ชิ้นแพงก่อน หยุดทันทีที่บัญชีลงตัว
-  for (const g of gear(s).filter((q) => q.id !== 'hat0' && q.id !== 'shirt0').sort((a, b) => b.r - a.r)) {
+  for (const g of gear(s).filter((q) => q.id !== 'hat0' && q.id !== 'shirt0').sort((a, b) => D.rankOf(b.r) - D.rankOf(a.r))) {
     if (maxCoins(s, now) >= 0) return;
     s.total.draws = Math.max(0, s.total.draws - s.own[g.id] - 1);
     delete s.own[g.id];

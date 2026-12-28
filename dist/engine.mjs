@@ -26,7 +26,7 @@ export function newState(now, rnd = Math.random) {
 
 // ---------- ค่าพลังจากชุดและสัตว์เลี้ยง ----------
 export const statOf = (slot, r) => D.SLOTS[slot].stat || D.SLOTS[slot].stats[r];
-export const powerOf = (slot, r, star) => (statOf(slot, r) === 'all' ? D.ALL_PLUS : D.PLUS[r]) + (star || 0);
+export const powerOf = (slot, r, star) => { const v = statOf(slot, r) === 'all' ? D.ALL_PLUS : D.PLUS[D.rankOf(r)]; return (slot === 'pet' && r >= D.SLY ? Math.ceil(v / 2) : v) + (star || 0); }; // สัตว์สายแสบช่วยงานฟาร์มได้ครึ่งเดียว
 export function power(s) {
   const sum = { grow: 0, sell: 0, luck: 0, seed: 0 };
   for (const slot of D.SLOT_KEYS) {
@@ -178,7 +178,8 @@ export function hirePolice(s) {
   s.police = s.at + D.DUTY * 1000;
   return yes();
 }
-export const stealPct = (s) => { const r = s.on.pet - 1; return r < 0 ? 0 : Math.min(D.STEAL.most, D.STEAL.pct[r] + (s.own['pet' + r] || 0)); };
+export const suited = (s) => s.on.hat > D.SLY && s.on.hat === s.on.shirt; // หมวกกับชุดสายแสบเข้าคู่
+export const stealPct = (s, r = s.on.pet - 1) => (r < 0 ? 0 : Math.min(D.STEAL.most, D.STEAL.pct[r] + (s.own['pet' + r] || 0) + (suited(s) ? D.STEAL.suit : 0)));
 // เหรียญจากขโมยหรือค่าปรับ ไม่นับเป็นเงินที่หาได้ อันดับจึงไม่ขยับ
 export function loot(s, n) { const q = Math.max(0, Math.floor(+n) || 0); s.coins += q; s.loot += q; return q; }
 export function payFine(s, n) { const q = Math.min(s.coins, Math.max(0, Math.floor(+n) || 0)); s.coins -= q; return q; }
@@ -187,7 +188,7 @@ export function happen(s, w, from, rnd = Math.random) {
   if (w.state === 'caught') return yes({ got: loot(s, w.fine) });
   if (w.state !== 'hit') return yes();
   if (w.kind !== 'steal') return prank(s, w.kind, from, rnd);
-  const lost = Object.hasOwn(D.CROPS, w.veg) ? Math.min(s.basket[w.veg] || 0, D.STEAL.take, Math.max(0, Math.floor(+w.n) || 0)) : 0; // ขายไปก่อนรู้ตัวก็ไม่เสียเพิ่ม
+  const lost = Object.hasOwn(D.CROPS, w.veg) ? Math.min(s.basket[w.veg] || 0, D.STEAL.take + Math.max(...D.STEAL.extra), Math.max(0, Math.floor(+w.n) || 0)) : 0; // ขายไปก่อนรู้ตัวก็ไม่เสียเพิ่ม
   if (lost) s.basket[w.veg] -= lost;
   return yes({ lost });
 }
@@ -375,7 +376,7 @@ export function wear(s, slot, r) {
 // ใส่ชิ้นที่ค่าสูงสุดของทุกช่อง
 export function wearBest(s) {
   for (const slot of D.SLOT_KEYS) {
-    const have = D.RANKS.map((_, r) => r).filter((r) => s.own[slot + r] !== undefined);
+    const have = D.SLOTS[slot].names.map((_, r) => r).filter((r) => s.own[slot + r] !== undefined).sort((a, b) => (b === s.on[slot] - 1) - (a === s.on[slot] - 1)); // ค่าเท่ากันใส่ชิ้นเดิมไว้
     if (!have.length || (slot === 'neck' && !s.on.pet)) continue;
     const worth = (r) => powerOf(slot, r, s.own[slot + r]) * (statOf(slot, r) === 'all' ? 4 : 1);
     s.on[slot] = have.reduce((a, b) => (worth(b) > worth(a) ? b : a)) + 1;
@@ -415,14 +416,15 @@ export function draw(s, machine, n, fixed) { // fixed = ตัวสุ่มท
   for (let i = 0; i < n; i++) {
     const rnd = fixed || pullRnd(s.seed, machine, s.pulls[machine]);
     s.pulls[machine]++;
-    const r = rollRank(s.pity[machine], rnd);
-    let pool = m.slots;
-    if (r >= 3) { const miss = pool.filter((k) => s.own[k + r] === undefined); if (miss.length) pool = miss; } // S และ SS ไม่ซ้ำจนกว่าจะครบ
-    const slot = pick(pool, rnd), id = slot + r, fresh = s.own[id] === undefined;
+    const q = rollRank(s.pity[machine], rnd);
+    let pool = m.slots.flatMap((k) => D.SLOTS[k].names.map((_, n) => n).filter((n) => D.rankOf(n) === q).map((n) => [k, n]));
+    const miss = q >= 3 ? pool.filter(([k, n]) => s.own[k + n] === undefined) : []; // S และ SS ไม่ซ้ำจนกว่าจะครบ
+    if (miss.length) pool = miss;
+    const kind = pick([...new Set(pool.map(([k]) => k))], rnd), [slot, r] = pick(pool.filter(([k]) => k === kind), rnd), id = slot + r, fresh = s.own[id] === undefined; // เลือกประเภทก่อน รองเท้ากับเครื่องประดับจะได้ออกบ่อยเท่าเดิม
     let paid = 0;
     if (fresh) s.own[id] = 0;
     else if (s.own[id] < D.maxStar(slot)) s.own[id]++;
-    else { paid = D.REFUND[r]; back += paid; }
+    else { paid = D.REFUND[D.rankOf(r)]; back += paid; }
     got.push({ slot, r, fresh, paid, star: s.own[id] });
   }
   s.coins += back;

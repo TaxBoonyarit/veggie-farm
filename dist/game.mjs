@@ -492,6 +492,7 @@ const ACTS = {
     if (k && d && ((d.done || []).includes(pub) || d.left === 0)) Object.assign(ui.visit, { sent: true, left: +d.left || 0, note: (d.done || []).includes(pub) ? 'วันนี้มาฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่' : `วันนี้ไปครบ ${D.PRANK.out} ฟาร์มแล้ว` }); // จดไว้ที่เซิร์ฟเวอร์ เปลี่ยนเครื่องก็จำได้
     render();
   },
+  bring(r) { if (s.own['pet' + r] === undefined || (ui.visit && (ui.visit.busy || ui.visit.sent))) return; s.on.pet = +r + 1; A.play('wear'); keep(); },
   toy(k) { const v = ui.visit; if (!v || v.busy || v.sent) return; v.pick = k; v.note = ''; A.play('tap'); },
   async prank() { // จ่ายเมื่อเซิร์ฟเวอร์รับแล้ว ส่งไม่ถึงไม่เสียเหรียญ แต่โดนยามหรือตำรวจกันไว้ของที่ใช้ไปแล้วไม่ได้คืน
     const v = ui.visit, k = v && v.pick, steal = k === 'steal', q = steal ? { name: D.STEAL.name, cost: 0 } : D.PRANKS[k];
@@ -550,7 +551,7 @@ const ACTS = {
     if (!k.ok) { ui.tip = k.why === 'nopet' ? WHY.nopet() : `ยังไม่มี${nm} สุ่มได้จาก${slot === 'pet' ? 'ไข่สัตว์เลี้ยง' : 'กล่องแต่งตัว'}`; A.play('no'); return; }
     ui.news.delete(slot + r);
     const st = E.statOf(slot, +r);
-    ui.tip = k.off ? `ถอด${nm}แล้ว${k.neck ? ' เครื่องประดับถอดตามด้วย' : ''}` : `${nm} ${D.STATS[st].name} +${E.powerOf(slot, +r, s.own[slot + r])}% ${D.STATS[st].does}${slot === 'pet' ? ` · ขโมยผัก ${E.stealPct(s)}%` : ''}`;
+    ui.tip = k.off ? `ถอด${nm}แล้ว${k.neck ? ' เครื่องประดับถอดตามด้วย' : ''}` : `${nm} ${D.STATS[st].name} +${E.powerOf(slot, +r, s.own[slot + r])}% ${D.STATS[st].does}${slot === 'pet' ? ` · ขโมยผัก ${E.stealPct(s)}%` : slot !== 'shoes' && slot !== 'neck' && E.suited(s) ? ` · ชุดเข้าคู่ ขโมยผัก +${D.STEAL.suit}%` : ''}`;
     A.play('wear'); keep();
   },
   wearnow() {
@@ -569,7 +570,7 @@ const ACTS = {
       ui.phase = 'show'; ui.hold = 0;
       quiet = performance.now() + 700; // กันแตะรัวจนข้ามผลที่เพิ่งได้
       for (const x of r.got) if (x.fresh) ui.news.add(x.slot + x.r);
-      A.play('win' + Math.max(...r.got.map((x) => x.r))); buzz(20);
+      A.play('win' + Math.max(...r.got.map((x) => D.rankOf(x.r)))); buzz(20);
       done();
       const pop = $('#pop');
       if (pop && !calm.matches) pop.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'scale(1.05)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 340, easing: 'ease-out' });

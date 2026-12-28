@@ -49,7 +49,7 @@ test('ผลสุ่มที่ล็อกไว้ยังออกตา�
   }
   for (const m of ['egg', 'box']) {
     const s = start(); const seen = [0, 0, 0, 0, 0]; let after = 0, high = 0, last = false;
-    for (let i = 0; i < 6000; i++) for (const g of E.draw(s, m, 10).got) { seen[g.r]++; if (last) { high++; if (g.r >= 2) after++; } last = g.r >= 2; }
+    for (let i = 0; i < 6000; i++) for (const g of E.draw(s, m, 10).got) { const q = D.rankOf(g.r); seen[q]++; if (last) { high++; if (q >= 2) after++; } last = q >= 2; }
     near(seen.map((q) => q / 600), [48.2, 28.9, 16.1, 4.95, 1.8], 1.2, `ตู้ ${m} สุ่มยาว`); // การันตีทำให้ A และ SS มากกว่าที่เขียนไว้เล็กน้อย
     assert.ok(Math.abs(after / high - 0.2) < 0.015, `ใบถัดจาก A ขึ้นไป ได้ A ขึ้นไป ${((after / high) * 100).toFixed(1)}% ควรใกล้ 20%`);
   }

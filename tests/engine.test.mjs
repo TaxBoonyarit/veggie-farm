@@ -219,15 +219,15 @@ test('สุ่ม: อัตราออก การันตี ไม่ซ�
     const N = 60000;
     for (let i = 0; i < N; i++) {
       const before = { ...s.own };
-      const g = E.draw(s, m, 1, r).got[0];
-      seen[g.r]++;
+      const g = E.draw(s, m, 1, r).got[0], q = D.rankOf(g.r);
+      seen[q]++;
       sinceA++; sinceSS++;
-      if (g.r >= 2) { assert.ok(sinceA <= D.SURE_A); sinceA = 0; }
-      if (g.r === 4) { assert.ok(sinceSS <= D.SURE_SS); sinceSS = 0; }
+      if (q >= 2) { assert.ok(sinceA <= D.SURE_A); sinceA = 0; }
+      if (q === 4) { assert.ok(sinceSS <= D.SURE_SS); sinceSS = 0; }
       assert.ok(sinceA < D.SURE_A && sinceSS < D.SURE_SS);
-      if (g.r >= 3 && !g.fresh) assert.ok(D.MACHINES[m].slots.every((k) => before[k + g.r] !== undefined), 'S/SS ห้ามซ้ำก่อนครบ');
+      if (q >= 3 && !g.fresh) assert.ok(D.MACHINES[m].slots.every((k) => D.SLOTS[k].names.every((_, n) => D.rankOf(n) !== q || before[k + n] !== undefined)), 'S/SS ห้ามซ้ำก่อนครบ');
       assert.ok(g.star <= D.maxStar(g.slot));
-      assert.equal(g.paid, !g.fresh && before[g.slot + g.r] === D.maxStar(g.slot) ? D.REFUND[g.r] : 0);
+      assert.equal(g.paid, !g.fresh && before[g.slot + g.r] === D.maxStar(g.slot) ? D.REFUND[q] : 0);
     }
     const p = seen.map((n) => (n / N) * 100);
     // การันตีทำให้ A และ SS ออกมากกว่าที่เขียนไว้เล็กน้อย
@@ -425,7 +425,7 @@ test('จ้างยามและตำรวจ เปลี่ยนเป�
 });
 test('ขโมยผักและค่าปรับ: ไม่ติดลบ ไม่นับคะแนน และผ่านการตรวจบัญชี', () => {
   const s = E.newState(T0, () => 0.3); s.basket.corn = 2; s.grown.corn = 2;
-  assert.equal(E.stealPct(s), 0); s.on.pet = 5; s.own.pet4 = 10; assert.equal(E.stealPct(s), 80);
+  assert.equal(E.stealPct(s), 0); s.on.pet = 5; s.own.pet4 = 10; assert.equal(E.stealPct(s), 80); s.on.pet = 10; s.own.pet9 = 10; s.on.hat = 8; s.on.shirt = 8; assert.equal(E.stealPct(s), 85); assert.equal(E.stealPct(s, 5), 40);
   assert.equal(E.happen(s, { kind: 'steal', state: 'hit', veg: 'corn', n: 5 }, 'ก').lost, 2);
   assert.equal(E.happen(s, { kind: 'steal', state: 'hit', veg: 'constructor', n: 5 }, 'ก').lost, 0);
   assert.equal(E.happen(s, { kind: 'storm', state: 'block' }, 'ก').ok, true);
@@ -433,4 +433,19 @@ test('ขโมยผักและค่าปรับ: ไม่ติดล
   assert.equal(E.happen(s, { kind: 'steal', state: 'caught', fine: 1000 }, 'ก').got, 1000);
   assert.deepEqual([s.coins - was, s.total.earned - earned], [1000, 0]);
   assert.equal(E.payFine(s, 1e9), was + 1000); assert.equal(s.coins, 0);
+});
+
+test('สุ่มได้ครบทั้ง 40 ชิ้น S กับ SS ไม่ซ้ำก่อนครบ และแต่ละประเภทออกเท่ากัน', () => {
+  const s = E.newState(T0, () => 0.3), seen = { hat: 0, shirt: 0, shoes: 0, neck: 0 }; s.coins = 1e9;
+  for (let i = 0; i < 900; i++) for (const m of ['egg', 'box']) for (const g of E.draw(s, m, 10).got) {
+    if (D.rankOf(g.r) >= 3 && !g.fresh) assert.ok(D.MACHINES[m].slots.every((k) => D.SLOTS[k].names.every((_, r) => D.rankOf(r) !== D.rankOf(g.r) || s.own[k + r] !== undefined)));
+    if (m === 'box') seen[g.slot]++;
+  }
+  assert.equal(Object.keys(s.own).length, D.PIECES); assert.equal(D.PIECES, 40);
+  for (const k in seen) assert.ok(Math.abs(seen[k] / 9000 - 0.25) < 0.03, k + seen[k]);
+});
+test('สัตว์สายแสบช่วยฟาร์มได้ครึ่งเดียว ใส่ชุดดีสุดเลือกสายฟาร์มก่อน', () => {
+  assert.equal(E.powerOf('pet', 7, 0), 4); assert.equal(E.powerOf('hat', 7, 0), E.powerOf('hat', 2, 0));
+  const s = E.newState(T0, () => 0.3); Object.assign(s.own, { pet2: 0, pet7: 0, hat5: 0, hat3: 0, hat8: 0 }); s.on.hat = 9;
+  E.wearBest(s); assert.equal(s.on.pet, 3); assert.equal(s.on.hat, 9, 'ค่าเท่ากันไม่ถอดของเดิม');
 });

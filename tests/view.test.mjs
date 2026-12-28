@@ -20,17 +20,18 @@ function states() {
     for (const k of D.CROP_KEYS) { s.seeds[k] = lv; s.basket[k] = lv; s.grown[k] = lv * 40; }
     for (const k of D.ITEM_KEYS) s.items[k] = lv % 3;
     s.orders = [1, 2, 3].map((id) => ({ ...E.makeOrder(s, r), id }));
-    for (const slot of D.SLOT_KEYS) for (let q = 0; q < 5; q++) if (lv === 40 || r() < 0.5) s.own[slot + q] = Math.floor(r() * 4);
+    for (const slot of D.SLOT_KEYS) for (let q = 0; q < D.countOf(slot); q++) if (lv === 40 || r() < 0.5) s.own[slot + q] = Math.floor(r() * 4);
     list.push(s);
   }
   return list;
 }
 function pages(s) {
-  const got = D.SLOT_KEYS.flatMap((slot) => [0, 1, 2, 3, 4].map((r) => ({ slot, r, fresh: r % 2 === 0, paid: r === 1 ? 50 : 0, star: r })));
+  const got = D.SLOT_KEYS.flatMap((slot) => D.SLOTS[slot].names.map((_, r) => ({ slot, r, fresh: r % 2 === 0, paid: r === 1 ? 50 : 0, star: r % 4 })));
   const out = [V.strip(s), V.tickets(s), V.field(s, 0, ui()), V.field(s, 1, ui()), V.dock(s, ui()), V.dock(s, ui({ aim: 'fert' })), V.shop(s, ui()), V.shop(s, ui({ tab: 'sell' })), V.shop(s, ui({ tab: 'item' })), V.orders(s, ui()), V.orders(s, ui({ swap: true })), V.bag(s), V.upgrade(s), V.dress(s, ui()), V.settings(s, ui()), V.settings(s, ui({ cloud: { code: 'FARM-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE' }, cloudState: 'off' })), V.versus(s, s, T0), V.rank(s, ui()), V.rank(s, ui({ board: 'off' })), V.rank(s, ui({ cloud: {}, board: { count: 1, top: [{ name: [0, 1, 22], score: 900, lv: 5, me: true }], me: { name: [0, 1, 22], score: 900, rank: 1, flag: false } } })), V.rank(s, ui({ cloud: {}, board: { count: 0, top: [], me: { name: [19, 19, 99], score: 0, rank: 1, flag: true } } })), V.rank(s, ui({ naming: '"x', cloud: {}, board: { count: 1, top: [{ title: 'สวนป้า', name: [0, 1, 22], pub: '00000000-0000-4000-8000-000000000000', score: 9, lv: 5 }], me: { name: [1, 1, 11], title: 'บ้านฉัน', score: 0, rank: 1 } } })), V.visit(null), V.visit('off'), V.visit({ title: 'สวนป้า', s }), V.rank(s, ui({ cloud: {}, board: { left: 200000, count: 5, past: { count: 4, mine: 2, champ: { title: 'สวนป้า', score: 900 } }, top: [1, 2, 3, 4, 5].map((i) => ({ title: 'สวน' + i, name: [0, 1, 22], pub: '00000000-0000-4000-8000-000000000000', score: 60000 / i, lv: i, medals: [i, 0, 1], on: i < 4 ? { hat: i, shirt: 5, shoes: 9, pet: i, neck: 1 } : null, me: i === 4 })), me: { name: [1, 1, 11], title: 'สวน4', score: 15000, rank: 4, medals: [4, 0, 1] } } })), V.share({ shot: null, sky: 'day' }, SKIES), V.share({ shot: 'off', sky: 'dusk', note: 'x' }, SKIES), V.share({ shot: { url: 'blob:x' }, sky: 'night', canShare: true }, SKIES), V.fixed({ ...s, coins: 2e5, level: 99 }, s), V.welcome({ ripe: 3 }), V.askPlot(s), V.book(s), V.helper(s) + V.helper(s, { tab: 'guard', cloud: {} }), V.helper({ ...s, helper: null }), V.helper({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: { bung: 9, kad: 7 } } }), V.strip({ ...s, helper: { until: s.at + 9e6, left: 5, cap: 21, got: {} } }), V.helped(s, { bung: 3 })];
   for (const m of Object.keys(D.MACHINES)) out.push(V.gacha(s, ui({ machine: m })), V.gacha(s, ui({ machine: m, phase: 'shake', got })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(0, 10) })), V.gacha(s, ui({ machine: m, phase: 'show', got: got.slice(10, 20) })), ...got.map((g) => V.gacha(s, ui({ machine: m, phase: 'show', got: [g] }))));
-  for (const slot of ['hat', 'shirt', 'shoes', 'pet', 'neck']) for (let r = 0; r <= 5; r++) { const on = { hat: 0, shirt: 0, shoes: 0, pet: 1, neck: 0, [slot]: r }; out.push(V.farmer(on), V.pet(on.pet, on.neck), V.strip({ ...s, on })); }
+  for (const slot of ['hat', 'shirt', 'shoes', 'pet', 'neck']) for (let r = 0; r <= D.countOf(slot); r++) { const on = { hat: 0, shirt: 0, shoes: 0, pet: 1, neck: 0, [slot]: r }; out.push(V.farmer(on), V.pet(on.pet, on.neck), V.strip({ ...s, on })); }
   s.plots.forEach((_, i) => out.push(V.plotSheet(s, i)));
+  out.push(V.visit({ title: 'ทดสอบ', s, pub: 'x', pick: 'steal' }, s), V.visit({ title: 'ทดสอบ', s, pub: 'x', pick: 'storm' }, s));
   for (const k of D.CROP_KEYS) out.push(V.levelUp({ level: 3, coins: 50, item: 'can', crop: k }), V.mastered(k, 2));
   for (const k of D.ITEM_KEYS) out.push(V.giftBox(k));
   out.push(V.levelUp({ level: 30, coins: 50, item: 'fert', crop: null }));

@@ -94,7 +94,7 @@ export async function draw(canvas, s, { name, place, tier, sky = 'day', link }) 
   // ท้ายภาพ
   c.fillStyle = LINE; c.fillRect(0, 1224, W, 126);
   const n = (v) => Math.floor(v).toLocaleString('en-US');
-  say(`เก็บผัก ${n(s.total.harvest)}   ส่งออเดอร์ ${n(s.total.orders)}   ของสะสม ${Object.keys(s.own).length}/25`, W / 2, 1278, 36, GOLD);
+  say(`เก็บผัก ${n(s.total.harvest)}   ส่งออเดอร์ ${n(s.total.orders)}   ของสะสม ${Object.keys(s.own).length}/${D.PIECES}`, W / 2, 1278, 36, GOLD);
   say(`มาปลูกผักด้วยกัน ${link}`, W / 2, 1327, 29, '#fff');
 }
 export const toBlob = (canvas) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(Error('blob'))), 'image/png'));

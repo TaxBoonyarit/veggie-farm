@@ -62,8 +62,8 @@ export function revive(raw, now, rnd) {
   s.gift = !!raw.gift;
   s.rainUntil = int(raw.rainUntil, 0, now + D.RAIN_SECONDS * 1000, 0);
   if (raw.own && typeof raw.own === 'object') s.own = {};
-  for (const slot of D.SLOT_KEYS) for (let r = 0; r < 5; r++) if (raw.own && raw.own[slot + r] !== undefined) s.own[slot + r] = int(raw.own[slot + r], 0, D.maxStar(slot), 0);
-  for (const slot of D.SLOT_KEYS) { const r = int(raw.on && raw.on[slot], 0, 5, 0); s.on[slot] = r && s.own[slot + (r - 1)] !== undefined ? r : 0; }
+  for (const slot of D.SLOT_KEYS) for (let r = 0; r < D.countOf(slot); r++) if (raw.own && raw.own[slot + r] !== undefined) s.own[slot + r] = int(raw.own[slot + r], 0, D.maxStar(slot), 0);
+  for (const slot of D.SLOT_KEYS) { const r = int(raw.on && raw.on[slot], 0, D.countOf(slot), 0); s.on[slot] = r && s.own[slot + (r - 1)] !== undefined ? r : 0; }
   if (!s.on.pet) s.on.neck = 0;
   for (const m of ['egg', 'box']) { const p = (raw.pity && raw.pity[m]) || {}; s.pity[m] = { a: int(p.a, 0, D.SURE_A - 1, 0), ss: int(p.ss, 0, D.SURE_SS - 1, 0) }; }
   for (const k in s.total) s.total[k] = int(raw.total && raw.total[k], 0, 1e12, 0);
@@ -76,7 +76,7 @@ export function revive(raw, now, rnd) {
 export function guest(q, now) {
   try {
     const on = q.on || {}, own = {};
-    for (const k of D.SLOT_KEYS) if (on[k] >= 1 && on[k] <= 5) own[k + (Math.floor(on[k]) - 1)] = 0;
+    for (const k of D.SLOT_KEYS) if (on[k] >= 1 && on[k] <= D.countOf(k)) own[k + (Math.floor(on[k]) - 1)] = 0;
     return revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, level: q.level, house: q.house, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
   } catch { return null; }
 }

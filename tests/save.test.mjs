@@ -43,8 +43,8 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const k of D.CROP_KEYS) { s.seeds[k] = 8; s.basket[k] = 14; s.grown[k] = 33; s.today[k] = 3; }
   for (const k of D.ITEM_KEYS) { s.items[k] = 5; s.bought[k] = 1; }
   s.orders = [1, 2, 3].map((id) => ({ ...E.makeOrder(s, rng(id)), id })); s.orderId = 9;
-  for (const slot of D.SLOT_KEYS) for (let r = 0; r < 5; r++) s.own[slot + r] = r % 4;
-  for (const slot of D.SLOT_KEYS) s.on[slot] = 5;
+  for (const slot of D.SLOT_KEYS) for (let r = 0; r < D.countOf(slot); r++) s.own[slot + r] = r % 4;
+  for (const slot of D.SLOT_KEYS) s.on[slot] = D.countOf(slot);
   for (const m in s.pity) { s.pity[m] = { a: 4, ss: 33 }; s.pulls[m] = 21; }
   for (const k in s.total) s.total[k] = 77;
   s.bugs = [{ k: 'locust', from: 'สวน ข' }];

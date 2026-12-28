@@ -1,6 +1,6 @@
 """ส่งออกลายเส้นทั้งหมดเป็นไฟล์ SVG ของเกม: python3 export.py <โฟลเดอร์ art>"""
 import os, sys, re, glob
-import veg, more, items, house, farmer as F, pet as Pz, fx, scene, face, helper as H
+import sly, veg, more, items, house, farmer as F, pet as Pz, fx, scene, face, helper as H
 from ink import *
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
@@ -60,9 +60,14 @@ for i in range(1, 6):
     F.WORN = False
     put(f'gear-shirt{i}', '16 92 128 118', f'<g transform="translate(2.4 2) scale(.97)">{F.cape_back()}{F.SHIRT[5]()}</g>' if i == 5 else F.SHIRT[i]())
     F.WORN = True
+for i in range(5):
+    put(f'f-shirt{i + 6}', FB, sly.SHIRT[i]()); put(f'f-hat{i + 6}', FB, sly.HAT[i]()); put(f'gear-hat{i + 6}', '12 -16 136 88', sly.HAT[i]())
+    F.WORN = False
+    put(f'gear-shirt{i + 6}', '16 92 128 118', sly.SHIRT[i]())
+    F.WORN = True
 PB = '-4 -10 128 130'
 put('p-shade', PB, '<ellipse cx="60" cy="113" rx="40" ry="6" fill="#17402B" opacity="0.22"/>')
-for i, (k, f) in enumerate(Pz.PET.items(), 1):
+for i, f in enumerate([*Pz.PET.values(), *sly.PET], 1):
     b, h = f()
     put(f'p-body{i}', PB, b); put(f'p-head{i}', PB, h); put(f'gear-pet{i}', PB, b + h)
 for i in range(1, 6):
