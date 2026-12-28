@@ -47,7 +47,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const slot of D.SLOT_KEYS) s.on[slot] = 5;
   for (const m in s.pity) { s.pity[m] = { a: 4, ss: 33 }; s.pulls[m] = 21; }
   for (const k in s.total) s.total[k] = 77;
-  s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 } };
+  s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
   s.set = { sound: false, buzz: false };
   return s;
 }

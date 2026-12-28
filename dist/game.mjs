@@ -30,7 +30,7 @@ function greet(r) { // เล่าสิ่งที่เกิดระหว
   if (r.picked.length) {
     const got = {};
     for (const p of r.picked) got[p.k] = (got[p.k] || 0) + p.n;
-    queue.push({ html: V.helped(s, got), sound: 'win1' });
+    queue.push({ html: V.helped(s, got, r.wage), sound: 'win1' });
     chores(r, true);
   } else if (s.tut >= 5 && r.ripe > 0 && !ui.screen) queue.push({ html: V.welcome(r) });
   if (!g) news();

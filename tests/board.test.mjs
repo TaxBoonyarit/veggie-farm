@@ -29,6 +29,6 @@ test('เป้าถัดไปบอกถูกทุกตำแหน่�
   assert.equal(rival(q([r('ก', 900), r('ข', 400, true)], 400)), 'อีก 501 เหรียญ แซง ก');
   assert.equal(rival(q([r('ก', 900)], 0)), 'อีก 901 เหรียญ แซง ก');
   assert.match(rival(q([], 0)), /ที่ 1/); assert.match(rival(q([r('ก', 9, true)], 9)), /ชวนเพื่อน/);
-  assert.deepEqual([0, 1499, 1500, 6000, 49999, 9e9].map(D.tierOf), [0, 0, 1, 2, 4, 5]);
+  assert.deepEqual([0, 2999, 3000, 20000, 899999, 9e9].map(D.tierOf), [0, 0, 1, 2, 4, 5]);
   assert.equal(timeLeft(226800), 'เหลือ 2 วัน 15 ชม.'); assert.equal(timeLeft(3600), 'เหลือ 1 ชั่วโมง'.replace('ชั่วโมง', 'ชม.'));
 });

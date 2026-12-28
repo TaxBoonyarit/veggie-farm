@@ -55,11 +55,12 @@ function grow(s, dt) {
 }
 // คืน ripe = แปลงที่เพิ่งโต, away = วินาทีที่ผ่านไป, picked = สิ่งที่คนสวนเก็บให้, ups = เลเวลที่ขึ้นจากงานคนสวน
 export function advance(s, now, rnd = Math.random) {
-  const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, job = { picked: [], ups: [] };
+  const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, job = { picked: [], ups: [], wage: 0 };
   s.run += away; // เวลาในเกมสะสม ใช้เทียบกับเวลาเซิร์ฟเวอร์ตอนจัดอันดับ
   if (away && helperOn(s)) work(s, now, job, rnd);
   grow(s, Math.max(0, now - s.at) / 1000);
   s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม
+  settle(s);
   newDay(s, now);
   return { ripe: Math.max(0, s.plots.filter(isRipe).length - before), away, ...job };
 }
@@ -368,19 +369,19 @@ export function draw(s, machine, n, fixed) { // fixed = ตัวสุ่มท
 // เก็บผักที่โตแล้ว รดน้ำ และปลูกผักเดิมซ้ำจากเมล็ดที่มีในคลัง (ไม่ซื้อเมล็ดเอง) ทำงานต่อแม้ปิดเกม
 export const helperOn = (s) => !!s.helper && s.helper.left > 0 && s.at < s.helper.until;
 export const helperCap = (s) => s.plots.length * D.HELPER.rounds;
-export function helperCost(s) {
-  const best = D.CROPS[unlocked(s).at(-1)];
-  return Math.ceil((helperCap(s) * Math.max(D.HELPER.least, (best.sell - best.cost) * D.HELPER.share)) / 10) * 10;
-}
+export const wageOf = (k) => Math.max(1, Math.round((D.CROPS[k].sell - D.CROPS[k].cost) * D.HELPER.share)); // ต่อแปลงที่เก็บ โชคดีได้สองเท่าก็ไม่คิดเพิ่ม
 export function hire(s, rnd = Math.random) {
   if (s.level < D.HELPER.lv) return no('level');
   if (helperOn(s)) return no('hired');
-  const cost = helperCost(s), cap = helperCap(s), job = { picked: [], ups: [] };
-  if (s.coins < cost) return no('coins', { need: cost });
-  s.coins -= cost;
-  s.helper = { until: s.at + D.HELPER.hours * 3600000, left: cap, cap, got: {} };
+  const cap = helperCap(s), job = { picked: [], ups: [], wage: 0 };
+  s.helper = { until: s.at + D.HELPER.hours * 3600000, left: cap, cap, got: {}, paid: 0, owe: (s.helper && s.helper.owe) || 0 };
   tend(s, job, rnd);
-  return yes({ cost, ...job });
+  return yes(job);
+}
+// เหรียญไม่พอก็ติดไว้ก่อน แล้วหักเมื่อมีรายได้ ใช้เงินหมดก่อนปิดเกมจึงไม่ได้แรงงานฟรี
+function settle(s) {
+  const h = s.helper, pay = h && h.owe ? Math.min(h.owe, Math.max(0, s.coins)) : 0;
+  if (pay) { s.coins -= pay; h.owe -= pay; h.paid += pay; }
 }
 function tend(s, job, rnd) {
   const h = s.helper;
@@ -389,12 +390,14 @@ function tend(s, job, rnd) {
       const k = p.k, r = harvest(s, i, rnd);
       h.left--;
       h.got[k] = (h.got[k] || 0) + r.n;
+      if (h.paid !== null) { h.owe += wageOf(k); job.wage += wageOf(k); }
       job.picked.push({ i, k, n: r.n, star: r.star });
       job.ups.push(...r.ups);
       if (s.seeds[k] > 0) plant(s, i, k);
     }
     if (p.k) p.wet = true;
   });
+  settle(s);
 }
 function work(s, now, job, rnd) { // เดินทีละเหตุการณ์: แปลงไหนโตก่อนเก็บก่อน
   const end = Math.min(now, s.helper.until);

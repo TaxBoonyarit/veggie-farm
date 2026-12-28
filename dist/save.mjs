@@ -36,7 +36,7 @@ export function revive(raw, now, rnd) {
   s.today = counts(raw.today, D.CROP_KEYS, 1e9);
   if (raw.helper && typeof raw.helper === 'object') {
     const cap = int(raw.helper.cap, 0, D.HOUSES.at(-1).plots * D.HELPER.rounds, 0);
-    s.helper = { until: int(raw.helper.until, 0, now + D.HELPER.hours * 3600000, 0), left: int(raw.helper.left, 0, cap, 0), cap, got: counts(raw.helper.got, D.CROP_KEYS, 1e9) };
+    s.helper = { until: int(raw.helper.until, 0, now + D.HELPER.hours * 3600000, 0), left: int(raw.helper.left, 0, cap, 0), cap, got: counts(raw.helper.got, D.CROP_KEYS, 1e9), paid: Number.isFinite(raw.helper.paid) ? int(raw.helper.paid, 0, 1e9, 0) : null, owe: int(raw.helper.owe, 0, 1e7, 0) }; // paid null = จ้างแบบจ่ายล่วงหน้าไว้ก่อน 0.7.1 ไม่หักซ้ำ
   }
   s.items = counts(raw.items, D.ITEM_KEYS);
   s.bought = counts(raw.bought, D.ITEM_KEYS);

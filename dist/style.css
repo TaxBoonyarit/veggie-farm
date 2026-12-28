@@ -401,7 +401,7 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .tier{display:inline-block;padding:0 8px;border:1.5px solid var(--line);border-radius:10px;font-style:normal;font-weight:700;white-space:nowrap}
 .medals{display:flex;gap:3px}.medal{display:inline-flex;align-items:center;font-size:var(--t13);font-weight:700}.medal svg{width:17px;height:21px;stroke:var(--line);stroke-width:1.6;stroke-linejoin:round}.medal .rib{fill:#e8505b}.m1 circle{fill:#ffcf3f}.m2 circle{fill:#dbe4ea}.m3 circle{fill:#dd965c}
 .mine .line{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}.mine .coin{margin-left:auto}.mine .bar{margin:5px 0 2px}
-.rank .podium + .mine{margin-top:0;border-radius:0 0 14px 14px;border-top:0}.rank .past{margin-top:10px;text-align:center}.rank .note{margin-top:13px}
+.rank .podium + .mine{margin-top:0;border-radius:0 0 14px 14px;border-top:0}.rank .past{margin-top:10px;text-align:center}.past .cup{width:20px;height:20px;vertical-align:-4px}.rank .note{margin-top:13px}
 .shot{display:grid;place-items:center;aspect-ratio:4/5;height:min(58dvh,calc(var(--u)*430));max-width:100%;margin:8px auto 0;border:3px solid var(--line);border-radius:18px;background:#dff3c8;overflow:hidden}
 .shot img{display:block;width:100%;height:100%;object-fit:cover;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
 .skies{display:flex;gap:7px;margin-top:10px}.skies button{flex:1;min-width:0;min-height:44px;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:var(--t15);font-weight:700}.skies .on{background:#dff3c8;box-shadow:inset 0 0 0 2px var(--line)}

@@ -294,17 +294,33 @@ test('เก็บผักชนิดเดิมครบจำนวนไ�
   assert.equal(E.priceOf(s, 'bung', 100), D.CROPS.bung.sell * 100);
 });
 
-test('คนสวน: จ้างได้ตั้งแต่เลเวลที่กำหนด จ่ายครั้งเดียว และจ้างซ้อนไม่ได้', () => {
+test('คนสวน: จ้างได้ตั้งแต่เลเวลที่กำหนด ไม่จ่ายล่วงหน้า และจ้างซ้อนไม่ได้', () => {
   const s = fresh();
-  s.coins = 1e6;
+  s.coins = 0;
   assert.equal(E.hire(s).why, 'level');
   s.level = D.HELPER.lv;
-  const cost = E.helperCost(s), r = E.hire(s);
-  assert.ok(r.ok && r.cost === cost && s.coins === 1e6 - cost);
+  assert.ok(E.hire(s).ok); assert.equal(s.coins, 0);
   assert.equal(s.helper.left, s.plots.length * D.HELPER.rounds);
   assert.equal(E.hire(s).why, 'hired');
-  s.coins = 0; s.helper = null;
-  assert.equal(E.hire(s).why, 'coins');
+});
+test('คนสวน: ค่าแรงคิดตามผักที่เก็บจริง น้อยกว่ากำไรเสมอ ไม่ขึ้นกับเลเวล', () => {
+  for (const k of D.CROP_KEYS) assert.ok(E.wageOf(k) >= 1 && E.wageOf(k) <= Math.ceil((D.CROPS[k].sell - D.CROPS[k].cost) / 3), k);
+  for (const level of [3, 27]) {
+    const s = fresh(); s.level = level; s.xp = 0; s.coins = 500; s.seeds = { kad: 6 };
+    for (let i = 0; i < 6; i++) E.plant(s, i, 'kad');
+    E.hire(s); const r = E.advance(s, T0 + 3600e3, () => 0.99), up = r.ups.reduce((a, u) => a + u.coins, 0);
+    assert.equal(r.wage, 6 * E.wageOf('kad')); assert.equal(s.coins, 500 + up - r.wage); assert.deepEqual([s.helper.paid, s.helper.owe], [r.wage, 0]);
+  }
+});
+test('คนสวน: เหรียญหมดก็ติดค่าแรงไว้ หักเมื่อมีรายได้ จ้างรอบใหม่หนี้ไม่หาย และคนที่จ่ายล่วงหน้าไว้ไม่โดนหักซ้ำ', () => {
+  const s = fresh(); s.level = 27; s.coins = 0; s.seeds = { kad: 6 };
+  for (let i = 0; i < 6; i++) E.plant(s, i, 'kad');
+  E.hire(s); E.advance(s, T0 + 3600e3, () => 0.99);
+  const owe = 6 * E.wageOf('kad'); assert.deepEqual([s.coins, s.helper.owe], [0, owe]);
+  E.advance(s, T0 + 25 * 3600e3); E.hire(s); assert.equal(s.helper.owe, owe);
+  s.coins = 1000; E.advance(s, s.at + 1000); assert.deepEqual([s.coins, s.helper.owe], [1000 - owe, 0]);
+  const old = fresh(); old.level = 27; old.coins = 50; old.seeds = { kad: 6 }; for (let i = 0; i < 6; i++) E.plant(old, i, 'kad');
+  E.hire(old); old.helper.paid = null; E.advance(old, T0 + 3600e3, () => 0.99); assert.equal(old.coins, 50); assert.equal(old.helper.owe, 0);
 });
 
 test('คนสวน: เก็บ รดน้ำ ปลูกซ้ำจากเมล็ดที่มีแม้ปิดเกม ไม่ซื้อเมล็ดเอง และผลเท่ากันไม่ว่าจะเปิดเกมค้างหรือปิดไว้', () => {
@@ -314,9 +330,9 @@ test('คนสวน: เก็บ รดน้ำ ปลูกซ้ำจา�
     for (let i = 0; i < 6; i++) E.plant(s, i, 'kad');
     assert.equal(s.seeds.kad, 2);
     E.hire(s);
-    const coins = s.coins, n = [];
+    const n = [];
     for (let i = 0; i < steps; i++) n.push(...E.advance(s, T0 + ((i + 1) * 3600e3) / steps, () => 0.99).picked);
-    assert.equal(s.coins, coins + (s.level > 3 ? s.coins - coins : 0));
+    assert.equal(s.helper.paid, 8 * E.wageOf('kad'));
     return { s, n };
   };
   const a = run(1), b = run(720);
