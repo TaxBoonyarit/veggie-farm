@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 
 const MIN = 60, HOUR = 3600;
 
@@ -31,6 +31,13 @@ export const PRANKS = {
   locust: { name: 'ตั๊กแตน', cost: 300, does: '3 แปลง โตช้าจนกว่าจะไล่ครบ', hit: 'แตะไล่ให้ครบ ได้ปุ๋ยตัวละถุง', bugs: 3 },
   storm: { name: 'พายุ', cost: 600, does: 'ผักที่กำลังโตถอยไป 1 ใน 4', hit: 'ผักที่ยังไม่โตถอยไป 1 ใน 4', back: 0.25 }
 };
+// ขโมยผักจากตะกร้าเขา ไม่เสียเหรียญ โอกาสตามสัตว์เลี้ยงที่ใส่อยู่ (C ถึง SS) ดาวละ +1 ได้ไม่เกิน take ชิ้น หรือ 1 ใน 5 ของที่เขามี
+export const STEAL = { name: 'ขโมยผัก', pct: [20, 30, 40, 55, 70], most: 80, take: 5, fine: 1000 };
+// จ้างครั้งละ 1 วัน ตัวเลขทั้งหมดในส่วนนี้ต้องตรงกับฐานข้อมูล (farm.duty, farm.fines) ซึ่งเป็นคนทอยผลจริง
+export const GUARDS = [{ name: 'ยามฝึกหัด', block: 50, cost: 500 }, { name: 'ยามมือเก๋า', block: 75, cost: 1500 }, { name: 'ยามเหล็ก', block: 100, cost: 4000 }];
+export const POLICE = { name: 'ตำรวจหมู่บ้าน', catch: 60, cost: 1200, fine: 2 }; // ค่าปรับของแกล้ง = ราคาของ x fine
+export const DUTY = 24 * HOUR;
+export const LOOT_DAY = 15000; // เหรียญจากขโมยและค่าปรับรวมกันได้ไม่ถึงนี้ต่อวัน ใช้ตรวจบัญชี
 export const PRANK = { slow: 0.5, lv: 5, out: 3, in: 3, storms: 1 };
 export const BIRTH = Date.UTC(2026, 11, 24); // วันที่เปิดเกม ฟาร์มที่ไม่ได้จดวันเริ่มไว้ (ก่อน 0.6.0) ถือว่าเริ่มวันนี้
 export const START = { coins: 40, seeds: { bung: 6 }, plots: 6 };

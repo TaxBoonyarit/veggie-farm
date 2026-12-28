@@ -12,7 +12,7 @@ export function newState(now, rnd = Math.random) {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    bugs: [], met: false, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], met: false, guard: null, police: 0, loot: 0, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
@@ -158,6 +158,38 @@ export function prank(s, k, from, rnd = Math.random) {
   }
   s.plots.forEach((p) => { if (p.k && !isRipe(p)) p.done *= 1 - q.back; p.wet = true; });
   return yes();
+}
+// ---------- ยาม ตำรวจ และขโมย ----------
+export const guardOn = (s) => !!s.guard && s.at < s.guard.until;
+export const policeOn = (s) => s.at < s.police;
+export function hireGuard(s, k) {
+  const q = D.GUARDS[k];
+  if (!q) return no('none');
+  if (guardOn(s) && s.guard.k >= k) return no('onduty'); // เปลี่ยนเป็นคนที่เก่งกว่าได้
+  if (s.coins < q.cost) return no('coins', { need: q.cost });
+  s.coins -= q.cost;
+  s.guard = { k: +k, until: s.at + D.DUTY * 1000 };
+  return yes({ name: q.name });
+}
+export function hirePolice(s) {
+  if (policeOn(s)) return no('onduty');
+  if (s.coins < D.POLICE.cost) return no('coins', { need: D.POLICE.cost });
+  s.coins -= D.POLICE.cost;
+  s.police = s.at + D.DUTY * 1000;
+  return yes();
+}
+export const stealPct = (s) => { const r = s.on.pet - 1; return r < 0 ? 0 : Math.min(D.STEAL.most, D.STEAL.pct[r] + (s.own['pet' + r] || 0)); };
+// เหรียญจากขโมยหรือค่าปรับ ไม่นับเป็นเงินที่หาได้ อันดับจึงไม่ขยับ
+export function loot(s, n) { const q = Math.max(0, Math.floor(+n) || 0); s.coins += q; s.loot += q; return q; }
+export function payFine(s, n) { const q = Math.min(s.coins, Math.max(0, Math.floor(+n) || 0)); s.coins -= q; return q; }
+// เรื่องที่เกิดในสวนจาก farm_news: w = { kind, state: hit | block | caught | miss, fine, veg, n }
+export function happen(s, w, from, rnd = Math.random) {
+  if (w.state === 'caught') return yes({ got: loot(s, w.fine) });
+  if (w.state !== 'hit') return yes();
+  if (w.kind !== 'steal') return prank(s, w.kind, from, rnd);
+  const lost = Object.hasOwn(D.CROPS, w.veg) ? Math.min(s.basket[w.veg] || 0, D.STEAL.take, Math.max(0, Math.floor(+w.n) || 0)) : 0; // ขายไปก่อนรู้ตัวก็ไม่เสียเพิ่ม
+  if (lost) s.basket[w.veg] -= lost;
+  return yes({ lost });
 }
 export function catchBug(s, i) {
   const p = s.plots[i];

@@ -111,6 +111,18 @@ def friends():  # เพื่อนชาวสวนสองคนยืน�
                 f'<circle cx="22" cy="49" r="2.6" fill="#2A140D"/><circle cx="34" cy="49" r="2.6" fill="#2A140D"/><path d="M23 56Q28 61 33 56" fill="none" stroke="#6E1412" stroke-width="2.4"/><circle cx="17" cy="55" r="2.6" fill="#F58E7E"/><circle cx="39" cy="55" r="2.6" fill="#F58E7E"/>'
                 f'<path d="M-1 40Q12 33 14 24Q20 12 28 12Q36 12 42 24Q44 33 57 40Q28 48 -1 40Z" fill="{hat}" {w}/><path d="M13 29Q28 35 43 29" fill="none" stroke="#B0462E" stroke-width="4"/></g>')
     return kid(42, '#7CC4F0', '#FFE07A', '#4A3A36') + kid(2, '#FF8A6B', '#F2C14E', '#6B4226')
+def officer(cap, cap2, shirt, badge, extra):  # คนเฝ้าสวนกับตำรวจหมู่บ้าน หมวกแก๊ปมีตรา
+    w = 'stroke="#23110C" stroke-width="3"'
+    return (f'<path d="M10 98Q10 72 50 72Q90 72 90 98Z" fill="{shirt}" {w}/><path d="M40 73L50 84L60 73" fill="#fff" {w}/><circle cx="50" cy="50" r="25" fill="#E9B384" {w}/><path d="M26 46Q24 60 30 62M74 46Q76 60 70 62" fill="none" stroke="#3A2A24" stroke-width="5"/>'
+            f'<circle cx="41" cy="53" r="3.2" fill="#2A140D"/><circle cx="59" cy="53" r="3.2" fill="#2A140D"/><path d="M34 45L45 47M66 45L55 47" stroke="#2A140D" stroke-width="3" fill="none"/><path d="M39 64Q44 60 50 63Q56 60 61 64Q56 68 50 66Q44 68 39 64Z" fill="#3A2A24"/>'
+            f'<path d="M20 32Q22 10 50 9Q78 10 80 32Q50 24 20 32Z" fill="{cap}" {w}/><path d="M22 32Q50 23 78 32L82 41Q50 31 18 41Z" fill="{cap2}" {w}/><path d="M50 12L58 15V21Q57 26 50 29Q43 26 42 21V15Z" fill="{badge}" stroke="#23110C" stroke-width="2.2"/>{extra}')
+def sack():  # ถุงผักที่ฉกมา
+    w = 'stroke="#5A2A0C" stroke-width="3"'
+    return (f'<path d="M28 22Q22 4 34 8Q38 2 42 10Q52 2 50 20" fill="#8CCB55" stroke="#17452B" stroke-width="3"/><circle cx="47" cy="18" r="8" fill="#F2503F" {w}/><path d="M22 22Q38 28 56 22L54 30Q72 42 66 54Q60 60 39 60Q16 60 11 53Q6 40 24 30Z" fill="#D9A566" {w}/><path d="M23 30Q39 35 55 30" fill="none" stroke="#8E2F1C" stroke-width="4"/>'
+            f'<path d="M18 42Q17 48 20 52" fill="none" stroke="#F6D79A" stroke-width="3"/><path d="M32 39H47V52H32Z" fill="#F0C98C" stroke="#7A4218" stroke-width="2.4" stroke-dasharray="3 4"/>')
+put('item-guard', '0 4 100 96', officer('#5E9E36', '#3F7A2E', '#6DB33F', '#FFD84D', ''))
+put('item-police', '0 4 100 96', officer('#8A5A34', '#6B4226', '#C98F55', '#FFE27A', '<path d="M22 84L27 81L32 84V90L27 94L22 90Z" fill="#FFD84D" stroke="#23110C" stroke-width="2"/>'))
+put('prank-steal', '2 0 72 64', sack())
 put('item-tfriend', '-2 4 104 96', friends())
 put('prank-locust', '0 0 78 54', locust())
 put('prank-drought', '0 0 74 68', drought())

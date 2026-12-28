@@ -413,3 +413,24 @@ test('คนสวนไล่แมลงให้และเก็บผั�
   const r = E.hire(s, () => 0.99);
   assert.equal(r.bugs, 1); assert.equal(r.picked.length, 1); assert.equal(s.items.fert, 1);
 });
+
+test('จ้างยามและตำรวจ เปลี่ยนเป็นคนเก่งกว่าได้ หมดเวลาแล้วเลิกเฝ้า', () => {
+  const s = E.newState(T0, () => 0.3); s.coins = 10000;
+  assert.ok(E.hireGuard(s, 1).ok); assert.equal(s.coins, 8500);
+  assert.equal(E.hireGuard(s, 0).why, 'onduty'); assert.ok(E.hireGuard(s, 2).ok);
+  assert.ok(E.hirePolice(s).ok); assert.equal(E.hirePolice(s).why, 'onduty');
+  assert.equal(E.hireGuard(s, 9).ok, false);
+  E.advance(s, T0 + D.DUTY * 1000 + 1);
+  assert.deepEqual([E.guardOn(s), E.policeOn(s)], [false, false]);
+});
+test('ขโมยผักและค่าปรับ: ไม่ติดลบ ไม่นับคะแนน และผ่านการตรวจบัญชี', () => {
+  const s = E.newState(T0, () => 0.3); s.basket.corn = 2; s.grown.corn = 2;
+  assert.equal(E.stealPct(s), 0); s.on.pet = 5; s.own.pet4 = 10; assert.equal(E.stealPct(s), 80);
+  assert.equal(E.happen(s, { kind: 'steal', state: 'hit', veg: 'corn', n: 5 }, 'ก').lost, 2);
+  assert.equal(E.happen(s, { kind: 'steal', state: 'hit', veg: 'constructor', n: 5 }, 'ก').lost, 0);
+  assert.equal(E.happen(s, { kind: 'storm', state: 'block' }, 'ก').ok, true);
+  const was = s.coins, earned = s.total.earned;
+  assert.equal(E.happen(s, { kind: 'steal', state: 'caught', fine: 1000 }, 'ก').got, 1000);
+  assert.deepEqual([s.coins - was, s.total.earned - earned], [1000, 0]);
+  assert.equal(E.payFine(s, 1e9), was + 1000); assert.equal(s.coins, 0);
+});

@@ -46,3 +46,9 @@ test('แก้อย่างอื่นแทนเหรียญก็ไ�
     E.advance(s, t + DAY); assert.ok(E.plant(s, s.plots.findIndex((p) => !p.k), 'bung').ok || true);
   }
 });
+
+test('เหรียญจากขโมยและค่าปรับไม่ถูกดึงกลับ แต่ปลอมเกินที่เป็นไปได้ต่อวันไม่ผ่าน', () => {
+  const now = Date.UTC(2026, 11, 30), s = E.newState(now); delete s.own.pet4;
+  E.loot(s, 7200); assert.equal(audit(s, now, true), false);
+  E.loot(s, 1e8); assert.equal(audit(s, now, true), true); assert.ok(s.coins < 5 * D.LOOT_DAY);
+});

@@ -44,7 +44,7 @@ const basketOf = (s) => D.CROP_KEYS.reduce((a, k) => a + (s.basket[k] || 0), 0);
 // ปุ่มเล็กมุมซ้าย: ตะกร้า คนสวน และสปริงเกลอร์ที่กำลังทำงาน
 function chips(s) {
   const have = basketOf(s), on = E.helperOn(s), job = on && (s.helper.until - s.at) / 1000, wet = (s.rainUntil - s.at) / 1000;
-  return `<div class="chips"><button type="button" class="chip" id="basket" data-act="open:book" aria-label="สมุดเก็บเกี่ยว ในตะกร้ามีผัก ${n(have)}">${img('item-tbasket')}<b>${have > 999 ? '999+' : have}</b></button>${s.level >= D.HELPER.lv ? `<button type="button" class="chip ${on ? 'busy' : ''}" data-act="open:helper" aria-label="${on ? `คนสวนทำงานอยู่ เหลืออีก ${clock(job, true)}` : 'จ้างคนสวน'}">${img('item-helper')}<b>${on ? hours(job) : 'จ้าง'}</b></button>` : ''}${wet > 0 ? `<div class="chip wet" role="img" aria-label="สปริงเกลอร์ทำงานอีก ${clock(wet, true)}">${img('item-rain')}<b>${hours(wet)}</b></div>` : ''}</div>`;
+  return `<div class="chips"><button type="button" class="chip" id="basket" data-act="open:book" aria-label="สมุดเก็บเกี่ยว ในตะกร้ามีผัก ${n(have)}">${img('item-tbasket')}<b>${have > 999 ? '999+' : have}</b></button>${s.level >= D.HELPER.lv ? `<button type="button" class="chip ${on ? 'busy' : ''}" data-act="open:helper" aria-label="${on ? `คนสวนทำงานอยู่ เหลืออีก ${clock(job, true)}` : 'จ้างคนสวน'}${safe(s) ? ' มีคนเฝ้าสวน' : ''}">${img('item-helper')}<b>${on ? hours(job) : 'จ้าง'}</b>${safe(s) ? SHIELD : ''}</button>` : ''}${wet > 0 ? `<div class="chip wet" role="img" aria-label="สปริงเกลอร์ทำงานอีก ${clock(wet, true)}">${img('item-rain')}<b>${hours(wet)}</b></div>` : ''}</div>`;
 }
 export function strip(s) {
   return `<div class="strip"><div class="sky">${img('scene-farm', 'bg')}</div>${hud(s)}
@@ -173,9 +173,13 @@ export function book(s) {
     return `<div class="crop">${img('icon-' + k)}<div><h2>${c.name}</h2><p>รวม <b>${n(s.grown[k] || 0)}</b>${star < 3 ? `/${n(D.MASTER[k][star])}` : ''}</p><p>วันนี้ ${n(s.today[k] || 0)}</p><span class="stars" role="img" aria-label="ชำนาญ ${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span></div></div>`;
   }).join('')}</div><p class="note">เก็บครบได้ดาว ดาวละ +${D.MASTER_PLUS}% ราคาขาย</p>${basketOf(s) ? btn('open:shop:sell', 'ไปขายผักในตะกร้า', 'gold wide') : ''}</section>`;
 }
-export function helper(s) {
+const SHIELD = '<svg class="shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1L18 4V11Q17 18 10 21Q3 18 2 11V4Z"/></svg>';
+const safe = (s) => E.guardOn(s) || E.policeOn(s);
+export function helper(s, ui = {}) {
+  const tab = ui.tab === 'guard' ? 'guard' : 'pick', bar = `${tabs([['pick', 'คนสวน', 'item-helper'], ['guard', 'ยามและตำรวจ', 'item-guard']], tab)}`;
+  if (tab === 'guard') return guards(s, ui, bar);
   const on = E.helperOn(s), h = s.helper, cap = E.helperCap(s), seeds = D.CROP_KEYS.some((k) => s.seeds[k]);
-  return `<section class="sheet hire" aria-label="คนสวนรายวัน"><header><h1>คนสวนรายวัน</h1>${X}</header>
+  return `<section class="sheet hire" aria-label="จ้างคนสวน"><header><h1>จ้างคน</h1>${X}</header>${bar}
 <div class="look"><span class="pose">${img('helper')}</span><div>${on
     ? `<p class="left">${D.HELPER.name}ทำงานอยู่</p><p>เหลืออีก ${clock((h.until - s.at) / 1000, true)}</p><span class="bar"><span style="width:${((h.cap - h.left) / h.cap) * 100}%"></span></span><p>เก็บให้แล้ว ${h.cap - h.left} จาก ${h.cap} แปลง</p>`
     : `<p class="left">จ้าง${D.HELPER.name} 1 วัน</p><p>เก็บผักที่โตแล้ว รดน้ำ และปลูกซ้ำให้ แม้ปิดเกมไว้</p><p>เก็บได้วันละ ${cap} แปลง</p>`}</div></div>
@@ -183,6 +187,13 @@ export function helper(s) {
 ${h && Object.keys(h.got).length ? `<h2>${on ? 'ผักที่ได้' : 'รอบที่แล้วเก็บให้'}</h2>${pile(h.got)}` : ''}
 <h2>เมล็ดที่ใช้ปลูกซ้ำ</h2>${seeds ? pile(s.seeds) : '<p>ไม่มีเมล็ดเหลือ เก็บแล้วแปลงจะว่าง</p>'}
 <div class="pair">${btn('open:shop:seed', 'ซื้อเมล็ดเพิ่ม', 'white')}${on ? btn('close', 'ตกลง', 'gold') : btn('hire', 'จ้างวันนี้', 'gold')}</div></section>`;
+}
+function guards(s, ui, bar) {
+  const g = E.guardOn(s) ? s.guard : null, low = s.level < D.PRANK.lv, out = !ui.cloud;
+  const row = (pic, name, does, on, until, act, cost, off) => `<li class="${on ? 'on' : ''}">${img(pic)}<span><b>${name}</b><small>${does}</small>${on ? `<small class="left">เฝ้าอยู่ อีก ${clock((until - s.at) / 1000, true)}</small>` : ''}</span>${on ? '' : btn(act, coin(cost), 'gold', off || low || out ? 'disabled' : s.coins < cost ? 'data-poor' : '')}</li>`;
+  return `<section class="sheet hire" aria-label="จ้างยามและตำรวจ"><header><h1>จ้างคน</h1>${X}</header>${bar}
+<ul class="hits staff">${D.GUARDS.map((q, k) => row('item-guard', q.name, `กันแกล้งและขโมย ${q.block}%`, g && g.k === k, g && g.until, 'guard:' + k, q.cost, g && g.k >= k)).join('')}${row('item-police', D.POLICE.name, `จับได้ ${D.POLICE.catch}% ปรับเงินคนร้ายมาให้คุณ`, E.policeOn(s), s.police, 'police', D.POLICE.cost)}</ul>
+<p class="note">${low ? `จ้างได้ที่เลเวล ${D.PRANK.lv}` : out ? 'ยังไม่ต้องจ้าง คนอื่นเข้ามาแกล้งได้ก็ต่อเมื่อคุณตั้งชื่อฟาร์มในหน้าเพื่อน' : 'จ้างครั้งละ 1 วัน เฝ้าให้แม้ปิดเกม<br>จ้างยามกับตำรวจพร้อมกันได้'}</p></section>`;
 }
 
 export function plotSheet(s, i) {
@@ -248,7 +259,7 @@ export const askPlot = (s) => { const c = D.plotCost(s.plots.length + 1); return
 export const mastered = (k, star) => `<section class="modal" role="dialog" aria-label="ได้ดาวชำนาญ">${aura('A', 'mid')}<p class="big">ชำนาญ${D.CROPS[k].name}</p><span class="gift">${img('icon-' + k)}</span><span class="stars lg" role="img" aria-label="${star} จาก 3 ดาว">${[0, 1, 2].map((i) => `<i class="${i < star ? 'got' : ''}">${STAR}</i>`).join('')}</span><p>ขาย${D.CROPS[k].name}ได้แพงขึ้น ${star * D.MASTER_PLUS}%</p>${btn('close', 'เยี่ยมเลย', 'gold wide')}</section>`;
 export function levelUp(u) {
   const c = u.crop && D.CROPS[u.crop], next = D.CROPS[D.CROP_KEYS.find((k) => D.CROPS[k].lv > u.level)];
-  return `<section class="modal lvup" role="dialog" aria-label="เลเวลอัป">${aura('S', 'mid')}<p class="big">เลเวล ${u.level}</p>${c ? `<span class="gift">${img('icon-' + u.crop)}</span><h1>ปลูก${c.name}ได้แล้ว</h1><p>โตใน ${longClock(c.time)} ขายได้${c.unit}ละ ${n(c.sell)}</p>` : `<span class="gift">${img('item-box')}</span><h1>เก่งมาก</h1>${next ? `<p>ถึงเลเวล ${next.lv} ปลูก${next.name}ได้</p>` : ''}`}<div class="loot">${coin('+' + u.coins)}<span>${img('item-' + u.item)}<b>${D.ITEMS[u.item].name} +1</b></span></div>${u.level === D.HELPER.lv ? '<p class="note"><b>จ้างคนสวนมาช่วยเก็บผักได้แล้ว</b><br>ลุงมีเก็บผักให้แม้ปิดเกม</p>' : u.level === D.PRANK.lv ? '<p class="note"><b>แกล้งฟาร์มเพื่อนได้แล้ว</b><br>ส่งหนอน ตั๊กแตน ภัยแล้ง หรือพายุ</p>' : u.level < 4 ? `<p class="note">${D.ITEMS[u.item].name} ${D.ITEMS[u.item].does}<br>กดใช้ได้ที่ปุ่ม “ไอเทม”</p>` : ''}${u.level === D.HELPER.lv ? btn('go:helper', 'ไปดูคนสวน', 'white wide') : u.level === D.PRANK.lv ? btn('go:rank', 'ไปหน้าเพื่อน', 'white wide') : ''}${btn('close', 'รับเลย', 'gold wide')}</section>`;
+  return `<section class="modal lvup" role="dialog" aria-label="เลเวลอัป">${aura('S', 'mid')}<p class="big">เลเวล ${u.level}</p>${c ? `<span class="gift">${img('icon-' + u.crop)}</span><h1>ปลูก${c.name}ได้แล้ว</h1><p>โตใน ${longClock(c.time)} ขายได้${c.unit}ละ ${n(c.sell)}</p>` : `<span class="gift">${img('item-box')}</span><h1>เก่งมาก</h1>${next ? `<p>ถึงเลเวล ${next.lv} ปลูก${next.name}ได้</p>` : ''}`}<div class="loot">${coin('+' + u.coins)}<span>${img('item-' + u.item)}<b>${D.ITEMS[u.item].name} +1</b></span></div>${u.level === D.HELPER.lv ? '<p class="note"><b>จ้างคนสวนมาช่วยเก็บผักได้แล้ว</b><br>ลุงมีเก็บผักให้แม้ปิดเกม</p>' : u.level === D.PRANK.lv ? '<p class="note"><b>แกล้งฟาร์มเพื่อนได้แล้ว</b><br>จ้างยามกับตำรวจไว้กันสวนตัวเองด้วย</p>' : u.level < 4 ? `<p class="note">${D.ITEMS[u.item].name} ${D.ITEMS[u.item].does}<br>กดใช้ได้ที่ปุ่ม “ไอเทม”</p>` : ''}${u.level === D.HELPER.lv ? btn('go:helper', 'ไปดูคนสวน', 'white wide') : u.level === D.PRANK.lv ? btn('go:rank', 'ไปหน้าเพื่อน', 'white wide') : ''}${btn('close', 'รับเลย', 'gold wide')}</section>`;
 }
 export const fixed = (was, s) => `<section class="modal" role="dialog" aria-label="ปรับเซฟให้ตรง"><h1>ปรับเซฟให้ตรงแล้ว</h1><p>ตัวเลขในเซฟนี้มากกว่าที่ฟาร์มหาได้จริง เกมปรับกลับให้ตรงกับที่เล่นมา</p><div class="loot"><span>${coin(was.coins)}</span><span>→</span><span>${coin(s.coins)}</span></div>${was.level !== s.level ? `<p class="note">เลเวล ${n(was.level)} → ${n(s.level)}</p>` : ''}<p class="note">ผักและฟาร์มยังเล่นต่อได้ตามปกติ</p>${btn('close', 'เล่นต่อ', 'gold wide')}</section>`;
 export const welcome = (r) => `<section class="modal" role="dialog" aria-label="ยินดีต้อนรับกลับ"><span class="gift">${img('item-tbasket')}</span><h1>กลับมาแล้ว</h1><p>ระหว่างที่ไม่อยู่<br>มีผักโตพร้อมเก็บ ${r.ripe} แปลง</p>${btn('close', 'ไปเก็บผัก', 'gold wide')}</section>`;
@@ -261,13 +272,13 @@ const MEDAL = ['ทอง', 'เงิน', 'ทองแดง'];
 const medals = (m) => (Array.isArray(m) ? m : []).slice(0, 3).map((v, i) => (v > 0 ? `<span class="medal m${i + 1}" role="img" aria-label="เหรียญ${MEDAL[i]} ${n(v)}"><svg viewBox="0 0 20 24" aria-hidden="true"><path class="rib" d="M4 1H9L11 10H7ZM16 1H11L9 10H13Z"/><circle cx="10" cy="16" r="6.500"/></svg>${v > 1 ? n(v) : ''}</span>` : '')).join('');
 const wearing = (on) => Object.fromEntries(D.SLOT_KEYS.map((k) => [k, on && on[k] >= 0 && on[k] <= 5 ? Math.floor(on[k]) : 0])); // ชุดของคนอื่นมาจากเครื่องเขา รับเฉพาะเลขที่มีภาพ
 export const timeLeft = (sec) => (sec >= 86400 ? `เหลือ ${Math.floor(sec / 86400)} วัน ${Math.floor((sec % 86400) / 3600)} ชม.` : `เหลือ ${clock(Math.max(60, sec), true)}`);
-const goTo = (s) => (s.level >= D.PRANK.lv ? 'ไปแกล้ง' : 'เข้าดูฟาร์ม');
-function podium(s, top) { // แท่นรางวัล 3 อันดับแรก ใส่ชุดจริงของเจ้าของฟาร์ม
+const goTo = (s, r, ui) => (s.level < D.PRANK.lv ? '<em class="goto">เข้าดูฟาร์ม</em>' : ui.today && (ui.today.done || []).includes(r.pub) ? '<em class="goto done">วันนี้ไปแล้ว</em>' : '<em class="goto">ไปแกล้ง</em>');
+function podium(s, top, ui) { // แท่นรางวัล 3 อันดับแรก ใส่ชุดจริงของเจ้าของฟาร์ม
   return `<ol class="podium">${[0, 1, 2].map((i) => {
     const r = top[i];
     if (!r) return `<li class="p${i + 1} free"><div><span class="step"><i>${i + 1}</i><small>ยังว่าง</small></span></div></li>`;
     const on = wearing(r.on), k = { on }, go = !r.me && PUB.test(r.pub);
-    const body = `<span class="who"><span class="one">${aura(heroAura(k))}${farmer(on)}</span>${on.pet ? `<span class="one">${aura(petAura(k))}${pet(on.pet, on.neck)}</span>` : ''}</span><span class="step"><i>${i + 1}</i><b>${esc(nameOf(r))}</b>${medals(r.medals) ? `<span class="medals">${medals(r.medals)}</span>` : ''}${coin(+r.score)}${go ? `<em class="goto">${goTo(s)}</em>` : r.me ? '<small>ฟาร์มคุณ</small>' : ''}</span>`;
+    const body = `<span class="who"><span class="one">${aura(heroAura(k))}${farmer(on)}</span>${on.pet ? `<span class="one">${aura(petAura(k))}${pet(on.pet, on.neck)}</span>` : ''}</span><span class="step"><i>${i + 1}</i><b>${esc(nameOf(r))}</b>${medals(r.medals) ? `<span class="medals">${medals(r.medals)}</span>` : ''}${coin(+r.score)}${go ? goTo(s, r, ui) : r.me ? '<small>ฟาร์มคุณ</small>' : ''}</span>`;
     return `<li class="p${i + 1} ${r.me ? 'me' : ''}">${go ? `<button type="button" data-act="visit:${r.pub}">${body}</button>` : `<div>${body}</div>`}</li>`;
   }).join('')}</ol>`;
 }
@@ -284,17 +295,18 @@ function weekly(s, ui) { // ui.board: null = กำลังโหลด, 'off' 
   if (q === 'off') return `<p>ต่อเน็ตไม่ได้ ดูอันดับไม่ได้ตอนนี้</p>${btn('board', 'ลองใหม่', 'white wide')}`;
   if (!q) return '<p>กำลังโหลด…</p>';
   const top = q.top || [], past = q.past || {}, score = joined ? +me.score : 0, t = D.tierOf(score), next = D.TIERS[t + 1];
-  const row = (r, i) => { const go = !r.me && PUB.test(r.pub), body = `<i>${i + 4}</i><span>${esc(nameOf(r))} ${medals(r.medals)}<small>${tierChip(+r.score)} เลเวล ${n(r.lv)}</small></span>${coin(+r.score)}${go ? `<em class="goto">${goTo(s)}</em>` : ''}`; return `<li class="${r.me ? 'me' : ''}">${go ? `<button type="button" data-act="visit:${r.pub}">${body}</button>` : `<div>${body}</div>`}</li>`; };
+  const row = (r, i) => { const go = !r.me && PUB.test(r.pub), body = `<i>${i + 4}</i><span>${esc(nameOf(r))} ${medals(r.medals)}<small>${tierChip(+r.score)} เลเวล ${n(r.lv)}</small></span>${coin(+r.score)}${go ? goTo(s, r, ui) : ''}`; return `<li class="${r.me ? 'me' : ''}">${go ? `<button type="button" data-act="visit:${r.pub}">${body}</button>` : `<div>${body}</div>`}</li>`; };
   const mine = !joined ? '' : me.flag ? `<div class="mine"><b>${esc(nameOf(me))}</b><p>สัปดาห์นี้ยังไม่ขึ้นอันดับ เพราะตัวเลขในฟาร์มเพิ่มเร็วผิดปกติ เล่นต่อได้ตามเดิม วันจันทร์เริ่มนับใหม่</p></div>`
     : `<div class="mine"><div class="line">${tierChip(score)}<b>${score > 0 ? `อันดับ ${n(me.rank)} จาก ${n(q.count)}` : 'ยังไม่มีคะแนน'}</b>${medals(me.medals)}${coin(score)}</div><p>${rival(q)}</p>
 ${next ? `<span class="bar"><span style="width:${Math.min(100, ((score - D.TIERS[t].from) / (next.from - D.TIERS[t].from)) * 100)}%"></span></span><p>อีก ${n(next.from - score)} เหรียญ เลื่อนเป็นระดับ${next.name}</p>` : '<p>ถึงระดับสูงสุดของสัปดาห์แล้ว</p>'}</div>`;
   const form = !joined || ui.naming != null;
-  return `<div class="race"><span>หาเงินได้มากสุดชนะ</span>${q.left > 0 ? `<b>${timeLeft(q.left)}</b>` : ''}</div>${top.length ? podium(s, top) : joined ? '' : '<p>สัปดาห์นี้ยังไม่มีใครขึ้นอันดับ เริ่มก่อนได้ที่ 1 ก่อน</p>'}${mine}${form
-    ? `<div class="namer"><label for="fname">ชื่อฟาร์ม</label><div><input id="fname" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(ui.naming || '')}">${btn('dice', 'สุ่ม', 'white')}</div><p>คนอื่นเห็นชื่อ เลเวล เงินที่หาได้ ชุดที่ใส่ เข้ามาดูฟาร์มและส่งของมาแกล้งได้ อย่าใช้ชื่อจริง${ui.cloud ? '' : '<br>เข้าร่วมแล้วจะเปิดเซฟออนไลน์ให้ด้วย'}</p></div>${joined ? `<div class="pair">${btn('unname', 'ยกเลิก', 'white')}${btn('join', 'ใช้ชื่อนี้', 'gold')}</div>` : btn('join', 'เข้าร่วมอันดับ', 'gold wide')}` : ''}<p class="msg" role="status">${esc(ui.note || '')}</p>${top.length > 3 ? `<ol class="board">${top.slice(3).map(row).join('')}</ol>` : ''}${past.champ ? `<p class="past">${CUP} แชมป์สัปดาห์ก่อน <b>${esc(nameOf(past.champ))}</b> ${n(past.champ.score)} เหรียญ${past.mine ? `<br>คุณได้อันดับ ${n(past.mine)} จาก ${n(past.count)}` : ''}</p>` : ''}
+  return `<div class="race"><span>หาเงินได้มากสุดชนะ</span>${q.left > 0 ? `<b>${timeLeft(q.left)}</b>` : ''}</div>${top.length ? podium(s, top, ui) : joined ? '' : '<p>สัปดาห์นี้ยังไม่มีใครขึ้นอันดับ เริ่มก่อนได้ที่ 1 ก่อน</p>'}${mine}${form
+    ? `<div class="namer"><label for="fname">ชื่อฟาร์ม</label><div><input id="fname" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(ui.naming || '')}">${btn('dice', 'สุ่ม', 'white')}</div><p>คนอื่นเห็นชื่อ เลเวล เงินที่หาได้ ชุดที่ใส่ เข้ามาดูฟาร์ม แกล้ง และขโมยผักได้ อย่าใช้ชื่อจริง${ui.cloud ? '' : '<br>เข้าร่วมแล้วจะเปิดเซฟออนไลน์ให้ด้วย'}</p></div>${joined ? `<div class="pair">${btn('unname', 'ยกเลิก', 'white')}${btn('join', 'ใช้ชื่อนี้', 'gold')}</div>` : btn('join', 'เข้าร่วมอันดับ', 'gold wide')}` : ''}<p class="msg" role="status">${esc(ui.note || '')}</p>${top.length > 3 ? `<ol class="board">${top.slice(3).map(row).join('')}</ol>` : ''}${past.champ ? `<p class="past">${CUP} แชมป์สัปดาห์ก่อน <b>${esc(nameOf(past.champ))}</b> ${n(past.champ.score)} เหรียญ${past.mine ? `<br>คุณได้อันดับ ${n(past.mine)} จาก ${n(past.count)}` : ''}</p>` : ''}
 <p class="note">จบสัปดาห์ 3 อันดับแรกได้เหรียญรางวัลติดชื่อ เมื่อมีคนแข่งอย่างน้อย 3 ฟาร์ม</p>${form ? '' : `<div class="pair">${btn('leave', 'ออกจากอันดับ', 'white')}${btn('rename', 'เปลี่ยนชื่อ', 'white')}</div>`}`;
 }
 // ฟาร์มของคนอื่น: ดูอย่างเดียว ไม่มีปุ่มในฟาร์ม / v: null = กำลังโหลด, 'off' = เปิดไม่ได้, ไม่งั้น { title, s }
-export function visit(v, coins = 0) {
+export function visit(v, my = { coins: 0, on: {}, own: {} }) {
+  const coins = my.coins, pct = my.on.pet ? E.stealPct(my) : 0;
   const top = (t) => head({ coins: 0 }, esc(t), 'light').replace(/<div class="pill money">.*?<\/div>/, '<span></span>').replace('aria-label="กลับฟาร์ม"', 'aria-label="กลับไปหน้าเพื่อน"').replace('data-act="close"', 'data-act="open:rank"');
   if (!v || v === 'off') return `<section class="screen visit" aria-label="ดูฟาร์ม">${top('ดูฟาร์ม')}<div class="blank"><p>${v ? 'เปิดฟาร์มนี้ไม่ได้<br>อาจปิดไม่ให้เข้าชมแล้ว หรือเน็ตหลุด' : 'กำลังเดินไปที่ฟาร์ม…'}</p></div></section>`;
   const s = v.s;
@@ -302,10 +314,18 @@ export function visit(v, coins = 0) {
 <div class="strip"><div class="sky">${img('scene-farm', 'bg')}</div><span class="hero"><span class="one">${aura(heroAura(s))}${farmer(s.on)}</span>${s.on.pet ? `<span class="one">${aura(petAura(s))}${pet(s.on.pet, s.on.neck)}</span>` : ''}</span><span class="home">${img('house-' + s.house, '', D.HOUSES[s.house - 1].name)}</span></div>
 <div class="facts"><span>เลเวล <b>${n(s.level)}</b></span><span>เก็บผัก <b>${n(s.total.harvest)}</b></span><span>ส่งออเดอร์ <b>${n(s.total.orders)}</b></span></div>
 <div class="scroll"><div class="yard ${s.plots.length > 12 ? 'many' : ''}">${s.plots.map((_, i) => { const p = plotView(s, i); return `<div class="plot ${p.cls}" role="img" aria-label="${p.label}">${p.html}</div>`; }).join('')}</div></div>
-<div class="prank"><p role="status">${esc(v.note || 'ซื้อของไปแกล้ง วันนี้ใส่ฟาร์มนี้ได้ 1 ครั้ง')}</p>${v.sent ? btn('open:rank', 'กลับไปหน้าเพื่อน', 'white wide') : `<div class="toys">${Object.entries(D.PRANKS).map(([k, q]) => `<button type="button" data-act="toy:${k}" class="${v.pick === k ? 'on' : ''}" aria-pressed="${v.pick === k}" aria-label="${q.name} ${q.cost} เหรียญ ${q.does}">${img('prank-' + k)}<b>${q.name}</b>${coin(q.cost)}</button>`).join('')}</div>${v.pick ? `<p>${D.PRANKS[v.pick].does}</p>${btn('prank', `<span>ส่ง${D.PRANKS[v.pick].name}</span>${coin(D.PRANKS[v.pick].cost)}`, 'gold wide', v.busy ? 'disabled' : coins < D.PRANKS[v.pick].cost ? 'data-poor' : '')}` : ''}`}</div></section>`;
+<div class="prank"><p role="status">${esc(v.note || 'แกล้งหรือขโมย ฟาร์มนี้ได้วันละ 1 ครั้ง')}${v.left >= 0 ? `<br>วันนี้ไปได้อีก ${v.left} ฟาร์ม` : ''}</p>${v.sent ? btn('open:rank', 'กลับไปหน้าเพื่อน', 'white wide') : `<div class="toys">${Object.entries(D.PRANKS).map(([k, q]) => `<button type="button" data-act="toy:${k}" class="${v.pick === k ? 'on' : ''}" aria-pressed="${v.pick === k}" aria-label="${q.name} ${q.cost} เหรียญ ${q.does}">${img('prank-' + k)}<b>${q.name}</b>${coin(q.cost)}</button>`).join('')}<button type="button" data-act="toy:steal" class="${v.pick === 'steal' ? 'on' : ''}" aria-pressed="${v.pick === 'steal'}" aria-label="ขโมยผัก โอกาส ${pct}%">${img('prank-steal')}<b>ขโมย</b><span>${pct}%</span></button></div>${v.pick === 'steal' ? `<p>${pct ? `ให้${D.SLOTS.pet.names[my.on.pet - 1]}ไปคาบผักจากตะกร้าเขา<br>ถ้าโดนตำรวจจับ ปรับ ${n(D.STEAL.fine)}` : 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะขโมยผักได้'}</p>${btn('prank', `ไปขโมย โอกาส ${pct}%`, 'gold wide', v.busy || !pct ? 'disabled' : '')}` : v.pick ? `<p>${D.PRANKS[v.pick].does}</p>${btn('prank', `<span>ส่ง${D.PRANKS[v.pick].name}</span>${coin(D.PRANKS[v.pick].cost)}`, 'gold wide', v.busy ? 'disabled' : coins < D.PRANKS[v.pick].cost ? 'data-poor' : '')}` : ''}`}</div></section>`;
 }
-// list = [{ title, pub, kind, safe }]
-export const pranked = (list) => `<section class="modal" role="dialog" aria-label="โดนเพื่อนแกล้ง"><h1>โดนแกล้ง ${n(list.length)} ครั้ง</h1><ul class="hits">${list.map((w) => `<li>${img('prank-' + w.kind)}<span><b>${esc(nameOf(w))}</b><small>ส่ง${D.PRANKS[w.kind].name}มา ${w.safe ? 'แต่สปริงเกลอร์กันไว้ได้' : D.PRANKS[w.kind].hit}</small></span>${PUB.test(w.pub) ? btn('visit:' + w.pub, 'เอาคืน', 'white') : ''}</li>`).join('')}</ul>${btn('close', 'ไปดูสวน', 'gold wide')}</section>`;
+// list = เรื่องจาก farm_news ที่ผ่าน E.happen แล้ว: { title, pub, kind, state, got, lost, safe, veg }
+const story = (w) => {
+  const steal = w.kind === 'steal', did = steal ? 'มาขโมยผัก' : `ส่ง${D.PRANKS[w.kind].name}มา`;
+  if (w.state === 'caught') return `${did} โดนตำรวจจับ คุณได้ค่าปรับ ${n(w.got || 0)}`;
+  if (w.state === 'block') return `${did} แต่ยามไล่กลับไป`;
+  if (w.state === 'miss') return `${did} แต่คว้าพลาด`;
+  if (steal) return w.lost ? `ขโมย${D.CROPS[w.veg].name}ไป ${w.lost} ${D.CROPS[w.veg].unit}` : `${did} แต่ตะกร้าว่างแล้ว`;
+  return w.safe ? `${did} แต่สปริงเกลอร์กันไว้ได้` : `${did} ${D.PRANKS[w.kind].hit}`;
+};
+export const pranked = (list) => { const hit = list.filter((w) => w.state === 'hit').length; return `<section class="modal" role="dialog" aria-label="เรื่องในสวน"><h1>${hit ? `โดนแกล้ง ${n(hit)} ครั้ง` : `กันไว้ได้ ${n(list.length)} ครั้ง`}</h1><ul class="hits">${list.map((w) => `<li>${img(w.state === 'caught' ? 'item-police' : w.state === 'block' ? 'item-guard' : 'prank-' + w.kind)}<span><b>${esc(nameOf(w))}</b><small>${story(w)}</small></span>${PUB.test(w.pub) ? btn('visit:' + w.pub, 'เอาคืน', 'white') : ''}</li>`).join('')}</ul>${btn('close', 'ไปดูสวน', 'gold wide')}</section>`; };
 export function me(s) {
   const next = D.CROPS[D.CROP_KEYS.find((k) => D.CROPS[k].lv > s.level)], need = D.xpNeed(s.level);
   return `<section class="sheet me" aria-label="ฟาร์มของฉัน"><header><h1>ฟาร์มของฉัน <small>เลเวล ${s.level}</small></h1>${X}</header>

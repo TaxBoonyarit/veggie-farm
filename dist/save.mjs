@@ -42,6 +42,10 @@ export function revive(raw, now, rnd) {
     s.helper = { until: int(raw.helper.until, 0, now + D.HELPER.hours * 3600000, 0), left: int(raw.helper.left, 0, cap, 0), cap, got: counts(raw.helper.got, D.CROP_KEYS, 1e9), paid: Number.isFinite(raw.helper.paid) ? int(raw.helper.paid, 0, 1e9, 0) : null, owe: int(raw.helper.owe, 0, 1e7, 0) }; // paid null = จ้างแบบจ่ายล่วงหน้าไว้ก่อน 0.7.1 ไม่หักซ้ำ
   }
   s.bugs = (Array.isArray(raw.bugs) ? raw.bugs : []).map(bug).filter(Boolean).slice(0, 18);
+  const g = raw.guard, day = now + D.DUTY * 1000;
+  s.guard = g && typeof g === 'object' ? { k: int(g.k, 0, D.GUARDS.length - 1, 0), until: int(g.until, 0, day, 0) } : null;
+  s.police = int(raw.police, 0, day, 0);
+  s.loot = int(raw.loot, 0, 1e9, 0);
   s.met = raw.met === true; // เคยเปิดหน้าเพื่อนแล้ว
   s.items = counts(raw.items, D.ITEM_KEYS);
   s.bought = counts(raw.bought, D.ITEM_KEYS);

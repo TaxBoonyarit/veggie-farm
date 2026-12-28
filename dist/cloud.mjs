@@ -35,8 +35,9 @@ export const look = (code) => call('farm_get', { code: bare(code) }); // ไม�
 export const board = () => { const r = read(); return call('farm_board', { code: r ? bare(r.code) : '' }); };
 export const setName = (title) => { const r = read(); return r ? call('farm_name', { code: bare(r.code), title }) : Promise.resolve('none'); }; // null = ออกจากอันดับ, คืน ok bad taken none
 export const visit = (pub) => call('farm_visit', { pub }); // ไม่มีหรือปิดไม่ให้เข้าชมคืน null
-export const sendPrank = (pub, kind) => { const r = read(); return r ? call('farm_prank', { code: bare(r.code), pub, kind }) : Promise.resolve({ r: 'name' }); };
-export const pranks = () => call('farm_pranks', { code: bare(read().code) }); // ของแกล้งที่เพิ่งมาถึง ส่งให้ครั้งเดียว
+export const sendPrank = (pub, kind) => { const r = read(); return r ? call('farm_act', { code: bare(r.code), pub, kind }) : Promise.resolve({ r: 'name' }); };
+export const today = () => { const r = read(); return r ? call('farm_today', { code: bare(r.code) }) : Promise.resolve(null); }; // { left, done } วันนี้ไปฟาร์มไหนมาแล้ว
+export const pranks = () => call('farm_news', { code: bare(read().code) }); // ของแกล้งที่เพิ่งมาถึง ส่งให้ครั้งเดียว
 export const keepMine = (ver) => patch({ ver, dirty: 1 }); // เลือกเซฟเครื่องนี้ ส่งทับรุ่นที่เห็นอยู่
 export const took = (ver) => patch({ ver, dirty: 0, sent: [], at: Date.now() });
 

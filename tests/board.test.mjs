@@ -38,3 +38,11 @@ test('กติกาของแกล้งในฐานข้อมูล�
   assert.deepEqual(got.map(Number), [D.PRANK.lv, D.PRANK.out, D.PRANK.in, D.PRANK.storms]);
   for (const k of Object.keys(D.PRANKS)) assert.ok(sql.includes(`'${k}'`), k);
 });
+
+test('ยาม ตำรวจ ขโมย และค่าปรับในฐานข้อมูลตรงกับเกม', () => {
+  const [, g, police, pets, most, take] = [...sql.matchAll(/function farm\.duty\(\)[^$]*\$\$ select array\[([\d, ]+)\], (\d+), array\[([\d, ]+)\], (\d+), (\d+) \$\$/g)].at(-1), list = (t) => t.split(',').map(Number);
+  assert.deepEqual([list(g), +police, list(pets), +most, +take], [D.GUARDS.map((q) => q.block), D.POLICE.catch, D.STEAL.pct, D.STEAL.most, D.STEAL.take]);
+  const fines = Object.fromEntries([...sql.slice(sql.lastIndexOf('function farm.fines()')).split('$$')[1].matchAll(/\('(\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]]));
+  assert.deepEqual(fines, { ...Object.fromEntries(Object.entries(D.PRANKS).map(([k, q]) => [k, q.cost * D.POLICE.fine])), steal: D.STEAL.fine });
+  assert.ok(D.LOOT_DAY >= D.PRANK.out * D.STEAL.take * Math.max(...Object.values(D.CROPS).map((c) => c.sell)) + D.PRANK.in * Math.max(...Object.values(fines)));
+});

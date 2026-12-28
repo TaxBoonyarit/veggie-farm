@@ -63,7 +63,7 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, shot: null, sky: 'day', canShare: false };
+const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, today: null, shot: null, sky: 'day', canShare: false };
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
 
@@ -92,8 +92,8 @@ function overHtml() {
   if (x === 'dress') return V.dress(s, ui);
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
-  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s.coins); } // ผักของเขาโตต่อให้เห็นด้วย
-  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'me' ? V.me(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s); } // ผักของเขาโตต่อให้เห็นด้วย
+  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
@@ -168,7 +168,7 @@ function hint() {
 const WHY = {
   coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
   none: () => 'ไม่มีของชิ้นนี้', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
-  hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
+  hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', onduty: () => 'จ้างไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
 };
 function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
 function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = t; fx.replaceChildren(...[...fx.children].filter((c) => !c.classList.contains('toast')), el); setTimeout(() => el.remove(), 1900); }
@@ -245,11 +245,11 @@ async function cloud(hello) {
 let inboxAt = 0;
 async function inbox() { // ของแกล้งที่คนอื่นส่งมา ถามตอนเข้าเกมและทุก 5 นาที
   inboxAt = Date.now();
-  const code = C.info().code, got = await C.pranks().catch(() => null), list = (Array.isArray(got) ? got : []).filter((w) => w && Object.hasOwn(D.PRANKS, w.kind));
+  const code = C.info().code, got = await C.pranks().catch(() => null), list = (Array.isArray(got) ? got : []).filter((w) => w && (w.kind === 'steal' || Object.hasOwn(D.PRANKS, w.kind)));
   if (!list.length || !C.info() || C.info().code !== code) return;
   adopt();
-  for (const w of list) w.safe = E.prank(s, w.kind, V.nameOf(w)).safe;
-  queue.push({ html: V.pranked(list), sound: 'no' }); keep();
+  for (const w of list) Object.assign(w, E.happen(s, w, V.nameOf(w)));
+  queue.push({ html: V.pranked(list), sound: list.some((w) => w.state === 'hit') ? 'no' : 'win2' }); keep();
   if (!g && ui.phase !== 'shake') news();
   render();
 }
@@ -279,8 +279,8 @@ let asked = 0, joining = false;
 async function board() { // อันดับ: ส่งเซฟล่าสุดขึ้นไปก่อน คะแนนจะได้ตรงกับที่เล่น
   const id = ++asked;
   await cloud();
-  const q = await C.board().catch(() => 'off');
-  if (id === asked) { ui.board = q || 'off'; render(); }
+  const [q, d] = await Promise.all([C.board().catch(() => 'off'), C.today().catch(() => null)]);
+  if (id === asked) { ui.board = q || 'off'; ui.today = d; render(); }
 }
 function choose(r, k) { rival = { ...r, k }; if (!r.code) ui.cloudState = 'ask'; queue.push({ html: V.versus(s, k, r.at) }); if (!g) news(); }
 function become(k) { // เปลี่ยนไปใช้เซฟอื่นทั้งก้อน
@@ -444,6 +444,8 @@ const ACTS = {
   go(x) { next(); ACTS.open(x); }, // จากปุ่มในกล่องเลเวลอัป
   peek() { ui.peek = !ui.peek; A.play('tap'); },
   hire() { const r = E.hire(s); if (!r.ok) return fail(r); A.play('level'); ui.screen = ''; say(`${D.HELPER.name}เริ่มงานแล้ว`); chores(r); done(); },
+  guard(k) { const r = E.hireGuard(s, k); if (!r.ok) return fail(r); A.play('level'); toast(`${r.name}เริ่มเฝ้าสวนแล้ว`); done(); flush(); cloud(); }, // เซิร์ฟเวอร์ดูจากเซฟออนไลน์ ต้องส่งขึ้นไปทันที
+  police() { const r = E.hirePolice(s); if (!r.ok) return fail(r); A.play('level'); toast('ตำรวจเริ่มลาดตระเวนแล้ว'); done(); flush(); cloud(); },
   board() { ui.board = null; board(); },
   dice() { const any = (list) => list[Math.floor(Math.random() * list.length)]; const t = any(D.NAME_A) + any(D.NAME_B); ui.naming = t; const el = $('#fname'); if (el) el.value = t; ui.note = ''; A.play('tap'); },
   sky(k) { if (!P.SKIES[k] || k === ui.sky) return; ui.sky = k; ui.note = ''; A.play('tap'); shoot(); },
@@ -483,20 +485,28 @@ const ACTS = {
   async visit(pub) {
     if (modal) next(); // มาจากกล่องโดนแกล้ง
     ACTS.open('visit'); ui.visit = null; const id = ++asked; render();
-    const q = await C.visit(pub).catch(() => null), k = q && S.guest(q, time());
+    const [q, d] = await Promise.all([C.visit(pub).catch(() => null), C.today().catch(() => null)]), k = q && S.guest(q, time());
     if (id !== asked) return;
-    ui.visit = k ? { title: V.nameOf(q), s: k, pub } : 'off'; render();
+    ui.visit = k ? { title: V.nameOf(q), s: k, pub } : 'off';
+    if (d) ui.today = d;
+    if (k && d && ((d.done || []).includes(pub) || d.left === 0)) Object.assign(ui.visit, { sent: true, left: +d.left || 0, note: (d.done || []).includes(pub) ? 'วันนี้มาฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่' : `วันนี้ไปครบ ${D.PRANK.out} ฟาร์มแล้ว` }); // จดไว้ที่เซิร์ฟเวอร์ เปลี่ยนเครื่องก็จำได้
+    render();
   },
-  toy(k) { const v = ui.visit; if (!v || v.busy || v.sent || !D.PRANKS[k]) return; v.pick = k; v.note = ''; A.play('tap'); },
-  async prank() { // จ่ายเมื่อเซิร์ฟเวอร์รับแล้ว ส่งไม่สำเร็จไม่เสียเหรียญ
-    const v = ui.visit, k = v && v.pick, q = D.PRANKS[k];
+  toy(k) { const v = ui.visit; if (!v || v.busy || v.sent) return; v.pick = k; v.note = ''; A.play('tap'); },
+  async prank() { // จ่ายเมื่อเซิร์ฟเวอร์รับแล้ว ส่งไม่ถึงไม่เสียเหรียญ แต่โดนยามหรือตำรวจกันไว้ของที่ใช้ไปแล้วไม่ได้คืน
+    const v = ui.visit, k = v && v.pick, steal = k === 'steal', q = steal ? { name: D.STEAL.name, cost: 0 } : D.PRANKS[k];
     if (!q || !v.pub || v.busy || v.sent) return;
+    if (steal && !s.on.pet) return fail({ why: 'nopet' });
     if (s.coins < q.cost) return fail({ why: 'coins', need: q.cost });
-    v.busy = true; v.note = 'กำลังส่ง…'; A.play('tap'); render();
-    const a = await C.sendPrank(v.pub, k).catch(() => null), r = a && a.r;
-    v.busy = false; v.sent = !!r && !['name', 'storm'].includes(r);
-    v.note = !r ? 'ต่อเน็ตไม่ได้ ไม่เสียเหรียญ ลองใหม่อีกครั้ง' : { ok: `ส่ง${q.name}แล้ว วันนี้แกล้งได้อีก ${a.left} ฟาร์ม`, name: 'ตั้งชื่อฟาร์มในหน้าเพื่อนก่อน ถึงจะแกล้งได้', low: `ต้องเลเวล ${D.PRANK.lv} ขึ้นไป ถึงจะแกล้งได้`, young: `ฟาร์มนี้ยังไม่ถึงเลเวล ${D.PRANK.lv} แกล้งไม่ได้`, same: 'วันนี้แกล้งฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่', spent: `วันนี้แกล้งครบ ${D.PRANK.out} ฟาร์มแล้ว`, full: 'วันนี้ฟาร์มนี้โดนแกล้งครบแล้ว', storm: 'วันนี้ฟาร์มนี้โดนพายุไปแล้ว เลือกอย่างอื่น', self: 'นี่ฟาร์มของคุณเอง' }[r] || 'แกล้งฟาร์มนี้ไม่ได้แล้ว';
-    if (r === 'ok') { adopt(); s.coins = Math.max(0, s.coins - q.cost); keep(); E.prank(v.s, k, 'คุณ'); A.play('win1'); buzz(20); } else A.play('no');
+    v.busy = true; v.note = steal ? 'กำลังย่องเข้าไป…' : 'กำลังส่ง…'; A.play('tap'); render();
+    if (steal) { flush(); await cloud(); } // เซิร์ฟเวอร์ดูสัตว์เลี้ยงจากเซฟออนไลน์
+    const a = await C.sendPrank(v.pub, k).catch(() => null), r = a && a.r, c = a && D.CROPS[a.veg], went = ['ok', 'block', 'caught', 'miss'].includes(r);
+    v.busy = false; v.sent = !!r && !['name', 'storm', 'nopet', 'empty'].includes(r);
+    let paid = 0, got = 0;
+    if (went) { adopt(); s.coins = Math.max(0, s.coins - q.cost); if (r === 'caught') paid = E.payFine(s, a.fine); if (r === 'ok' && steal) got = E.loot(s, a.gain); keep(); }
+    v.note = !r ? `ต่อเน็ตไม่ได้ ${steal ? '' : 'ไม่เสียเหรียญ '}ลองใหม่อีกครั้ง` : { ok: steal && c ? `ขโมย${c.name}ได้ ${+a.n} ${c.unit} ขายได้ ${got.toLocaleString('en-US')} เหรียญ` : `ส่ง${q.name}แล้ว`, block: steal ? 'ยามไล่ออกมา ไม่ได้อะไรเลย' : `ยามไล่ออกมา ${q.name}ไม่ได้ผล`, caught: `ตำรวจจับได้ เสียค่าปรับ ${paid.toLocaleString('en-US')} เหรียญ`, miss: 'คว้าพลาด กลับมามือเปล่า', nopet: 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะขโมยผักได้', empty: 'ตะกร้าเขาว่าง ไม่มีผักให้ขโมย', name: 'ตั้งชื่อฟาร์มในหน้าเพื่อนก่อน ถึงจะแกล้งได้', low: `ต้องเลเวล ${D.PRANK.lv} ขึ้นไป ถึงจะแกล้งได้`, young: `ฟาร์มนี้ยังไม่ถึงเลเวล ${D.PRANK.lv} แกล้งไม่ได้`, same: 'วันนี้มาฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่', spent: `วันนี้ไปครบ ${D.PRANK.out} ฟาร์มแล้ว`, full: 'วันนี้ฟาร์มนี้โดนแกล้งครบแล้ว', storm: 'วันนี้ฟาร์มนี้โดนพายุไปแล้ว เลือกอย่างอื่น', self: 'นี่ฟาร์มของคุณเอง' }[r] || 'แกล้งฟาร์มนี้ไม่ได้แล้ว';
+    if (went) v.left = Math.max(0, Math.floor(+a.left) || 0);
+    if (r === 'ok') { if (!steal) E.prank(v.s, k, 'คุณ'); A.play('win1'); buzz(20); } else A.play('no');
     render();
   },
   skip() { s.tut = 99; keep(); },
@@ -540,7 +550,7 @@ const ACTS = {
     if (!k.ok) { ui.tip = k.why === 'nopet' ? WHY.nopet() : `ยังไม่มี${nm} สุ่มได้จาก${slot === 'pet' ? 'ไข่สัตว์เลี้ยง' : 'กล่องแต่งตัว'}`; A.play('no'); return; }
     ui.news.delete(slot + r);
     const st = E.statOf(slot, +r);
-    ui.tip = k.off ? `ถอด${nm}แล้ว${k.neck ? ' เครื่องประดับถอดตามด้วย' : ''}` : `${nm} ${D.STATS[st].name} +${E.powerOf(slot, +r, s.own[slot + r])}% ${D.STATS[st].does}`;
+    ui.tip = k.off ? `ถอด${nm}แล้ว${k.neck ? ' เครื่องประดับถอดตามด้วย' : ''}` : `${nm} ${D.STATS[st].name} +${E.powerOf(slot, +r, s.own[slot + r])}% ${D.STATS[st].does}${slot === 'pet' ? ` · ขโมยผัก ${E.stealPct(s)}%` : ''}`;
     A.play('wear'); keep();
   },
   wearnow() {
@@ -660,7 +670,7 @@ render();
 keep(1); flush(); // แปลงเซฟรุ่นเก่าเป็นแบบใหม่ และรู้ตั้งแต่แรกว่าเครื่องนี้บันทึกได้ไหม
 document.documentElement.classList.add('ready');
 // เพิ่งปิดไปไม่นานหรือเล่นครั้งแรก: เข้าเกมได้เลย ถามเวลาเว็บทีหลัง ถ้านาฬิกาเพี้ยนให้เลื่อนเวลาในเซฟตาม ผักจะได้ไม่โตพรวด
-if (!long) S.webSkew().then((k) => { if (k === null) return; sure = true; if (!k || asking) { if (vet()) { settle(); keep(1); render(); } return; } skew = k; s.at += k; if (s.rainUntil) s.rainUntil += k; if (s.helper) s.helper.until += k; keep(1); });
+if (!long) S.webSkew().then((k) => { if (k === null) return; sure = true; if (!k || asking) { if (vet()) { settle(); keep(1); render(); } return; } skew = k; s.at += k; if (s.rainUntil) s.rainUntil += k; if (s.helper) s.helper.until += k; if (s.guard) s.guard.until += k; if (s.police) s.police += k; keep(1); });
 
 setInterval(() => {
   if (document.hidden) return;

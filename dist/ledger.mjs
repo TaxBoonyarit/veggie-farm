@@ -19,9 +19,10 @@ const maxXp = (s) => sum(D.CROP_KEYS, (k) => (s.grown[k] || 0) * D.CROPS[k].xp) 
 
 // เหรียญมากที่สุดที่เป็นไปได้ตอนนี้ ติดลบแปลว่ามีของเกินกว่าเงินที่เคยหาได้
 export function maxCoins(s, now) {
-  let gain = D.START.coins + 100 + s.total.earned, spent = 0;
+  const days = Math.ceil(Math.max(0, now - s.born) / 864e5) + 2;
+  let gain = D.START.coins + 100 + s.total.earned + Math.min(s.loot, days * D.LOOT_DAY), spent = 0;
   for (let l = 2; l <= s.level; l++) gain += 20 + l * 15;
-  const drawn = Math.max(s.total.draws, pulls(s)), free = Math.ceil(Math.max(0, now - s.born) / 864e5) + 2;
+  const drawn = Math.max(s.total.draws, pulls(s)), free = days;
   const back = Math.max(0, ...gear(s).filter((g) => s.own[g.id] >= D.maxStar(g.slot)).map((g) => D.REFUND[g.r]));
   gain += (drawn - pulls(s)) * back;
   for (let i = 7; i <= s.plots.length; i++) spent += D.plotCost(i);
