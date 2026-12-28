@@ -104,6 +104,14 @@ def storm():  # เมฆดำ ฟ้าผ่า ลมหมุน
     return (f'<path d="M12 47L8 55M24 48L20 57M58 47L54 56M68 45L65 52" fill="none" stroke="#4FA8E0" stroke-width="3.4"/>'
             f'<path d="M16 41Q3 41 4 30Q5 20 16 20Q18 6 32 6Q43 5 48 14Q62 10 66 22Q75 24 73 33Q71 41 61 41Z" fill="#7F93B8" {w}/><path d="M15 25Q19 23 22 25M25 14Q29 10 35 11M52 19Q57 18 60 22" fill="none" stroke="#C3D0E6" stroke-width="2.6"/>'
             f'<path d="M42 30L29 47H37L32 60L49 41H41L47 30Z" fill="#FFD84D" {w}/><path d="M24 26L30 28M52 26L46 28" stroke="#26344F" stroke-width="2.400" fill="none"/><circle cx="28" cy="31" r="2" fill="#26344F"/><circle cx="52" cy="31" r="2" fill="#26344F"/>')
+def friends():  # เพื่อนชาวสวนสองคนยืนเคียงกัน
+    def kid(x, shirt, hat, hair):
+        w = 'stroke="#23110C" stroke-width="3"'
+        return (f'<g transform="translate({x} 0)"><path d="M4 94Q4 64 28 64Q52 64 52 94Z" fill="{shirt}" {w}/><path d="M10 40Q8 66 14 68H42Q48 66 46 40Z" fill="{hair}" {w}/><circle cx="28" cy="47" r="17" fill="#F6C79B" {w}/>'
+                f'<circle cx="22" cy="49" r="2.6" fill="#2A140D"/><circle cx="34" cy="49" r="2.6" fill="#2A140D"/><path d="M23 56Q28 61 33 56" fill="none" stroke="#6E1412" stroke-width="2.4"/><circle cx="17" cy="55" r="2.6" fill="#F58E7E"/><circle cx="39" cy="55" r="2.6" fill="#F58E7E"/>'
+                f'<path d="M-1 40Q12 33 14 24Q20 12 28 12Q36 12 42 24Q44 33 57 40Q28 48 -1 40Z" fill="{hat}" {w}/><path d="M13 29Q28 35 43 29" fill="none" stroke="#B0462E" stroke-width="4"/></g>')
+    return kid(42, '#7CC4F0', '#FFE07A', '#4A3A36') + kid(2, '#FF8A6B', '#F2C14E', '#6B4226')
+put('item-tfriend', '-2 4 104 96', friends())
 put('prank-locust', '0 0 78 54', locust())
 put('prank-drought', '0 0 74 68', drought())
 put('prank-storm', '0 0 78 62', storm())

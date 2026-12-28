@@ -49,7 +49,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const k in s.total) s.total[k] = 77;
   s.bugs = [{ k: 'locust', from: 'สวน ข' }];
   s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
-  s.set = { sound: false, buzz: false, music: false };
+  s.set = { sound: false, buzz: false, music: false }; s.met = true;
   return s;
 }
 test('ทุกฟิลด์ในเซฟอยู่ครบหลังบันทึก โหลด และย้ายเครื่อง', () => {
@@ -98,7 +98,7 @@ test('สุ่มใส่ค่าประหลาดลงทุกฟิ�
 // ---------- รหัสเซฟ ----------
 const oldSum = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
 const oldCode = (raw) => { const b = btoa(JSON.stringify(raw)); return 'VF1.' + oldSum(b) + '.' + b; };
-const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper', 'bugs']) delete a[k]; a.plots.forEach((p) => delete p.bug); return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
+const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper', 'bugs', 'met']) delete a[k]; a.plots.forEach((p) => delete p.bug); return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
 test('รหัส VF1 ของรุ่นแรกยังกู้ได้ กู้กี่ครั้งก็ได้ผลสุ่มเดิม แต่ปลอม VF1 ใส่ seed เองไม่ได้', () => {
   const c = oldCode(old()), a = fromCode(c, T0), b = fromCode(c, T0);
   assert.equal(a.level, 23);

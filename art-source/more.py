@@ -91,14 +91,6 @@ def melon(ripe=True):
     return o
 
 # ---------- ไอคอนเมนูเพิ่ม ----------
-def torder():
-    o = sh(rrect(16, 14, 68, 78, 9), '#D99A5B', BR, 2.500, '#B06F35', (40, 40), .92) + sh(rrect(24, 24, 52, 61, 4), '#FFFBEF', BR, 1.900, '#EFE3C4', (44, 44), .94)
-    o += sh('M36 20C36 15 41 14 43 12C44 5 56 5 57 12C59 14 64 15 64 20V26H36Z', '#C6D0D8', SL, 2.200, '#8997A3', (46, 14), .84) + P(ell(50, 12.500, 2.400), SL)
-    for y, c in ((42, '#6DBB3F'), (57, '#FF9D3C'), (72, '#F2503F')):
-        o += sh(ell(34, y, 5.400), c, BR, 1.500, None, None, 1, (.2, .6)) + P(lens3(43, y - 1.500, 52, y - 2.500, 61, y - .5, 70, y - 1.500, 2.200), '#8A6A4A')
-    k = 'M59.500 73L68 82.500L87 58'
-    return o + S(k, G, 13) + S(k, '#7CC94F', 7.600) + S('M61 72.500L68 80.300', '#C9F29A', 1.900)
-
 def tdress():
     k = 'M50 26V19.500C50 15.500 57 14.800 57 9.300C57 5.500 53.800 3.200 50.300 3.200C47 3.200 44.300 5 43.500 8'
     o = S(cl(k), SL, 6) + S(cl(k), '#C6D0D8', 2.600)
@@ -127,7 +119,7 @@ def tset():
     return sh(d, '#C6D0D8', SL, 5, '#8997A3', 1, (-3.400, -4.400), (.8, 2)) + sh(ell(50, 50, 13.500), '#FFFFFF', SL, 4.600, None, None, 1, (0, 0))
 
 NEWVEG = dict(chili=chili, corn=corn, eggplant=eggplant, melon=melon)
-NEWUI = dict(torder=torder, tdress=tdress, tup=tup, tset=tset)
+NEWUI = dict(tdress=tdress, tup=tup, tset=tset)
 
 if __name__ == '__main__':
     from draft import sheet

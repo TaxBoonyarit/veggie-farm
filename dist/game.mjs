@@ -93,7 +93,7 @@ function overHtml() {
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
   if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s.coins); } // ผักของเขาโตต่อให้เห็นด้วย
-  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'me' ? V.me(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
@@ -126,7 +126,7 @@ function render() {
 
 // ปุ่มย้อนกลับของมือถือปิดหน้าต่างที่เปิดอยู่ก่อน ไม่พาออกจากเกมทันที
 let step = !!(history.state && history.state.farm);
-addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) return; if (!modal && ui.screen === 'draw') ACTS.open('dress'); else if (!modal && (ui.screen === 'visit' || ui.screen === 'share')) ACTS.open('rank'); else ACTS.close(); render(); });
+addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) return; if (!modal && ui.screen === 'draw') ACTS.open('dress'); else if (!modal && ui.screen === 'visit') ACTS.open('rank'); else if (!modal && ui.screen === 'share') ACTS.open('me'); else ACTS.close(); render(); });
 
 // ---------- สอนเล่น ----------
 function tutorStep() {
@@ -258,8 +258,10 @@ let shots = 0;
 const shotFile = () => new File([ui.shot.blob], 'veggie-farm.png', { type: 'image/png' });
 const home = () => location.origin + location.pathname.replace(/index\.html$/, '');
 async function shoot() {
-  const id = ++shots, old = ui.shot, me = ui.board && ui.board.me, on = me && me.name;
+  const id = ++shots, old = ui.shot;
   ui.shot = null;
+  if (C.info() && !ui.board) { ui.board = await Promise.race([C.board().catch(() => null), new Promise((ok) => setTimeout(ok, 3000, null))]); if (id !== shots) { if (old && old.url) URL.revokeObjectURL(old.url); return; } } // ชื่อกับอันดับบนภาพ
+  const me = ui.board && ui.board.me, on = me && me.name;
   let shot = 'off';
   try {
     const canvas = document.createElement('canvas');
@@ -429,7 +431,8 @@ const ACTS = {
     if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = ''; ui.naming = null;
     A.play('tap');
-    if (x === 'rank') ACTS.board();
+    ui.peek = false;
+    if (x === 'rank') { ACTS.board(); if (!s.met && s.level >= D.PRANK.lv) { s.met = true; keep(); } }
     if (x === 'share') shoot();
   },
   close() {
@@ -438,6 +441,8 @@ const ACTS = {
     if (ui.phase === 'shake') return;
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
+  go(x) { next(); ACTS.open(x); }, // จากปุ่มในกล่องเลเวลอัป
+  peek() { ui.peek = !ui.peek; A.play('tap'); },
   hire() { const r = E.hire(s); if (!r.ok) return fail(r); A.play('level'); ui.screen = ''; say(`${D.HELPER.name}เริ่มงานแล้ว`); chores(r); done(); },
   board() { ui.board = null; board(); },
   dice() { const any = (list) => list[Math.floor(Math.random() * list.length)]; const t = any(D.NAME_A) + any(D.NAME_B); ui.naming = t; const el = $('#fname'); if (el) el.value = t; ui.note = ''; A.play('tap'); },
@@ -490,7 +495,7 @@ const ACTS = {
     v.busy = true; v.note = 'กำลังส่ง…'; A.play('tap'); render();
     const a = await C.sendPrank(v.pub, k).catch(() => null), r = a && a.r;
     v.busy = false; v.sent = !!r && !['name', 'storm'].includes(r);
-    v.note = !r ? 'ต่อเน็ตไม่ได้ ไม่เสียเหรียญ ลองใหม่อีกครั้ง' : { ok: `ส่ง${q.name}แล้ว วันนี้แกล้งได้อีก ${a.left} ฟาร์ม`, name: 'ตั้งชื่อฟาร์มในหน้าอันดับก่อน ถึงจะแกล้งได้', low: `ต้องเลเวล ${D.PRANK.lv} ขึ้นไป ถึงจะแกล้งได้`, young: `ฟาร์มนี้ยังไม่ถึงเลเวล ${D.PRANK.lv} แกล้งไม่ได้`, same: 'วันนี้แกล้งฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่', spent: `วันนี้แกล้งครบ ${D.PRANK.out} ฟาร์มแล้ว`, full: 'วันนี้ฟาร์มนี้โดนแกล้งครบแล้ว', storm: 'วันนี้ฟาร์มนี้โดนพายุไปแล้ว เลือกอย่างอื่น', self: 'นี่ฟาร์มของคุณเอง' }[r] || 'แกล้งฟาร์มนี้ไม่ได้แล้ว';
+    v.note = !r ? 'ต่อเน็ตไม่ได้ ไม่เสียเหรียญ ลองใหม่อีกครั้ง' : { ok: `ส่ง${q.name}แล้ว วันนี้แกล้งได้อีก ${a.left} ฟาร์ม`, name: 'ตั้งชื่อฟาร์มในหน้าเพื่อนก่อน ถึงจะแกล้งได้', low: `ต้องเลเวล ${D.PRANK.lv} ขึ้นไป ถึงจะแกล้งได้`, young: `ฟาร์มนี้ยังไม่ถึงเลเวล ${D.PRANK.lv} แกล้งไม่ได้`, same: 'วันนี้แกล้งฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่', spent: `วันนี้แกล้งครบ ${D.PRANK.out} ฟาร์มแล้ว`, full: 'วันนี้ฟาร์มนี้โดนแกล้งครบแล้ว', storm: 'วันนี้ฟาร์มนี้โดนพายุไปแล้ว เลือกอย่างอื่น', self: 'นี่ฟาร์มของคุณเอง' }[r] || 'แกล้งฟาร์มนี้ไม่ได้แล้ว';
     if (r === 'ok') { adopt(); s.coins = Math.max(0, s.coins - q.cost); keep(); E.prank(v.s, k, 'คุณ'); A.play('win1'); buzz(20); } else A.play('no');
     render();
   },
@@ -586,7 +591,7 @@ const ACTS = {
   },
   offline() { C.unlink(); ui.cloud = null; toast('เลิกใช้แล้ว เซฟทั้งสองที่ยังอยู่'); A.play('tap'); },
   async farmcode() {
-    try { await navigator.clipboard.writeText(ui.cloud.code); toast('คัดลอกแล้ว ไปวางในหน้าตั้งค่าของอีกเครื่อง'); } catch { toast('คัดลอกไม่ได้ กดค้างที่รหัสแทน'); }
+    try { await navigator.clipboard.writeText(ui.cloud.code); toast('คัดลอกแล้ว ไปวางในหน้าตั้งค่าของอีกเครื่อง'); } catch { ui.peek = true; toast('คัดลอกไม่ได้ กดค้างที่รหัสแทน'); }
     render();
   },
   mine() {
