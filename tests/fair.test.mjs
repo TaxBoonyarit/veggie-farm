@@ -110,7 +110,7 @@ test('ออฟไลน์ อ่านไม่ได้ หรือช้า
 });
 
 // ---------- คนสวน ----------
-const farm = () => { const s = Object.assign(start(), { level: 20, house: 4 }); s.plots = Array.from({ length: 24 }, (_, i) => ({ lv: 1 + (i % 4), k: null, done: 0, wet: i % 4 === 3, fed: false, x2: false })); for (const k of D.CROP_KEYS) s.seeds[k] = 200; s.plots.forEach((_, i) => E.plant(s, i, D.CROP_KEYS[i % 8])); return s; };
+const farm = () => { const s = Object.assign(start(), { level: 20, house: 4 }); s.plots = Array.from({ length: 24 }, (_, i) => ({ lv: 1 + (i % 4), k: null, done: 0, wet: i % 4 === 3, fed: false, x2: false, bug: null })); for (const k of D.CROP_KEYS) s.seeds[k] = 200; s.plots.forEach((_, i) => E.plant(s, i, D.CROP_KEYS[i % 8])); return s; };
 const flat = (s) => { const c = copy(s); for (const p of c.plots) p.done = Math.round(p.done); c.at = Math.round(c.at); return c; };
 test('คนสวน: หายไปทีเดียวหรือเปิดค้างไว้ทีละวินาที ได้งานเท่ากัน', () => {
   const a = farm(), b = copy(a); // ตัวสุ่มคงที่ ไม่ให้โชคมีผล

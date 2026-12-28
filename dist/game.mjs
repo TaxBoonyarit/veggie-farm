@@ -36,6 +36,7 @@ function greet(r) { // เล่าสิ่งที่เกิดระหว
   if (!g) news();
 }
 function chores(r, quietly) { // งานที่คนสวนเพิ่งทำ
+  if (r.bugs) { keep(1); if (!quietly) say(`${D.HELPER.name}ไล่แมลงให้ ${r.bugs} ตัว ได้ปุ๋ย ${r.bugs} ถุง`); }
   if (!r.picked.length) return;
   if (!quietly) {
     A.play('pick');
@@ -91,7 +92,7 @@ function overHtml() {
   if (x === 'dress') return V.dress(s, ui);
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
-  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit); } // ผักของเขาโตต่อให้เห็นด้วย
+  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s.coins); } // ผักของเขาโตต่อให้เห็นด้วย
   const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
@@ -157,6 +158,7 @@ function nudge() { const h = hint(); if (h === lastHint || ui.sayOn) return; las
 function hint() {
   if (s.tut < V.TUTOR.length && !ui.aim) return '';
   if (ui.aim) return D.ITEMS[ui.aim].does;
+  if (s.plots.some((p) => p.bug)) return 'มีแมลงกินผัก แตะที่แปลงเพื่อไล่';
   if (s.orders.some((o) => E.canSend(s, o))) return 'ผักครบแล้ว แตะลูกค้าด้านบนเพื่อส่งและรับเงิน';
   if (s.plots.some(E.isRipe)) return 'มีผักพร้อมเก็บ แตะหรือลากนิ้วผ่านได้เลย';
   if (s.plots.some((p) => p.k && !E.isWet(s, p))) return 'ดินแห้งโตช้าครึ่งหนึ่ง แตะเพื่อรดน้ำ';
@@ -238,6 +240,18 @@ async function cloud(hello) {
     else choose(r, k);
   }
   ui.cloud = C.info(); render();
+  if (r.state === 'ok' && !rival && C.info() && s.tut >= 5 && Date.now() - inboxAt > 300000) inbox();
+}
+let inboxAt = 0;
+async function inbox() { // ของแกล้งที่คนอื่นส่งมา ถามตอนเข้าเกมและทุก 5 นาที
+  inboxAt = Date.now();
+  const code = C.info().code, got = await C.pranks().catch(() => null), list = (Array.isArray(got) ? got : []).filter((w) => w && Object.hasOwn(D.PRANKS, w.kind));
+  if (!list.length || !C.info() || C.info().code !== code) return;
+  adopt();
+  for (const w of list) w.safe = E.prank(s, w.kind, V.nameOf(w)).safe;
+  queue.push({ html: V.pranked(list), sound: 'no' }); keep();
+  if (!g && ui.phase !== 'shake') news();
+  render();
 }
 // ภาพอวดฟาร์ม: วาดเสร็จก่อนค่อยให้กดแชร์ เพราะ Safari ยอมเปิดหน้าต่างแชร์เฉพาะทันทีที่แตะ
 let shots = 0;
@@ -303,6 +317,7 @@ const plotEl = (i) => $(`[data-plot="${i}"]`, farm);
 function intent(i) {
   const p = s.plots[i];
   if (!p) return 'open';
+  if (p.bug) return 'bug';
   if (ui.aim && p.k && (ui.aim === 'giant' || !E.isRipe(p))) return 'aim'; // แปลงที่ใช้ไอเทมไม่ได้ยังปลูกและเก็บได้ตามปกติ
   if (E.isRipe(p)) return 'pick';
   if (!p.k) return 'plant';
@@ -311,7 +326,7 @@ function intent(i) {
 function onPlot(kind, i, first) {
   const p = s.plots[i], el = plotEl(i);
   if (kind === 'pick') {
-    if (!p || !E.isRipe(p)) return;
+    if (!p || !E.isRipe(p) || p.bug) return;
     const r = E.harvest(s, i), wanted = s.orders.find((o) => o.need.some((q) => q.k === r.k && (s.basket[r.k] || 0) <= q.n));
     const now = performance.now();
     combo = now - comboAt < 900 ? combo + 1 : 0; comboAt = now;
@@ -322,6 +337,14 @@ function onPlot(kind, i, first) {
     if (r.lucky || r.back) say(`${r.lucky ? `โชคดี ได้${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}` : `ได้เมล็ด${D.CROPS[r.k].name}คืน 1 เมล็ด`}`, 1800);
     if (r.star) queue.push({ html: V.mastered(r.k, r.star), sound: 'win3' });
     levels(r.ups);
+    return done();
+  }
+  if (kind === 'bug') {
+    const r = E.catchBug(s, i);
+    if (!r.ok) return;
+    A.play('up'); buzz(12);
+    floatText(el, '<img src="art/item-fert.svg" alt="">', 'wet');
+    say(`จัดการ${D.PRANKS[r.k].name}จาก ${r.from} ได้ปุ๋ย 1 ถุง`, 2200);
     return done();
   }
   if (kind === 'plant') {
@@ -367,7 +390,7 @@ function slip(e, act) {
   hit = { t, x: e.clientX, y: e.clientY, what };
   return false;
 }
-const LIVE = ['pick', 'plant', 'water']; // ทำทันทีที่นิ้วแตะและลากต่อได้ ที่เหลือรอยกนิ้ว
+const LIVE = ['bug', 'pick', 'plant', 'water']; // ทำทันทีที่นิ้วแตะและลากต่อได้ ที่เหลือรอยกนิ้ว
 farm.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-plot]');
   if (!b || (e.button && e.pointerType === 'mouse')) return;
@@ -453,10 +476,23 @@ const ACTS = {
     try { await C.setName(null); await board(); } catch { ui.board = was; ui.note = 'ต่อเน็ตไม่ได้ ลองใหม่อีกครั้ง'; render(); }
   },
   async visit(pub) {
+    if (modal) next(); // มาจากกล่องโดนแกล้ง
     ACTS.open('visit'); ui.visit = null; const id = ++asked; render();
     const q = await C.visit(pub).catch(() => null), k = q && S.guest(q, time());
     if (id !== asked) return;
-    ui.visit = k ? { title: V.nameOf(q), s: k } : 'off'; render();
+    ui.visit = k ? { title: V.nameOf(q), s: k, pub } : 'off'; render();
+  },
+  toy(k) { const v = ui.visit; if (!v || v.busy || v.sent || !D.PRANKS[k]) return; v.pick = k; v.note = ''; A.play('tap'); },
+  async prank() { // จ่ายเมื่อเซิร์ฟเวอร์รับแล้ว ส่งไม่สำเร็จไม่เสียเหรียญ
+    const v = ui.visit, k = v && v.pick, q = D.PRANKS[k];
+    if (!q || !v.pub || v.busy || v.sent) return;
+    if (s.coins < q.cost) return fail({ why: 'coins', need: q.cost });
+    v.busy = true; v.note = 'กำลังส่ง…'; A.play('tap'); render();
+    const a = await C.sendPrank(v.pub, k).catch(() => null), r = a && a.r;
+    v.busy = false; v.sent = !!r && !['name', 'storm'].includes(r);
+    v.note = !r ? 'ต่อเน็ตไม่ได้ ไม่เสียเหรียญ ลองใหม่อีกครั้ง' : { ok: `ส่ง${q.name}แล้ว วันนี้แกล้งได้อีก ${a.left} ฟาร์ม`, name: 'ตั้งชื่อฟาร์มในหน้าอันดับก่อน ถึงจะแกล้งได้', low: `ต้องเลเวล ${D.PRANK.lv} ขึ้นไป ถึงจะแกล้งได้`, young: `ฟาร์มนี้ยังไม่ถึงเลเวล ${D.PRANK.lv} แกล้งไม่ได้`, same: 'วันนี้แกล้งฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่', spent: `วันนี้แกล้งครบ ${D.PRANK.out} ฟาร์มแล้ว`, full: 'วันนี้ฟาร์มนี้โดนแกล้งครบแล้ว', storm: 'วันนี้ฟาร์มนี้โดนพายุไปแล้ว เลือกอย่างอื่น', self: 'นี่ฟาร์มของคุณเอง' }[r] || 'แกล้งฟาร์มนี้ไม่ได้แล้ว';
+    if (r === 'ok') { adopt(); s.coins = Math.max(0, s.coins - q.cost); keep(); E.prank(v.s, k, 'คุณ'); A.play('win1'); buzz(20); } else A.play('no');
+    render();
   },
   skip() { s.tut = 99; keep(); },
   page() { ui.page = 1 - ui.page; A.play('tap'); },
@@ -627,6 +663,7 @@ setInterval(() => {
   if (!r) return;
   chores(r);
   if (r.ripe > 0) A.play('ripe');
+  if (s.bugs.length && E.landBugs(s)) keep(1);
   const help = E.rescue(s);
   if (help.ok) { say('ป้าแดงแบ่งเมล็ดผักบุ้งให้ 3 เมล็ด ลองใหม่อีกครั้งนะ'); keep(1); }
   tutorStep();

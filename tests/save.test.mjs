@@ -39,7 +39,7 @@ const plain = (o) => JSON.parse(JSON.stringify(o));
 function rich() { // เซฟช่วงท้ายเกมที่ทุกฟิลด์มีค่า
   const s = E.newState(T0, rng(5));
   Object.assign(s, { tut: 99, run: 9e5, born: T0 - 5, level: 23, xp: 40, coins: 5000, house: 4, sent: 2, gift: true, rainUntil: T0 + 9e5, freeDay: s.day });
-  s.plots = Array.from({ length: 24 }, (_, i) => { const k = D.CROP_KEYS[i % 8]; return { lv: 1 + (i % 4), k, done: D.CROPS[k].time * [1, 0.6, 0.3][i % 3], wet: true, fed: i % 2 === 0, x2: i % 3 === 0 }; });
+  s.plots = Array.from({ length: 24 }, (_, i) => { const k = D.CROP_KEYS[i % 8]; return { lv: 1 + (i % 4), k, done: D.CROPS[k].time * [1, 0.6, 0.3][i % 3], wet: true, fed: i % 2 === 0, x2: i % 3 === 0, bug: i === 5 ? { k: 'worm', from: 'สวน ก' } : null }; });
   for (const k of D.CROP_KEYS) { s.seeds[k] = 8; s.basket[k] = 14; s.grown[k] = 33; s.today[k] = 3; }
   for (const k of D.ITEM_KEYS) { s.items[k] = 5; s.bought[k] = 1; }
   s.orders = [1, 2, 3].map((id) => ({ ...E.makeOrder(s, rng(id)), id })); s.orderId = 9;
@@ -47,6 +47,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const slot of D.SLOT_KEYS) s.on[slot] = 5;
   for (const m in s.pity) { s.pity[m] = { a: 4, ss: 33 }; s.pulls[m] = 21; }
   for (const k in s.total) s.total[k] = 77;
+  s.bugs = [{ k: 'locust', from: 'สวน ข' }];
   s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
   s.set = { sound: false, buzz: false };
   return s;
@@ -97,7 +98,7 @@ test('สุ่มใส่ค่าประหลาดลงทุกฟิ�
 // ---------- รหัสเซฟ ----------
 const oldSum = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
 const oldCode = (raw) => { const b = btoa(JSON.stringify(raw)); return 'VF1.' + oldSum(b) + '.' + b; };
-const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper']) delete a[k]; return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
+const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper', 'bugs']) delete a[k]; a.plots.forEach((p) => delete p.bug); return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
 test('รหัส VF1 ของรุ่นแรกยังกู้ได้ กู้กี่ครั้งก็ได้ผลสุ่มเดิม แต่ปลอม VF1 ใส่ seed เองไม่ได้', () => {
   const c = oldCode(old()), a = fromCode(c, T0), b = fromCode(c, T0);
   assert.equal(a.level, 23);
@@ -126,7 +127,7 @@ test('เซฟดิบของรุ่น 0.1.0-0.1.1 เปิดได้�
   box.set(KEY, raw);
   const s = S.load(T0);
   assert.equal(S.trouble, '');
-  for (const k of ['coins', 'level', 'xp', 'plots', 'seeds', 'basket', 'grown', 'items', 'house', 'orders', 'own', 'on', 'pity', 'total', 'set']) assert.deepEqual(s[k], rich()[k], k);
+  for (const k of ['coins', 'level', 'xp', 'plots', 'seeds', 'basket', 'grown', 'items', 'house', 'orders', 'own', 'on', 'pity', 'total', 'set']) assert.deepEqual(s[k], k === 'plots' ? rich().plots.map((p) => ({ ...p, bug: null })) : rich()[k], k);
   assert.ok(S.save(s));
   assert.match(box.get(KEY), /^VF2\./);
   assert.equal(box.get(BROKEN), raw);
@@ -189,4 +190,16 @@ test('ที่เก็บเต็ม ถูกปิด หรือไม่
     assert.equal(S.load(T0), null); assert.equal(S.trouble, ''); assert.equal(S.save(rich()), false); assert.equal(S.lastAt(), 0); assert.equal(S.fresher(T0), null); S.wipe();
   }
   Object.defineProperty(globalThis, 'localStorage', keep);
+});
+
+test('แมลงอยู่ในเซฟ เซฟเก่าที่ไม่มีเปิดได้ ค่าเพี้ยนไม่พัง', () => {
+  const s = E.newState(T0, () => 0.3), a = { k: 'worm', from: 'สวน ก' };
+  s.plots[0].k = 'bung'; s.plots[0].bug = a; s.bugs = [a];
+  const b = S.fromCode(S.toCode(s), T0);
+  assert.deepEqual(b.plots[0].bug, a); assert.deepEqual(b.bugs, [a]);
+  const raw = JSON.parse(JSON.stringify(s)); delete raw.bugs; raw.plots.forEach((p) => delete p.bug);
+  const old = S.revive(raw, T0); assert.deepEqual(old.bugs, []); assert.equal(old.plots[0].bug, null);
+  const bad = S.revive({ ...raw, bugs: [1, null, {}, { k: 'storm', from: 'ก' }, { k: 'constructor' }, ...Array(50).fill({ k: 'worm', from: '<img src=x>'.repeat(9) })], plots: [{ lv: 1, k: null, bug: a }, { lv: 1, k: 'bung', bug: 'worm' }] }, T0);
+  assert.equal(bad.bugs.length, 18); assert.ok(bad.bugs.every((w) => w.k === 'worm' && w.from.length <= 20 && !w.from.includes('<')));
+  assert.equal(bad.plots[0].bug, null); assert.equal(bad.plots[1].bug, null);
 });

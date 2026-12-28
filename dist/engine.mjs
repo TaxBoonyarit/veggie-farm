@@ -5,14 +5,14 @@ const no = (why, more) => ({ ok: false, why, ...more });
 const yes = (more) => ({ ok: true, ...more });
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
 export const dayKey = (now) => { const d = new Date(now); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-const emptyPlot = (lv = 1) => ({ lv, k: null, done: 0, wet: lv === 4, fed: false, x2: false });
+const emptyPlot = (lv = 1) => ({ lv, k: null, done: 0, wet: lv === 4, fed: false, x2: false, bug: null }); // bug = { k, from } แมลงที่เพื่อนปล่อยมา
 
 export function newState(now, rnd = Math.random) {
   const s = {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true }
@@ -44,7 +44,7 @@ export function power(s) {
 export const isWet = (s, p) => p.wet || p.lv === 4;
 export function speedOf(s, p) {
   const learn = s.tut < 3 && isWet(s, p) ? 4 : 1; // รอบสอนเล่นโตเร็วเป็นพิเศษ แต่ต้องรดน้ำก่อน จะได้เห็นว่ารดแล้วต่างกัน
-  return (isWet(s, p) ? 1 : 0.5) * (1 + power(s).grow / 100) * (p.lv >= 2 ? 1.15 : 1) * learn;
+  return (isWet(s, p) ? 1 : 0.5) * (1 + power(s).grow / 100) * (p.lv >= 2 ? 1.15 : 1) * (p.bug ? D.PRANK.slow : 1) * learn;
 }
 export const isRipe = (p) => !!p.k && p.done >= D.CROPS[p.k].time;
 export const leftOf = (s, p) => (p.k ? Math.max(0, (D.CROPS[p.k].time - p.done) / speedOf(s, p)) : 0);
@@ -55,7 +55,7 @@ function grow(s, dt) {
 }
 // คืน ripe = แปลงที่เพิ่งโต, away = วินาทีที่ผ่านไป, picked = สิ่งที่คนสวนเก็บให้, ups = เลเวลที่ขึ้นจากงานคนสวน
 export function advance(s, now, rnd = Math.random) {
-  const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, job = { picked: [], ups: [], wage: 0 };
+  const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, job = { picked: [], ups: [], wage: 0, bugs: 0 };
   s.run += away; // เวลาในเกมสะสม ใช้เทียบกับเวลาเซิร์ฟเวอร์ตอนจัดอันดับ
   if (away && helperOn(s)) work(s, now, job, rnd);
   grow(s, Math.max(0, now - s.at) / 1000);
@@ -117,6 +117,7 @@ export function water(s, i) {
 export function harvest(s, i, rnd = Math.random) {
   const p = s.plots[i];
   if (!p || !isRipe(p)) return no('raw');
+  if (p.bug) return no('bug');
   const c = D.CROPS[p.k], k = p.k, pw = power(s);
   const lucky = rnd() * 100 < pw.luck;
   const back = rnd() * 100 < pw.seed;
@@ -133,6 +134,38 @@ export function harvest(s, i, rnd = Math.random) {
   s.coins += extra; s.total.earned += extra;
   Object.assign(p, emptyPlot(p.lv), { wet: p.lv === 4 || s.at < s.rainUntil });
   return yes({ k, n, lucky, back, extra, star, ups: gainXp(s, c.xp * (n > 1 ? n : 1)) });
+}
+// ---------- โดนเพื่อนแกล้ง ----------
+// แมลงรออยู่ใน s.bugs แล้วลงแปลงที่มีผักทีละแปลง ไม่มีผักก็รอไปก่อน คืนจำนวนที่ลงได้
+export function landBugs(s, rnd = Math.random) {
+  let n = 0;
+  while (s.bugs.length) {
+    const free = s.plots.filter((p) => p.k && !p.bug), young = free.filter((p) => !isRipe(p));
+    if (!free.length) break;
+    pick(young.length ? young : free, rnd).bug = s.bugs.shift();
+    n++;
+  }
+  return n;
+}
+export function prank(s, k, from, rnd = Math.random) {
+  const q = Object.hasOwn(D.PRANKS, k) && D.PRANKS[k];
+  if (!q) return no('none');
+  if (q.bugs) { for (let i = 0; i < q.bugs && s.bugs.length < 18; i++) s.bugs.push({ k, from }); landBugs(s, rnd); return yes(); }
+  if (k === 'drought') {
+    if (s.at < s.rainUntil) return yes({ safe: true }); // สปริงเกลอร์ที่เปิดอยู่กันภัยแล้งได้
+    s.plots.forEach((p) => { p.wet = p.lv === 4; });
+    return yes();
+  }
+  s.plots.forEach((p) => { if (p.k && !isRipe(p)) p.done *= 1 - q.back; p.wet = true; });
+  return yes();
+}
+export function catchBug(s, i) {
+  const p = s.plots[i];
+  if (!p || !p.bug) return no('none');
+  const bug = p.bug;
+  p.bug = null;
+  s.items.fert = (s.items.fert || 0) + 1;
+  return yes(bug);
 }
 export function openPlot(s) {
   const n = s.plots.length + 1;
@@ -373,7 +406,7 @@ export const wageOf = (k) => Math.max(1, Math.round((D.CROPS[k].sell - D.CROPS[k
 export function hire(s, rnd = Math.random) {
   if (s.level < D.HELPER.lv) return no('level');
   if (helperOn(s)) return no('hired');
-  const cap = helperCap(s), job = { picked: [], ups: [], wage: 0 };
+  const cap = helperCap(s), job = { picked: [], ups: [], wage: 0, bugs: 0 };
   s.helper = { until: s.at + D.HELPER.hours * 3600000, left: cap, cap, got: {}, paid: 0, owe: (s.helper && s.helper.owe) || 0 };
   tend(s, job, rnd);
   return yes(job);
@@ -386,6 +419,7 @@ function settle(s) {
 function tend(s, job, rnd) {
   const h = s.helper;
   s.plots.forEach((p, i) => {
+    if (catchBug(s, i).ok) job.bugs++;
     if (h.left > 0 && isRipe(p)) {
       const k = p.k, r = harvest(s, i, rnd);
       h.left--;

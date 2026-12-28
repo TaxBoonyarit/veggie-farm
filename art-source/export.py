@@ -76,6 +76,37 @@ for k, f in fx.STAT.items(): put(f'stat-{k}', '-1 -1 42 42', f())
 
 from items import drop
 put('ui-drop', '-10 -12 20 26', drop(0, 0, 1))
+
+def worm():  # หนอนตัวอ้วน ปล้องสลับสี หันหน้าไปทางขวา
+    ink, w = '#5A2A0C', 'stroke="#5A2A0C" stroke-width="3"'
+    seg = ''.join(f'<path d="M{x - 4} {y + 9}V{y + 13}M{x + 4} {y + 9}V{y + 13}" {w} fill="none"/><circle cx="{x}" cy="{y}" r="10" fill="{c}" {w}/><path d="M{x - 5} {y - 4}Q{x - 1} {y - 8} {x + 4} {y - 6}" fill="none" stroke="#FFF3BF" stroke-width="2.4"/>'
+                  for x, y, c in ((13, 38, '#FF9F45'), (25, 33, '#FFD45C'), (38, 34, '#FF9F45')))
+    return (seg + f'<path d="M50 16Q48 7 42 6M59 16Q62 7 68 7" fill="none" {w}/><circle cx="42" cy="6" r="3" fill="#E5533D" {w}/><circle cx="68" cy="7" r="3" fill="#E5533D" {w}/>'
+            f'<circle cx="55" cy="29" r="15" fill="#FFD45C" {w}/><path d="M45 23Q48 17 55 17" fill="none" stroke="#FFF3BF" stroke-width="2.6"/>'
+            f'<circle cx="51" cy="28" r="2.7" fill="{ink}"/><circle cx="62" cy="28" r="2.7" fill="{ink}"/><circle cx="52" cy="27" r="1" fill="#fff"/><circle cx="63" cy="27" r="1" fill="#fff"/>'
+            f'<path d="M52 34Q57 40 62 34Z" fill="#8E2F1C" stroke="{ink}" stroke-width="2"/><circle cx="46" cy="33" r="2.4" fill="#FF9F8A"/><circle cx="66" cy="33" r="2.2" fill="#FF9F8A"/>')
+put('prank-worm', '0 0 74 54', worm())
+
+def locust():  # ตั๊กแตนสีน้ำตาล ไม่กลืนกับใบผักหันขวา ขาหลังงอสูง
+    w = 'stroke="#5A2A0C" stroke-width="3"'
+    return (f'<path d="M24 38L13 49H6M40 40L38 50H44M50 39L52 50H58" fill="none" {w}/><path d="M8 30Q10 20 30 21L56 24Q62 34 54 40Q32 45 14 38Z" fill="#E8A24A" {w}/>'
+            f'<path d="M7 27Q24 12 48 24Q34 34 12 33Z" fill="#F8DCA0" {w}/><path d="M18 27Q30 22 42 25" fill="none" stroke="#A5601F" stroke-width="2"/>'
+            f'<path d="M36 37L23 14L12 44" fill="none" stroke="#5A2A0C" stroke-width="8"/><path d="M36 37L23 14" fill="none" stroke="#A5601F" stroke-width="3.6"/><path d="M23 14L12 44" fill="none" stroke="#D9822B" stroke-width="2.4"/>'
+            f'<path d="M58 17Q58 6 48 3M65 17Q68 7 75 6" fill="none" {w}/><ellipse cx="61" cy="27" rx="12.5" ry="13" fill="#E8A24A" {w}/><circle cx="58" cy="25" r="4.6" fill="#fff" stroke="#5A2A0C" stroke-width="2"/><circle cx="68" cy="25" r="4.2" fill="#fff" stroke="#5A2A0C" stroke-width="2"/>'
+            f'<circle cx="59" cy="26" r="2.1" fill="#5A2A0C"/><circle cx="68.500" cy="26" r="2.1" fill="#5A2A0C"/><path d="M59 34Q63 37 67 34" fill="none" stroke="#5A2A0C" stroke-width="2.2"/>')
+def drought():  # แดดจ้าเหนือดินแตกระแหง
+    w = 'stroke="#5A2A0C" stroke-width="3"'
+    rays = ''.join(f'<path d="M37 -3L41 6H33Z" transform="rotate({a} 37 22)" fill="#FFB12E" stroke="#5A2A0C" stroke-width="2"/>' for a in range(-105, 106, 35))
+    return (f'<g transform="translate(0 6)">{rays}<circle cx="37" cy="22" r="14" fill="#FFD84D" {w}/><circle cx="32" cy="21" r="2" fill="#5A2A0C"/><circle cx="42" cy="21" r="2" fill="#5A2A0C"/><path d="M28 16L34 18M46 16L40 18M32 29Q37 25 42 29" fill="none" stroke="#5A2A0C" stroke-width="2.2"/>'
+            f'<path d="M4 42Q37 32 70 42V52Q37 60 4 52Z" fill="#D9955A" {w}/><path d="M22 38L27 45L20 50L23 55M27 45L37 47L42 38M37 47L36 56M52 39L49 47L56 55M49 47L37 47" fill="none" stroke="#7A4218" stroke-width="2.2"/></g>')
+def storm():  # เมฆดำ ฟ้าผ่า ลมหมุน
+    w = 'stroke="#26344F" stroke-width="3"'
+    return (f'<path d="M12 47L8 55M24 48L20 57M58 47L54 56M68 45L65 52" fill="none" stroke="#4FA8E0" stroke-width="3.4"/>'
+            f'<path d="M16 41Q3 41 4 30Q5 20 16 20Q18 6 32 6Q43 5 48 14Q62 10 66 22Q75 24 73 33Q71 41 61 41Z" fill="#7F93B8" {w}/><path d="M15 25Q19 23 22 25M25 14Q29 10 35 11M52 19Q57 18 60 22" fill="none" stroke="#C3D0E6" stroke-width="2.6"/>'
+            f'<path d="M42 30L29 47H37L32 60L49 41H41L47 30Z" fill="#FFD84D" {w}/><path d="M24 26L30 28M52 26L46 28" stroke="#26344F" stroke-width="2.400" fill="none"/><circle cx="28" cy="31" r="2" fill="#26344F"/><circle cx="52" cy="31" r="2" fill="#26344F"/>')
+put('prank-locust', '0 0 78 54', locust())
+put('prank-drought', '0 0 74 68', drought())
+put('prank-storm', '0 0 78 62', storm())
 put('ui-star', '-10 -10 20 20', __import__('ink').P(star4(0, 0, 9), '#FFFFFF', 'stroke="#6B3E06" stroke-width="1.2"'))
 # คนสวนรายวันและสมุดนับผัก (อยู่ท้ายสุด เลข id ในไฟล์ก่อนหน้าจะได้ไม่ขยับ)
 put('helper', FB, H.helper()); put('face-h', '20 8 120 124', H.portrait())

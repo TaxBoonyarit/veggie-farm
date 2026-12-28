@@ -411,6 +411,12 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .facts{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;padding:7px 10px;border-bottom:2px solid var(--line);background:#fff3c4;font-size:var(--t14)}
 .yard{display:grid;--pw:calc(var(--u)*114);grid-template-columns:repeat(3,var(--pw));grid-auto-rows:calc(var(--pw)*.875);gap:calc(var(--u)*8);justify-content:center;padding-top:10px}.yard.many{--pw:calc(var(--u)*85);grid-template-columns:repeat(4,var(--pw))}
 .yard .plot{touch-action:pan-y}.yard .tag.idle,.yard .drop{display:none}.yard.many .tag{padding:1px 5px 0;font-size:var(--t12)}
+.bug{position:absolute;left:0;bottom:23%;width:48%;animation:crawl 1.3s ease-in-out infinite}
+@keyframes crawl{50%{transform:translateX(7%) scaleX(.9)}}
+.prank{flex:none;padding:8px 12px calc(12px + env(safe-area-inset-bottom));border-top:3px solid var(--line);background:#2f7a3e;color:#fff;text-align:center}.prank p{margin:0 0 7px;font-size:var(--t14);font-weight:700}.prank .btn{color:var(--ink)}
+.toys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.toys button{min-width:0;display:flex;flex-direction:column;align-items:center;padding:6px 2px 4px;border:2.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-size:var(--t14);line-height:1.4}.toys img{height:calc(var(--u)*36);max-width:88%}.toys .on{background:#fff3c4;box-shadow:inset 0 0 0 2.5px var(--gold)}.toys .coin img{height:calc(var(--u)*16)}
+.shop .sec{margin:16px 2px 0;color:var(--ink)}.shop .sec + .note{margin:0 2px 8px;text-align:left}.toyrow{display:flex;gap:4px;margin-right:10px}.toyrow img{height:26px}
+.hits{list-style:none;margin:10px 0 14px;padding:0;max-height:46dvh;overflow-y:auto}.hits li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:2px solid #e4e0cf;text-align:left}.hits li:first-child{border-top:0}.hits li>img{flex:none;width:calc(var(--u)*46)}.hits li>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}.hits small{display:block;font-size:var(--t13)}.hits .btn{flex:none;padding-left:12px;padding-right:12px}
 .visit .blank{color:var(--ink)}
 .set h2{margin-top:12px}.set h2 + p{margin-top:3px}.set p{line-height:1.5}
 .set label{display:block;margin-top:13px}

@@ -32,3 +32,9 @@ test('เป้าถัดไปบอกถูกทุกตำแหน่�
   assert.deepEqual([0, 2999, 3000, 20000, 899999, 9e9].map(D.tierOf), [0, 0, 1, 2, 4, 5]);
   assert.equal(timeLeft(226800), 'เหลือ 2 วัน 15 ชม.'); assert.equal(timeLeft(3600), 'เหลือ 1 ชั่วโมง'.replace('ชั่วโมง', 'ชม.'));
 });
+
+test('กติกาของแกล้งในฐานข้อมูลตรงกับเกม', () => {
+  const [, ...got] = [...sql.matchAll(/function farm\.prank_rule\(\)[^$]*\$\$ select (\d+), (\d+), (\d+), (\d+) \$\$/g)].at(-1);
+  assert.deepEqual(got.map(Number), [D.PRANK.lv, D.PRANK.out, D.PRANK.in, D.PRANK.storms]);
+  for (const k of Object.keys(D.PRANKS)) assert.ok(sql.includes(`'${k}'`), k);
+});

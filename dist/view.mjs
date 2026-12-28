@@ -71,9 +71,9 @@ export function plotView(s, i) {
   const c = D.CROPS[p.k], st = E.stageOf(p), ripe = st === 3;
   const tag = ripe ? '<span class="tag ripe">เก็บได้</span>' : `<span class="tag">${clock(E.leftOf(s, p))}</span>`;
   return {
-    cls: ripe ? 'ripe' : wet ? 'grow' : 'grow thirsty',
-    html: `${soil}${img(st === 1 ? 'veg-sprout' : `veg-${p.k}-${st}`, 'veg')}${!ripe && !wet ? img('ui-drop', 'drop') : ''}${p.x2 ? '<span class="x2">x2</span>' : ''}${p.fed && !ripe ? img('item-fert', 'fed') : ''}${tag}`,
-    label: `แปลง ${i + 1} ${c.name} ${ripe ? 'เก็บได้' : 'อีก ' + clock(E.leftOf(s, p), true) + (wet ? '' : ' ดินแห้ง')}`
+    cls: (p.bug ? 'buggy ' : '') + (ripe ? 'ripe' : wet ? 'grow' : 'grow thirsty'),
+    html: `${soil}${img(st === 1 ? 'veg-sprout' : `veg-${p.k}-${st}`, 'veg')}${!ripe && !wet ? img('ui-drop', 'drop') : ''}${p.x2 ? '<span class="x2">x2</span>' : ''}${p.fed && !ripe ? img('item-fert', 'fed') : ''}${p.bug ? img('prank-' + p.bug.k, 'bug') : ''}${tag}`,
+    label: `แปลง ${i + 1} ${c.name} ${ripe ? 'เก็บได้' : 'อีก ' + clock(E.leftOf(s, p), true) + (wet ? '' : ' ดินแห้ง')}${p.bug ? ' มี' + D.PRANKS[p.bug.k].name : ''}`
   };
 }
 // โชว์เฉพาะแปลงที่มีกับช่องเปิดแปลงถัดไป 1 ช่อง แปลงจะได้ใหญ่เต็มจอ
@@ -137,7 +137,7 @@ export function shop(s, ui) {
     body = D.ITEM_KEYS.map((k) => {
       const it = D.ITEMS[k], left = it.daily ? it.daily - (s.bought[k] || 0) : 1;
       return `<div class="card row r-${it.rank}"><span class="pic">${it.rank === 'A' || it.rank === 'S' ? aura(it.rank, '', true) : ''}${img('item-' + k)}${img('rank-' + it.rank, 'rk')}</span><div class="info"><h2>${it.name}</h2><p>${it.does}</p><p>มี ${s.items[k] || 0}${it.daily ? ` · วันนี้ซื้อได้อีก ${left}` : ''}</p></div>${btn('item:' + k, `<span>ซื้อ</span>${coin(it.cost)}`, 'gold tall', left < 1 ? 'disabled' : s.coins < it.cost ? 'data-poor' : '')}</div>`;
-    }).join('');
+    }).join('') + (s.level >= D.PRANK.lv ? `<h2 class="sec">ของแกล้งเพื่อน</h2><p class="note">ซื้อตอนเข้าดูฟาร์มเขา</p>${btn('open:rank', `<span class="toyrow">${Object.keys(D.PRANKS).map((k) => img('prank-' + k)).join('')}</span><span>เลือกฟาร์มในอันดับ</span>`, 'white wide')}` : '');
   }
   return `<section class="screen shop" aria-label="ร้านค้า">${head(s, 'ร้านค้า')}<div class="awn">${img('scene-awning')}</div>${tabs([['seed', 'เมล็ด'], ['sell', 'ขายผัก', '', D.CROP_KEYS.reduce((a, k) => a + E.spare(s, k), 0)], ['item', 'ไอเทม']], tab)}<div class="scroll">${body}</div></section>`;
 }
@@ -290,19 +290,22 @@ function weekly(ui) { // ui.board: null = กำลังโหลด, 'off' = �
 ${next ? `<span class="bar"><span style="width:${Math.min(100, ((score - D.TIERS[t].from) / (next.from - D.TIERS[t].from)) * 100)}%"></span></span><p>อีก ${n(next.from - score)} เหรียญ เลื่อนเป็นระดับ${next.name}</p>` : '<p>ถึงระดับสูงสุดของสัปดาห์แล้ว</p>'}</div>`;
   const form = !joined || ui.naming != null;
   return `<div class="race"><span>หาเงินได้มากสุดชนะ</span>${q.left > 0 ? `<b>${timeLeft(q.left)}</b>` : ''}</div>${top.length ? podium(top) : joined ? '' : '<p>สัปดาห์นี้ยังไม่มีใครขึ้นอันดับ เริ่มก่อนได้ที่ 1 ก่อน</p>'}${mine}${form
-    ? `<div class="namer"><label for="fname">ชื่อฟาร์ม</label><div><input id="fname" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(ui.naming || '')}">${btn('dice', 'สุ่ม', 'white')}</div><p>คนอื่นเห็นชื่อ เลเวล เงินที่หาได้ ชุดที่ใส่ และเข้ามาดูฟาร์มได้ อย่าใช้ชื่อจริง${ui.cloud ? '' : '<br>เข้าร่วมแล้วจะเปิดเซฟออนไลน์ให้ด้วย'}</p></div>${joined ? `<div class="pair">${btn('unname', 'ยกเลิก', 'white')}${btn('join', 'ใช้ชื่อนี้', 'gold')}</div>` : btn('join', 'เข้าร่วมอันดับ', 'gold wide')}` : ''}<p class="msg" role="status">${esc(ui.note || '')}</p>${top.length > 3 ? `<ol class="board">${top.slice(3).map(row).join('')}</ol>` : ''}${past.champ ? `<p class="past">${CUP} แชมป์สัปดาห์ก่อน <b>${esc(nameOf(past.champ))}</b> ${n(past.champ.score)} เหรียญ${past.mine ? `<br>คุณได้อันดับ ${n(past.mine)} จาก ${n(past.count)}` : ''}</p>` : ''}
+    ? `<div class="namer"><label for="fname">ชื่อฟาร์ม</label><div><input id="fname" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(ui.naming || '')}">${btn('dice', 'สุ่ม', 'white')}</div><p>คนอื่นเห็นชื่อ เลเวล เงินที่หาได้ ชุดที่ใส่ เข้ามาดูฟาร์มและส่งของมาแกล้งได้ อย่าใช้ชื่อจริง${ui.cloud ? '' : '<br>เข้าร่วมแล้วจะเปิดเซฟออนไลน์ให้ด้วย'}</p></div>${joined ? `<div class="pair">${btn('unname', 'ยกเลิก', 'white')}${btn('join', 'ใช้ชื่อนี้', 'gold')}</div>` : btn('join', 'เข้าร่วมอันดับ', 'gold wide')}` : ''}<p class="msg" role="status">${esc(ui.note || '')}</p>${top.length > 3 ? `<ol class="board">${top.slice(3).map(row).join('')}</ol>` : ''}${past.champ ? `<p class="past">${CUP} แชมป์สัปดาห์ก่อน <b>${esc(nameOf(past.champ))}</b> ${n(past.champ.score)} เหรียญ${past.mine ? `<br>คุณได้อันดับ ${n(past.mine)} จาก ${n(past.count)}` : ''}</p>` : ''}
 <p class="note">จบสัปดาห์ 3 อันดับแรกได้เหรียญรางวัลติดชื่อ เมื่อมีคนแข่งอย่างน้อย 3 ฟาร์ม</p>${form ? '' : `<div class="pair">${btn('leave', 'ออกจากอันดับ', 'white')}${btn('rename', 'เปลี่ยนชื่อ', 'white')}</div>`}`;
 }
 // ฟาร์มของคนอื่น: ดูอย่างเดียว ไม่มีปุ่มในฟาร์ม / v: null = กำลังโหลด, 'off' = เปิดไม่ได้, ไม่งั้น { title, s }
-export function visit(v) {
+export function visit(v, coins = 0) {
   const top = (t) => head({ coins: 0 }, esc(t), 'light').replace(/<div class="pill money">.*?<\/div>/, '<span></span>').replace('aria-label="กลับฟาร์ม"', 'aria-label="กลับไปอันดับ"').replace('data-act="close"', 'data-act="open:rank"');
   if (!v || v === 'off') return `<section class="screen visit" aria-label="ดูฟาร์ม">${top('ดูฟาร์ม')}<div class="blank"><p>${v ? 'เปิดฟาร์มนี้ไม่ได้<br>อาจปิดไม่ให้เข้าชมแล้ว หรือเน็ตหลุด' : 'กำลังเดินไปที่ฟาร์ม…'}</p></div></section>`;
   const s = v.s;
   return `<section class="screen visit" aria-label="ฟาร์ม ${esc(v.title)}">${top(v.title)}
 <div class="strip"><div class="sky">${img('scene-farm', 'bg')}</div><span class="hero"><span class="one">${aura(heroAura(s))}${farmer(s.on)}</span>${s.on.pet ? `<span class="one">${aura(petAura(s))}${pet(s.on.pet, s.on.neck)}</span>` : ''}</span><span class="home">${img('house-' + s.house, '', D.HOUSES[s.house - 1].name)}</span></div>
 <div class="facts"><span>เลเวล <b>${n(s.level)}</b></span><span>เก็บผัก <b>${n(s.total.harvest)}</b></span><span>ส่งออเดอร์ <b>${n(s.total.orders)}</b></span></div>
-<div class="scroll"><div class="yard ${s.plots.length > 12 ? 'many' : ''}">${s.plots.map((_, i) => { const p = plotView(s, i); return `<div class="plot ${p.cls}" role="img" aria-label="${p.label}">${p.html}</div>`; }).join('')}</div></div></section>`;
+<div class="scroll"><div class="yard ${s.plots.length > 12 ? 'many' : ''}">${s.plots.map((_, i) => { const p = plotView(s, i); return `<div class="plot ${p.cls}" role="img" aria-label="${p.label}">${p.html}</div>`; }).join('')}</div></div>
+<div class="prank"><p role="status">${esc(v.note || 'ซื้อของไปแกล้ง วันนี้ใส่ฟาร์มนี้ได้ 1 ครั้ง')}</p>${v.sent ? btn('open:rank', 'กลับไปอันดับ', 'white wide') : `<div class="toys">${Object.entries(D.PRANKS).map(([k, q]) => `<button type="button" data-act="toy:${k}" class="${v.pick === k ? 'on' : ''}" aria-pressed="${v.pick === k}" aria-label="${q.name} ${q.cost} เหรียญ ${q.does}">${img('prank-' + k)}<b>${q.name}</b>${coin(q.cost)}</button>`).join('')}</div>${v.pick ? `<p>${D.PRANKS[v.pick].does}</p>${btn('prank', `<span>ส่ง${D.PRANKS[v.pick].name}</span>${coin(D.PRANKS[v.pick].cost)}`, 'gold wide', v.busy ? 'disabled' : coins < D.PRANKS[v.pick].cost ? 'data-poor' : '')}` : ''}`}</div></section>`;
 }
+// list = [{ title, pub, kind, safe }]
+export const pranked = (list) => `<section class="modal" role="dialog" aria-label="โดนเพื่อนแกล้ง"><h1>โดนแกล้ง ${n(list.length)} ครั้ง</h1><ul class="hits">${list.map((w) => `<li>${img('prank-' + w.kind)}<span><b>${esc(nameOf(w))}</b><small>ส่ง${D.PRANKS[w.kind].name}มา ${w.safe ? 'แต่สปริงเกลอร์กันไว้ได้' : D.PRANKS[w.kind].hit}</small></span>${PUB.test(w.pub) ? btn('visit:' + w.pub, 'เอาคืน', 'white') : ''}</li>`).join('')}</ul>${btn('close', 'ไปดูสวน', 'gold wide')}</section>`;
 export function rank(s, ui) {
   const next = D.CROPS[D.CROP_KEYS.find((k) => D.CROPS[k].lv > s.level)], need = D.xpNeed(s.level);
   return `<section class="sheet rank" aria-label="ฟาร์มของฉัน"><header><h1>ฟาร์มของฉัน <small>เลเวล ${s.level}</small></h1>${X}</header>

@@ -371,3 +371,45 @@ test('นับผักที่เก็บวันนี้แยกจา�
   E.advance(s, s.at + 86400e3);
   assert.deepEqual([s.today.bung, s.grown.bung], [undefined, 1]);
 });
+
+test('แมลงทำให้โตช้า ต้องไล่ก่อนเก็บ ไล่แล้วได้ปุ๋ย', () => {
+  const s = E.newState(T0, () => 0.3);
+  s.tut = 99; s.items = {};
+  E.prank(s, 'locust', 'สวน ก');
+  assert.equal(s.bugs.length, 3, 'ยังไม่มีผัก แมลงรอไปก่อน');
+  E.plant(s, 0, 'bung'); E.water(s, 0);
+  const fast = E.speedOf(s, s.plots[0]);
+  assert.equal(E.landBugs(s, () => 0), 1, 'แปลงละตัว');
+  assert.equal(E.speedOf(s, s.plots[0]), fast * D.PRANK.slow);
+  s.plots[0].done = D.CROPS.bung.time;
+  assert.equal(E.harvest(s, 0).why, 'bug');
+  assert.deepEqual(E.catchBug(s, 0), { ok: true, k: 'locust', from: 'สวน ก' });
+  assert.equal(E.catchBug(s, 0).ok, false, 'ไล่ซ้ำไม่ได้ปุ๋ยเพิ่ม');
+  assert.equal(s.items.fert, 1);
+  assert.ok(E.harvest(s, 0).ok);
+});
+test('ภัยแล้งทำดินแห้ง ระบบน้ำหยดและสปริงเกลอร์กันได้ พายุดันผักถอย แต่ไม่แตะผักที่โตแล้ว', () => {
+  const s = E.newState(T0, () => 0.3);
+  s.tut = 99; s.seeds.bung = 6; s.plots[1].lv = 4;
+  for (const i of [0, 1, 2]) { E.plant(s, i, 'bung'); E.water(s, i); }
+  s.rainUntil = T0 + 1e6;
+  assert.equal(E.prank(s, 'drought', 'ก').safe, true); assert.ok(s.plots[0].wet);
+  s.rainUntil = 0;
+  E.prank(s, 'drought', 'ก');
+  assert.deepEqual([0, 1].map((i) => E.isWet(s, s.plots[i])), [false, true]);
+  s.plots[0].done = 20; s.plots[2].done = 30;
+  E.prank(s, 'storm', 'ก');
+  assert.deepEqual([0, 2].map((i) => s.plots[i].done), [15, 30]);
+  assert.ok(s.plots[0].wet, 'พายุมาพร้อมฝน');
+  assert.equal(E.prank(s, 'constructor', 'ก').ok, false);
+});
+test('ของแกล้งแพงกว่าปุ๋ยที่คนโดนได้ ส่งให้กันเองไม่กำไร', () => {
+  for (const q of Object.values(D.PRANKS)) assert.ok(q.cost > (q.bugs || 0) * D.ITEMS.fert.cost);
+});
+test('คนสวนไล่แมลงให้และเก็บผักต่อได้', () => {
+  const s = E.newState(T0, () => 0.3);
+  Object.assign(s, { tut: 99, level: 5, items: {} });
+  E.plant(s, 0, 'bung'); E.prank(s, 'worm', 'สวน ก'); s.plots[0].done = D.CROPS.bung.time;
+  const r = E.hire(s, () => 0.99);
+  assert.equal(r.bugs, 1); assert.equal(r.picked.length, 1); assert.equal(s.items.fert, 1);
+});

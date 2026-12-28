@@ -9,6 +9,9 @@ const int = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, M
 const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 const counts = (o, keys, hi = 1e6) => Object.fromEntries(keys.map((k) => [k, int(o && o[k], 0, hi, 0)]).filter(([, n]) => n));
 
+// แมลงจากฟาร์มอื่น ชื่อมาจากเครื่องคนอื่น รับเฉพาะตัวอักษรที่ตั้งชื่อฟาร์มได้
+const bug = (q) => (q && has(D.PRANKS, q.k) && D.PRANKS[q.k].bugs ? { k: q.k, from: (typeof q.from === 'string' ? q.from : '').replace(/[^A-Za-z0-9\u0E00-\u0E7F ]/g, '').slice(0, 20) } : null);
+
 // อ่านเซฟแบบไม่ไว้ใจ: ค่าที่หายหรือเพี้ยนจะกลับเป็นค่าเริ่มต้น ไม่ทำให้เกมพัง
 export function revive(raw, now, rnd) {
   const s = newState(now, rnd);
@@ -25,9 +28,9 @@ export function revive(raw, now, rnd) {
   if (Array.isArray(raw.plots) && raw.plots.length) {
     s.plots = raw.plots.slice(0, D.HOUSES.at(-1).plots).map((p) => {
       const lv = int(p && p.lv, 1, 4, 1), k = p && has(D.CROPS, p.k) ? p.k : null;
-      return { lv, k, done: k ? num(p.done, 0, D.CROPS[k].time, 0) : 0, wet: lv === 4 || !!(p && p.wet), fed: !!(k && p.fed), x2: !!(k && p.x2) };
+      return { lv, k, done: k ? num(p.done, 0, D.CROPS[k].time, 0) : 0, wet: lv === 4 || !!(p && p.wet), fed: !!(k && p.fed), x2: !!(k && p.x2), bug: k ? bug(p.bug) : null };
     });
-    while (s.plots.length < D.START.plots) s.plots.push({ lv: 1, k: null, done: 0, wet: false, fed: false, x2: false });
+    while (s.plots.length < D.START.plots) s.plots.push({ lv: 1, k: null, done: 0, wet: false, fed: false, x2: false, bug: null });
   }
   s.house = Math.max(int(raw.house, 1, D.HOUSES.length, 1), D.HOUSES.findIndex((h) => h.plots >= s.plots.length) + 1); // แปลงที่มีอยู่แล้วต้องเข้าถึงได้ครบ
   s.seeds = counts(raw.seeds, D.CROP_KEYS);
@@ -38,6 +41,7 @@ export function revive(raw, now, rnd) {
     const cap = int(raw.helper.cap, 0, D.HOUSES.at(-1).plots * D.HELPER.rounds, 0);
     s.helper = { until: int(raw.helper.until, 0, now + D.HELPER.hours * 3600000, 0), left: int(raw.helper.left, 0, cap, 0), cap, got: counts(raw.helper.got, D.CROP_KEYS, 1e9), paid: Number.isFinite(raw.helper.paid) ? int(raw.helper.paid, 0, 1e9, 0) : null, owe: int(raw.helper.owe, 0, 1e7, 0) }; // paid null = จ้างแบบจ่ายล่วงหน้าไว้ก่อน 0.7.1 ไม่หักซ้ำ
   }
+  s.bugs = (Array.isArray(raw.bugs) ? raw.bugs : []).map(bug).filter(Boolean).slice(0, 18);
   s.items = counts(raw.items, D.ITEM_KEYS);
   s.bought = counts(raw.bought, D.ITEM_KEYS);
   if (Array.isArray(raw.orders)) {
