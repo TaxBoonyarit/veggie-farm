@@ -3,7 +3,7 @@ import * as D from './data.mjs';
 import { newState, makeOrder } from './engine.mjs';
 
 export const KEY = 'veggie-farm:save';
-const BAK = KEY + ':bak', BROKEN = KEY + ':broken';
+const BAK = KEY + ':bak', BROKEN = KEY + ':broken', SIDE = KEY + ':side';
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // กันชื่ออย่าง constructor ที่มีอยู่ในทุก object
 const int = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.floor(+v))) : d);
 const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
@@ -46,6 +46,9 @@ export function revive(raw, now, rnd) {
   s.guard = g && typeof g === 'object' ? { k: int(g.k, 0, D.GUARDS.length - 1, 0), until: int(g.until, 0, day, 0) } : null;
   s.police = int(raw.police, 0, day, 0);
   s.loot = int(raw.loot, 0, 1e9, 0);
+  s.pals = counts(raw.pals, Object.keys(D.PEOPLE));
+  s.boss = typeof raw.boss === 'string' ? raw.boss.slice(0, 12) : '';
+  s.swapDay = typeof raw.swapDay === 'string' ? raw.swapDay.slice(0, 12) : '';
   s.met = raw.met === true; // เคยเปิดหน้าเพื่อนแล้ว
   s.items = counts(raw.items, D.ITEM_KEYS);
   s.bought = counts(raw.bought, D.ITEM_KEYS);
@@ -69,6 +72,9 @@ export function revive(raw, now, rnd) {
   for (const k in s.total) s.total[k] = int(raw.total && raw.total[k], 0, 1e12, 0);
   s.set = { sound: !(raw.set && raw.set.sound === false), buzz: !(raw.set && raw.set.buzz === false) };
   s.set.music = raw.set && typeof raw.set.music === 'boolean' ? raw.set.music : s.set.sound; // คนที่ปิดเสียงไว้ก่อนมีเพลง ไม่ให้เพลงดังขึ้นมาเอง
+  // ช่องที่เกมรุ่นใหม่กว่าเพิ่มไว้และรุ่นนี้ไม่รู้จัก: พกต่อไปเฉย ๆ ไม่ทิ้ง ของของคนเล่นจะไม่หายเวลาเปิดสองรุ่นสลับกัน
+  const more = Object.keys(raw).filter((k) => /^[a-z]{2,12}$/.test(k) && !(k in s)).slice(0, 12);
+  if (more.length && JSON.stringify(more.map((k) => raw[k])).length <= 3000) for (const k of more) s[k] = raw[k];
   return s;
 }
 
@@ -98,7 +104,7 @@ export function fromCode(code, now) { // ทิ้งช่องว่าง �
   try {
     const j = decodeURIComponent(escape(atob(b))), raw = JSON.parse(j);
     if (tag === 'VF1' ? sum(b) !== h || raw.seed !== undefined : sign(j) !== h) return null; // VF1 = รหัสของรุ่น 0.1.0-0.1.1 ซึ่งยังไม่มี seed
-    return revive(raw, now);
+    return revive(mend(raw), now);
   } catch { return null; }
 }
 
@@ -110,7 +116,14 @@ function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อ
   const m = /^VF2\.(\w+)\.([^]*)$/.exec(t), j = m ? m[2] : t;
   try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
 }
-const safely = (raw, now) => { try { return revive(raw, now); } catch { return null; } };
+// เกม 0.12.0 ลงไปทิ้งช่องที่ไม่รู้จัก แท็บหรือเครื่องที่ยังเป็นรุ่นเก่าจึงเคยลบหัวใจลูกค้า จดไว้อีกที่ แล้วเติมคืนเมื่อเซฟของฟาร์มเดียวกันกลับมาโดยไม่มีช่องนั้น
+const EXTRA = ['pals', 'boss', 'swapDay'];
+function mend(raw) {
+  if (!raw || typeof raw !== 'object' || raw.pals !== undefined) return raw;
+  const c = read(get(SIDE)), q = c && c.ok && c.raw;
+  return q && q.seed === raw.seed ? { ...raw, ...Object.fromEntries(EXTRA.filter((k) => q[k] !== undefined).map((k) => [k, q[k]])) } : raw;
+}
+const safely = (raw, now) => { try { return revive(mend(raw), now); } catch { return null; } };
 const COUNTS = ['harvest', 'orders', 'draws', 'earned'];
 // เซฟดิบของรุ่น 0.1.0-0.1.1 (ยังไม่มี seed) ที่เล่นมาไม่น้อยกว่าชุดสำรอง: แท็บรุ่นเก่ายังเปิดค้างและเล่นต่ออยู่
 const older = (raw, bak) => !!raw && raw.seed === undefined && (!bak || (!!raw.total && COUNTS.every((k) => raw.total[k] >= bak.total[k])));
@@ -121,6 +134,8 @@ export function save(s) {
   const j = JSON.stringify(s), t = tagged(j, j);
   if (!put(KEY, t)) return false;
   put(BAK, sound ? known : t); // ชุดสำรองคือเซฟที่ถูกต้องก่อนหน้านี้ 1 ครั้ง
+  const x = JSON.stringify(Object.fromEntries(['seed', ...EXTRA].map((k) => [k, s[k]])));
+  put(SIDE, tagged(x, x));
   known = t; sound = true;
   return true;
 }
@@ -146,7 +161,7 @@ export function fresher(now) {
 }
 export const stash = (s) => { if (!get(KEY + ':audit')) put(KEY + ':audit', JSON.stringify(s)); }; // เซฟก่อนถูกตัวตรวจบัญชีแก้ เก็บไว้เผื่อต้องกู้
 export const lastAt = () => { const c = read(get(KEY)) || read(get(BAK)); return (c && c.raw && +c.raw.at) || 0; }; // เวลาในเซฟ ยังไม่ผ่านการตรวจ
-export function wipe() { try { store().removeItem(KEY); store().removeItem(BAK); } catch { /* ไม่มีที่เก็บ ก็ไม่มีอะไรให้ลบ */ } known = null; sound = false; }
+export function wipe() { try { store().removeItem(KEY); store().removeItem(BAK); store().removeItem(SIDE); } catch { /* ไม่มีที่เก็บ ก็ไม่มีอะไรให้ลบ */ } known = null; sound = false; }
 
 // ---------- เวลา ----------
 // ถามเวลาจากหัว Date ของไฟล์ในเกมเอง คืนส่วนต่าง (ms) ถ้านาฬิกาเครื่องเพี้ยนเกิน 15 นาที ไม่เพี้ยนคืน 0 ออฟไลน์หรือช้าเกิน 1.2 วินาทีคืน null

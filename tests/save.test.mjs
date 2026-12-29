@@ -49,7 +49,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const k in s.total) s.total[k] = 77;
   s.bugs = [{ k: 'locust', from: 'สวน ข' }];
   s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
-  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
+  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.pals = { a: 6, j: 2 }; s.boss = '2026-12-24'; s.swapDay = '2026-12-24'; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
   return s;
 }
 test('ทุกฟิลด์ในเซฟอยู่ครบหลังบันทึก โหลด และย้ายเครื่อง', () => {
@@ -98,7 +98,7 @@ test('สุ่มใส่ค่าประหลาดลงทุกฟิ�
 // ---------- รหัสเซฟ ----------
 const oldSum = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
 const oldCode = (raw) => { const b = btoa(JSON.stringify(raw)); return 'VF1.' + oldSum(b) + '.' + b; };
-const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper', 'bugs', 'met', 'guard', 'police', 'loot']) delete a[k]; a.plots.forEach((p) => delete p.bug); return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
+const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper', 'bugs', 'met', 'pals', 'boss', 'swapDay', 'guard', 'police', 'loot']) delete a[k]; a.plots.forEach((p) => delete p.bug); return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
 test('รหัส VF1 ของรุ่นแรกยังกู้ได้ กู้กี่ครั้งก็ได้ผลสุ่มเดิม แต่ปลอม VF1 ใส่ seed เองไม่ได้', () => {
   const c = oldCode(old()), a = fromCode(c, T0), b = fromCode(c, T0);
   assert.equal(a.level, 23);
@@ -207,4 +207,20 @@ test('แมลงอยู่ในเซฟ เซฟเก่าที่ไ�
 test('เพลงเปิดเป็นค่าเริ่มต้น แต่คนที่ปิดเสียงไว้ก่อนมีเพลงต้องเงียบเหมือนเดิม', () => {
   const at = (set) => S.revive({ ...JSON.parse(JSON.stringify(E.newState(T0))), set }, T0).set.music;
   assert.deepEqual([at({}), at({ sound: false }), at({ sound: true }), at({ sound: false, music: true }), at({ sound: true, music: false })], [true, false, true, true, false]);
+});
+
+test('เกมรุ่นเก่าทิ้งช่องใหม่ แล้วหัวใจลูกค้าไม่หาย และไม่ปนไปฟาร์มอื่น', () => {
+  box.clear();
+  const s = sample(); s.pals = { a: 19, j: 12 }; s.boss = s.swapDay = s.day; assert.ok(S.save(s));
+  const old = JSON.parse(JSON.stringify(s)); for (const k of ['pals', 'boss', 'swapDay']) delete old[k]; old.coins = 777;
+  const back = fromCode(toCode(old), T0); assert.deepEqual([back.coins, back.pals, back.boss, back.swapDay], [777, s.pals, s.day, s.day], 'ผ่านเซฟออนไลน์');
+  const now = JSON.parse(JSON.stringify(s)); now.pals = {}; assert.deepEqual(fromCode(toCode(now), T0).pals, {}, 'มีช่องนี้มาแล้วไม่เติมทับ');
+  old.seed = s.seed + 1; assert.deepEqual(fromCode(toCode(old), T0).pals, {}, 'คนละฟาร์ม');
+  S.wipe(); old.seed = s.seed; assert.deepEqual(fromCode(toCode(old), T0).pals, {}, 'เริ่มใหม่แล้วไม่มีของค้าง');
+});
+test('ช่องของเกมรุ่นใหม่กว่าถูกพกต่อ แต่ของใหญ่ผิดปกติหรือชื่อแปลกไม่รับ', () => {
+  const raw = JSON.parse(JSON.stringify(sample())); raw.barn = { hen: [1, 2] };
+  assert.deepEqual(fromCode(toCode(revive(raw, T0)), T0).barn, { hen: [1, 2] });
+  assert.equal(revive({ ...raw, barn: 'x'.repeat(4000) }, T0).barn, undefined);
+  const odd = revive(JSON.parse(JSON.stringify(raw).replace('{', '{"__proto__":{"zz":1},"constructor":1,')), T0); assert.equal(odd.zz, undefined); assert.equal(typeof odd.constructor, 'function');
 });

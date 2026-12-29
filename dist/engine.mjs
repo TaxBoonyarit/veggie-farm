@@ -4,7 +4,7 @@ import * as D from './data.mjs';
 const no = (why, more) => ({ ok: false, why, ...more });
 const yes = (more) => ({ ok: true, ...more });
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
-export const dayKey = (now) => { const d = new Date(now); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+export const dayKey = (now) => { const d = new Date(now + 7 * 36e5); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }; // วันตามเวลาไทยเสมอ เปลี่ยนเขตเวลาในเครื่องแล้วไม่ได้ของรายวันซ้ำ
 const emptyPlot = (lv = 1) => ({ lv, k: null, done: 0, wet: lv === 4, fed: false, x2: false, bug: null }); // bug = { k, from } แมลงที่เพื่อนปล่อยมา
 
 export function newState(now, rnd = Math.random) {
@@ -12,7 +12,7 @@ export function newState(now, rnd = Math.random) {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    bugs: [], met: false, guard: null, police: 0, loot: 0, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
@@ -70,7 +70,7 @@ function newDay(s, now) {
   if (s.day === d) return;
   const back = dayNo(s.day) - dayNo(d); // วันที่ถอยหลังไม่ได้ของรายวันเพิ่ม
   if (back === 1) return; // ถอยวันเดียว (ข้ามเขตเวลาหรือเลื่อนนาฬิกา) ของวันนั้นให้ไปแล้ว ได้ใหม่เมื่อเลยวันนั้น
-  if (back > 1) { if (s.freeDay === s.day) s.freeDay = d; s.day = d; return; } // นาฬิกาเคยล้ำไปไกลแล้วถูกแก้กลับ พรุ่งนี้ได้ตามปกติ ไม่ถูกล็อกยาว
+  if (back > 1) { for (const k of ['freeDay', 'swapDay', 'boss']) if (s[k] === s.day) s[k] = d; s.day = d; return; } // นาฬิกาเคยล้ำไปไกลแล้วถูกแก้กลับ พรุ่งนี้ได้ตามปกติ ไม่ถูกล็อกยาว
   s.day = d; s.sent = 0; s.today = {}; s.gift = false; s.bought = {};
 }
 
@@ -260,33 +260,48 @@ export function sellSpare(s) {
 }
 
 // ---------- ออเดอร์ ----------
-export function makeOrder(s, rnd = Math.random) {
-  const open = unlocked(s);
+export const visitors = (s) => Object.keys(D.PEOPLE).filter((w) => (D.PEOPLE[w].lv || 1) <= s.level);
+export const heartsOf = (s, w) => D.HEARTS.filter((q) => (s.pals[w] || 0) >= q.n).length;
+export function makeOrder(s, rnd = pullRnd(s.seed, 'order', s.orderId), not = '') { // ผลสุ่มผูกกับเซฟเหมือนตู้สุ่ม ย้อนเซฟแล้วได้ใบเดิม; not = คนที่เพิ่งถูกเปลี่ยนออก ไม่ให้กลับมาทันที
+  const used = s.orders.map((o) => o.who), come = visitors(s).filter((w) => !(D.PEOPLE[w].daily && s.boss === s.day));
+  const free = come.filter((w) => !used.includes(w)), fresh = free.filter((w) => w !== not);
+  const who = pick(fresh.length ? fresh : free.length ? free : come, rnd), p = D.PEOPLE[who];
+  if (p.daily) s.boss = s.day;
   const busyLong = s.orders.some((o) => o.need.some((q) => D.CROPS[q.k].time >= 3600));
-  let list = open.filter((k) => !(busyLong && D.CROPS[k].time >= 3600));
+  let list = unlocked(s).filter((k) => !(busyLong && D.CROPS[k].time >= 3600));
   const weight = (k) => { const t = D.CROPS[k].time; return t <= 600 ? 4 : t <= 1800 ? 3 : t <= 3600 ? 2 : 1; };
   const bag = (ks) => ks.flatMap((k) => Array(weight(k)).fill(k));
   const need = [];
   const add = () => {
-    const ks = list.filter((k) => !need.some((q) => q.k === k));
+    const ks = list.filter((k) => !need.some((q) => q.k === k)), fond = p.likes ? ks.filter((k) => p.likes.includes(k)) : ks;
     if (!ks.length) return;
-    const k = pick(bag(ks), rnd), t = D.CROPS[k].time;
+    const k = pick(bag(fond.length ? fond : ks), rnd), t = D.CROPS[k].time;
     const [lo, hi] = t <= 120 ? [4, 8] : t <= 600 ? [3, 6] : t <= 3600 ? [2, 4] : [1, 2];
-    need.push({ k, n: lo + Math.floor(rnd() * (hi - lo + 1)) });
+    need.push({ k, n: Math.max(1, Math.round((lo + Math.floor(rnd() * (hi - lo + 1))) * (p.size || 1))) });
     if (t >= 3600) list = list.filter((q) => D.CROPS[q].time < 3600);
   };
   add();
-  if (s.level >= 3 && rnd() < 0.4) add();
-  const used = s.orders.map((o) => o.who);
-  const free = Object.keys(D.PEOPLE).filter((w) => !used.includes(w));
-  const who = pick(free.length ? free : Object.keys(D.PEOPLE), rnd);
-  const pay = Math.round((need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0) * D.ORDER_BONUS + 5) / 5) * 5;
+  if (p.kinds) for (let i = 1; i < p.kinds; i++) add();
+  else if (s.level >= 3 && rnd() < 0.4) add();
+  const pay = Math.round((need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0) * (p.bonus || D.ORDER_BONUS) + 5) / 5) * 5;
   const xp = 2 + Math.round(need.reduce((a, q) => a + D.CROPS[q.k].xp * q.n, 0) * 0.5);
-  return { id: ++s.orderId, who, say: Math.floor(rnd() * D.PEOPLE[who].say.length), need, pay, xp };
+  return { id: ++s.orderId, who, say: Math.floor(rnd() * p.say.length), need, pay, xp };
+}
+function swapOrder(s, i, rnd) {
+  const [old] = s.orders.splice(i, 1);
+  s.orders.splice(i, 0, makeOrder(s, rnd, old.who));
+  return s.orders[i].id;
+}
+export const canSwap = (s) => s.swapDay !== s.day; // เปลี่ยนใบฟรีวันละครั้ง
+export function swapFree(s, id, rnd) {
+  const i = s.orders.findIndex((o) => o.id === id);
+  if (i < 0 || !canSwap(s)) return no('order');
+  s.swapDay = s.day;
+  return yes({ id: swapOrder(s, i, rnd) });
 }
 export const canSend = (s, o) => o.need.every((q) => (s.basket[q.k] || 0) >= q.n);
 export const payOf = (s, o) => Math.round(o.pay * (1 + power(s).sell / 100));
-export function send(s, id, rnd = Math.random) {
+export function send(s, id, rnd) {
   const i = s.orders.findIndex((o) => o.id === id);
   if (i < 0) return no('none');
   const o = s.orders[i];
@@ -299,7 +314,13 @@ export function send(s, id, rnd = Math.random) {
   s.orders.splice(i, 0, makeOrder(s, rnd));
   let gift = null;
   if (s.sent >= D.DAILY_ORDERS && !s.gift) { s.gift = true; gift = randomItem(rnd); s.items[gift] = (s.items[gift] || 0) + 1; }
-  return yes({ got, xp: o.xp, ups, gift });
+  // ของแถมประจำตัวลูกค้า และหัวใจเมื่อส่งให้คนเดิมครบ
+  const extra = D.PEOPLE[o.who].gift, thanks = !extra ? null : extra.item ? { item: extra.item, n: 1 } : { seed: o.need[0].k, n: extra.seed };
+  if (thanks) { const box = thanks.item ? s.items : s.seeds, k = thanks.item || thanks.seed; box[k] = (box[k] || 0) + thanks.n; }
+  s.pals[o.who] = (s.pals[o.who] || 0) + 1;
+  const h = D.HEARTS.findIndex((q) => q.n === s.pals[o.who]), heart = h < 0 ? null : { who: o.who, n: h + 1, item: D.HEARTS[h].item };
+  if (heart) s.items[heart.item] = (s.items[heart.item] || 0) + 1;
+  return yes({ got, xp: o.xp, ups, gift, thanks, heart });
 }
 
 // ---------- ไอเทม ----------
@@ -321,7 +342,7 @@ export function buyItem(s, k) {
   return yes({ cost: it.cost });
 }
 // target = เลขแปลง (ปุ๋ย ยาผักยักษ์) หรือ id ออเดอร์ (กระดิ่ง)
-export function useItem(s, k, target, rnd = Math.random) {
+export function useItem(s, k, target, rnd) {
   if (!s.items[k]) return no('none');
   const spend = (more) => { s.items[k]--; return yes(more); };
   if (k === 'fert') {
@@ -354,11 +375,9 @@ export function useItem(s, k, target, rnd = Math.random) {
   if (k === 'bell') {
     const i = s.orders.findIndex((o) => o.id === target);
     if (i < 0) return no('order');
-    s.orders.splice(i, 1);
-    s.orders.splice(i, 0, makeOrder(s, rnd));
-    return spend({ id: s.orders[i].id });
+    return spend({ id: swapOrder(s, i, rnd) });
   }
-  const c = pick(unlocked(s), rnd);
+  const c = pick(unlocked(s), rnd || Math.random);
   s.seeds[c] = (s.seeds[c] || 0) + 3;
   return spend({ k: c, n: 3 });
 }

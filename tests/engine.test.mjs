@@ -110,7 +110,7 @@ test('ออเดอร์ที่สุ่มมาใช้เฉพาะ�
       const o = E.makeOrder(s, r);
       for (const q of o.need) { assert.ok(D.CROPS[q.k].lv <= lv); assert.ok(q.n >= 1); }
       assert.equal(new Set(o.need.map((q) => q.k)).size, o.need.length);
-      assert.ok(o.pay > o.need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0) * 1.3);
+      assert.ok(o.pay > o.need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0) * 1.19);
     }
   }
 });
@@ -448,4 +448,37 @@ test('สัตว์สายแสบช่วยฟาร์มได้ค�
   assert.equal(E.powerOf('pet', 7, 0), 4); assert.equal(E.powerOf('hat', 7, 0), E.powerOf('hat', 2, 0));
   const s = E.newState(T0, () => 0.3); Object.assign(s.own, { pet2: 0, pet7: 0, hat5: 0, hat3: 0, hat8: 0 }); s.on.hat = 9;
   E.wearBest(s); assert.equal(s.on.pet, 3); assert.equal(s.on.hat, 9, 'ค่าเท่ากันไม่ถอดของเดิม');
+});
+
+test('ลูกค้า 10 คน: มาตามเลเวล ไม่ซ้ำกันบนจอ สั่งแต่ผักที่ปลดล็อก และไม่จ่ายเกินเพดาน', () => {
+  assert.equal(Object.keys(D.PEOPLE).length, 10);
+  for (const lv of [1, 4, 6, 9, 15, 40]) {
+    const r = rng(lv), s = E.newState(T0, r); s.level = lv; const seen = new Set(); let boss = 0;
+    for (let i = 0; i < 3000; i++) {
+      const old = s.orders.splice(i % 3, 1)[0], o = E.makeOrder(s, r, old.who); s.orders.splice(i % 3, 0, o); seen.add(o.who);
+      const p = D.PEOPLE[o.who], worth = o.need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0);
+      assert.ok((p.lv || 1) <= lv); assert.equal(new Set(s.orders.map((q) => q.who)).size, 3);
+      assert.ok(o.need.length >= 1 && o.need.length <= 3 && o.need.every((q) => q.n >= 1 && q.n <= 99 && D.CROPS[q.k].lv <= lv));
+      assert.ok(o.pay <= worth * D.ORDER_BONUS + 8, 'ตัวตรวจบัญชีคิดจาก ORDER_BONUS'); if (p.daily) boss++;
+      if (lv > 4) assert.notEqual(o.who, old.who);
+    }
+    assert.equal(seen.size, E.visitors(s).length); assert.ok(boss <= 1, 'มาวันละครั้ง');
+  }
+});
+test('ของแถม หัวใจ และเปลี่ยนใบฟรีวันละครั้ง', () => {
+  const s = E.newState(T0, () => 0.3); Object.assign(s, { level: 20, items: {}, seeds: {}, basket: { bung: 999 } });
+  const give = (who) => { s.orders[0] = { id: 500 + s.total.orders, who, say: 0, need: [{ k: 'bung', n: 1 }], pay: 10, xp: 1 }; return E.send(s, 500 + s.total.orders, () => 0.3); };
+  assert.deepEqual(give('e').thanks, { seed: 'bung', n: 2 }); assert.equal(s.seeds.bung, 2);
+  assert.deepEqual(give('g').thanks, { item: 'fert', n: 1 }); assert.equal(s.items.fert, 1);
+  let r; for (let i = 0; i < 5; i++) r = give('a');
+  assert.deepEqual(r.heart, { who: 'a', n: 1, item: 'seed' }); assert.equal(give('a').heart, null); assert.equal(E.heartsOf(s, 'a'), 1);
+  const was = s.orders[1]; assert.ok(E.swapFree(s, was.id, () => 0.3).ok); assert.notEqual(s.orders[1].who, was.who);
+  assert.equal(E.swapFree(s, s.orders[1].id).ok, false); E.advance(s, T0 + 864e5); assert.equal(E.canSwap(s), true);
+});
+
+test('กันโกง: ย้อนเซฟแล้วได้ออเดอร์ใบเดิม และวันไม่ขึ้นกับเขตเวลาเครื่อง', () => {
+  const s = E.newState(T0, rng(5)); s.level = 20; const copy = structuredClone(s), id = s.orders[0].id;
+  E.swapFree(s, id); E.swapFree(copy, id); assert.deepEqual(copy.orders, s.orders);
+  const seen = new Set(); for (let i = 0; i < 40; i++) { s.swapDay = ''; E.swapFree(s, s.orders[0].id); seen.add(JSON.stringify([s.orders[0].who, s.orders[0].need])); } assert.ok(seen.size > 20, 'แต่ละใบยังต่างกัน');
+  assert.equal(E.dayKey(Date.UTC(2026, 11, 28, 16, 59)), '2026-12-28'); assert.equal(E.dayKey(Date.UTC(2026, 11, 28, 17)), '2026-12-29');
 });

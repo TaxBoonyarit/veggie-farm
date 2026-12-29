@@ -1,6 +1,6 @@
 """ส่งออกลายเส้นทั้งหมดเป็นไฟล์ SVG ของเกม: python3 export.py <โฟลเดอร์ art>"""
 import os, sys, re, glob
-import sly, veg, more, items, house, farmer as F, pet as Pz, fx, scene, face, helper as H
+import people, sly, veg, more, items, house, farmer as F, pet as Pz, fx, scene, face, helper as H
 from ink import *
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
@@ -46,7 +46,7 @@ for k, f in house.HOUSE.items():
     put(f'house-{k}', '0 -4 200 144', '<ellipse cx="100" cy="132" rx="90" ry="7" fill="#17402B" opacity="0.22"/>' + f())
 for k, (f, vb) in scene.SCENE.items():
     put(f'scene-{k}', vb, f())
-for k, f in face.FACE.items():
+for k, f in {**face.FACE, **people.PEOPLE}.items():
     put(f'face-{k}', '20 8 120 124', f())
 # ตัวละครเป็นชั้น ๆ ซ้อนกัน
 FB = '0 -14 160 234'

@@ -93,7 +93,7 @@ function overHtml() {
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
   if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s); } // ผักของเขาโตต่อให้เห็นด้วย
-  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'people' ? V.people(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
@@ -139,7 +139,7 @@ function tutorStep() {
 const tutorHtml = () => (s.tut < V.TUTOR.length && !modal && !ui.screen ? `<div class="tutor" id="tutor"><p>${V.TUTOR[s.tut].text}</p><button type="button" data-act="skip">ข้าม</button></div><div class="ring" id="ring"></div>` : '');
 function placeTutor() {
   const t = $('#tutor'), r = $('#ring');
-  if (!t) return;
+  if (!t || !V.TUTOR[s.tut]) return;
   const at = $(V.TUTOR[s.tut].at, farm) || (s.tut === 2 && $('.plot.grow', farm));
   const f = farm.getBoundingClientRect();
   t.style.bottom = f.bottom - $('.dock', farm).getBoundingClientRect().top + 10 + 'px'; // เหนือแถบเมล็ดเสมอ ไม่บังแปลงที่ต้องแตะ
@@ -428,6 +428,7 @@ function lift() { g = null; if (queue.length) { news(); render(); } }
 const ACTS = {
   open(x, tab) {
     if (ui.phase === 'shake') return; // รอดูผลสุ่มก่อน
+    if (x === 'people') ui.from = ui.screen === 'me' ? 'me' : 'order';
     if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = ''; ui.naming = null;
     A.play('tap');
@@ -439,6 +440,7 @@ const ACTS = {
     A.play('tap');
     if (modal) { if (rival && modal.includes('data-act="theirs"')) { later = !rival.code; rival = null; } next(); if (modal) deaf = performance.now() + 450; return; }
     if (ui.phase === 'shake') return;
+    if (ui.screen === 'people') return ACTS.open(ui.from);
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
   go(x) { next(); ACTS.open(x); }, // จากปุ่มในกล่องเลเวลอัป
@@ -523,12 +525,15 @@ const ACTS = {
     const from = $(`[data-order="${id}"]`, farm), r = E.send(s, +id);
     if (!r.ok) return fail(r);
     A.play('send'); buzz(18);
-    if (ui.screen) toast(`ได้ ${r.got.toLocaleString('en-US')} เหรียญ และ ${r.xp} XP`);
-    else paid(from, r);
+    const plus = r.thanks ? `${r.thanks.item ? D.ITEMS[r.thanks.item].name : 'เมล็ด' + D.CROPS[r.thanks.seed].name} +${r.thanks.n}` : '';
+    if (ui.screen) toast(`ได้ ${r.got.toLocaleString('en-US')} เหรียญ${plus ? ` แถม${plus}` : ` และ ${r.xp} XP`}`);
+    else { paid(from, r); if (plus) setTimeout(() => toast(`ลูกค้าแถม${plus}`), 700); }
     if (r.gift) queue.push({ html: V.giftBox(r.gift), sound: 'win' + D.RANKS.indexOf(D.ITEMS[r.gift].rank) });
+    if (r.heart) queue.push({ html: V.pal(r.heart), sound: 'win2' });
     levels(r.ups); done();
   },
-  swap(id) { const r = E.useItem(s, 'bell', +id); if (!r.ok) return fail(r); ui.swap = false; A.play('up'); toast('ลูกค้าคนใหม่มาแล้ว'); done(); },
+  freeswap() { if (!E.canSwap(s) || s.tut < V.TUTOR.length) return; ui.swap = 'free'; A.play('tap'); },
+  swap(id) { const r = ui.swap === 'free' ? E.swapFree(s, +id) : E.useItem(s, 'bell', +id); if (!r.ok) return fail(r); ui.swap = false; A.play('up'); toast('ลูกค้าคนใหม่มาแล้ว'); done(); },
   use(k) {
     if (D.ITEMS[k].aim) { ui.aim = k; ui.screen = ''; A.play('tap'); return; }
     if (k === 'bell') { ui.screen = 'order'; ui.swap = true; A.play('tap'); return; }

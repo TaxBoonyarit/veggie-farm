@@ -56,7 +56,7 @@ test('ผลสุ่มที่ล็อกไว้ยังออกตา�
 });
 
 // ---------- วันและนาฬิกา ----------
-const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+const at = (y, m, d, h = 12) => Date.UTC(y, m - 1, d, h - 7); // เวลาไทย
 function used(now) { const s = E.newState(now, rng(4)); Object.assign(s, { tut: 99, coins: 1e6, sent: 3, gift: true, bought: { giant: 2 }, freeDay: s.day }); return s; }
 const daily = (s) => [s.sent === 0, s.gift === false, !s.bought.giant, E.freeDraw(s)];
 const NEW = [true, true, true, true], NONE = [false, false, false, false];

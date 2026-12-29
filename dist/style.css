@@ -113,6 +113,8 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .ticket .needs .full{color:#1f6b34}
 .ticket .needs img{width:calc(var(--u)*32)}
 .ticket .needs.n2 img{width:calc(var(--u)*22)}
+.ticket .needs.n3 img{width:calc(var(--u)*19);margin:-2px 0}.ticket .needs.n3 span{font-size:var(--t12)}
+.ticket .go .coin{gap:1px}
 .ticket .go{flex:1;display:flex;flex-direction:column;align-items:center;font-size:var(--t14);line-height:1.35}
 .chips{position:absolute;left:calc(var(--u)*10);top:calc(var(--st) + var(--u)*51);display:flex;gap:calc(var(--u)*10)}
 .chip{position:relative;display:grid;place-items:center;width:max(36px,calc(var(--u)*38));height:max(34px,calc(var(--u)*36));border:2px solid var(--line);border-radius:12px;background:rgba(255,255,255,.94)}
@@ -229,6 +231,7 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .order .needs span{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;padding:4px;border:2px solid #b4c4b8;border-radius:15px;background:#eef2eb;font-size:var(--t18)}
 .order .needs .full{border-color:#3f9a3c;background:#c9ee8a}
 .order .needs img{width:calc(var(--u)*56)}
+.order .needs.n3 span{flex-direction:column;gap:0;min-width:0;font-size:var(--t16,var(--t15))}.order .needs.n3 img{width:calc(var(--u)*46)}
 .btn img{width:28px}
 .up{background:#a5d964}
 .up .top{position:relative;z-index:2;margin-bottom:calc(-62px - var(--st))} /* ฉากฟ้าอยู่หลังหัวหน้า พระอาทิตย์จะไม่โดนตัด */
@@ -365,7 +368,7 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
 .mini-it{display:flex;align-items:center;gap:8px;min-height:56px;padding:4px 8px;border-width:2.5px;border-style:solid;border-radius:16px;text-align:left}
 .mini-it img{width:40px}.mini-it span{line-height:1.3}.mini-it small{display:block;margin-top:4px;font-size:var(--t13)}
-.modal{position:absolute;left:50%;top:50%;width:calc(var(--u)*318);max-height:92%;padding:18px 18px 20px;border:3px solid var(--line);border-radius:26px;background:#fff;text-align:center;transform:translate(-50%,-50%);animation:pop .24s ease-out;overflow:hidden}
+.modal{position:absolute;left:50%;top:50%;width:calc(var(--u)*318);max-height:92%;padding:18px 18px 20px;border:3px solid var(--line);border-radius:26px;background:#fff;text-align:center;transform:translate(-50%,-50%);animation:pop .24s ease-out;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
 @keyframes pop{from{transform:translate(-50%,-50%) scale(.8);opacity:0}}
 .modal>*{position:relative}
 .modal .aura.mid{position:absolute;left:50%;top:calc(18px + var(--u)*115);width:calc(var(--u)*190);translate:-50% -50%}.modal .aura.mid:has(+ .gift){top:calc(18px + var(--u)*82.5)}
@@ -422,6 +425,11 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .shop .sec{margin:16px 2px 0;color:var(--ink)}.shop .sec + .note{margin:0 2px 8px;text-align:left}.toyrow{display:flex;gap:4px;margin-right:10px}.toyrow img{height:26px}
 .toys span:last-child{font-weight:700}.toys .coin{gap:2px}
 .crew{display:flex;gap:6px;margin:0 -12px 8px;padding:0 12px 2px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}.crew button{flex:none;width:52px;padding:2px 0;border:2.5px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);font-size:var(--t12);line-height:1.4}.crew button:first-child{margin-left:auto}.crew button:last-child{margin-right:auto}.crew img{height:38px;display:block;margin:0 auto}.crew .on{background:#fff3c4;box-shadow:inset 0 0 0 2.5px var(--gold)}
+.hearts{display:inline-flex;gap:3px;vertical-align:-2px;margin-right:7px}.hearts i{width:17px}.hearts svg{display:block;fill:#e3ded0;stroke:var(--line);stroke-width:1.8}.hearts .got svg{fill:#ff5c74}.hearts.lg{display:flex;justify-content:center;margin:8px 0}.hearts.lg i{width:34px}
+.cust>div{flex:1;min-width:0}.cust .hearts{margin-top:4px}.tip-in{flex:none;display:grid;justify-items:center;padding:3px 9px 5px;border:2px dashed #d9a21e;border-radius:13px;background:#fff8dc;font-weight:700}.tip-in small{font-size:var(--t12)}.tip-in img{width:32px;height:32px;object-fit:contain}
+.orders .scroll>.pair{margin-top:0}
+.people ul{list-style:none;margin:0;padding:0}.people li{display:flex;align-items:center;gap:11px;padding:8px 0;border-top:2px solid #e3eadc}.people li:first-child{border-top:0}.people .face{flex:none;width:calc(var(--u)*56);height:calc(var(--u)*56)}.people li>div{min-width:0}.people h2{margin:0;font-size:var(--t15)}.people p{font-size:var(--t14);line-height:1.5}.people p img{display:inline-block;margin-right:3px;width:26px;height:24px;vertical-align:-6px;object-fit:contain}.people .shut{color:#4b5f52}.people .shut .face img{filter:grayscale(1);opacity:.35}
+.guest{display:flex;align-items:center;justify-content:center;gap:9px;margin:8px 0 0;font-weight:700}.guest img{width:42px;border:2px solid var(--line);border-radius:12px}
 .hire .tabs{margin:0 0 10px}.hire .tabs img{width:26px;height:26px}.staff{max-height:none!important;margin-top:0}.staff li.on{padding:8px 6px;border-radius:12px;background:#dff3c8}.staff .left{color:#1f6b34;font-weight:700}.staff .btn{min-width:84px}
 .shield{position:absolute;right:-7px;top:-8px;width:20px;height:22px;fill:#6fc93f;stroke:var(--line);stroke-width:2.2}
 .hits{list-style:none;margin:10px 0 14px;padding:0;max-height:46dvh;overflow-y:auto}.hits li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:2px solid #e4e0cf;text-align:left}.hits li:first-child{border-top:0}.hits li>img{flex:none;width:calc(var(--u)*46)}.hits li>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}.hits small{display:block;font-size:var(--t13)}.hits .btn{flex:none;padding-left:12px;padding-right:12px}
@@ -450,6 +458,7 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 /* จอเตี้ย รวมมือถือทั่วไปตอนแถบเบราว์เซอร์กินที่ */
 @media (max-height:740px){.hud{padding-top:calc(var(--st) + 5px)}.hud .pill,.hud .round{height:max(36px,calc(var(--u)*36))}.hud .round{width:max(36px,calc(var(--u)*36))}.hud .lvnum{min-width:calc(var(--u)*28);height:calc(var(--u)*28)}.home img{height:calc(100% - var(--u)*37)}.plot .tag{padding-left:5px;padding-right:5px}.top{padding-top:calc(var(--st) + 6px);padding-bottom:6px}.up .top{margin-bottom:calc(-56px - var(--st))}.view .hs{height:calc(100% - var(--st) - 60px)}.shop .top{position:relative;z-index:2;border-bottom:3px solid #43210f}.awn{margin-top:calc(var(--u)*-20)}}
 @media (max-height:640px){.odds{padding:4px 10px 7px}.or img{width:34px}.arena:has(.pop) + .odds .or{display:none}} /* ตอนโชว์ผลสุ่ม จอเตี้ยยกที่ของตารางอัตราให้การ์ด */
+@media (max-height:660px){.lvup{padding:12px 16px 14px;max-height:96%}.lvup .gift{width:calc(var(--u)*72);margin:calc(var(--u)*10) auto calc(var(--u)*14)}.lvup .aura.mid{top:calc(12px + var(--u)*79);width:calc(var(--u)*124)}.lvup .loot{margin-top:6px}.lvup .btn{margin-top:9px}.lvup .guest{margin-top:4px}.lvup .guest img{width:34px}}
 @media (max-height:600px){.items{gap:7px}.it{padding:6px 2px 5px}.it .ic{width:calc(var(--u)*50)}.it .aura{top:calc(6px - var(--u)*10);width:calc(var(--u)*70);margin-left:calc(var(--u)*-35)}.it small{margin-top:4px}.big{margin-top:12px}}
 @media (max-height:500px){.arena:has(.pop) + .odds{display:none}}
 @media (max-width:340px){.tag{letter-spacing:-.25px}}
