@@ -12,7 +12,7 @@ export function newState(now, rnd = Math.random) {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), quest: { n: 0, on: true, from: 0, took: '' }, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), home: D.emptyHome(), quest: { n: 0, on: true, from: 0, took: '' }, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
@@ -58,7 +58,7 @@ function grow(s, dt, job) {
 export function advance(s, now, rnd = Math.random) {
   const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, had = readyOf(s), job = { picked: [], ups: [], wage: 0, bugs: 0, pen: penJob() };
   s.run += away; // เวลาในเกมสะสม ใช้เทียบกับเวลาเซิร์ฟเวอร์ตอนจัดอันดับ
-  if (away && helperOn(s)) work(s, now, job, rnd);
+  if (away && helperBusy(s)) work(s, now, job, rnd);
   grow(s, Math.max(0, now - s.at) / 1000, job);
   s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม
   settle(s);
@@ -72,7 +72,7 @@ function newDay(s, now, job) {
   if (s.day === d) return;
   const back = dayNo(s.day) - dayNo(d); // วันที่ถอยหลังไม่ได้ของรายวันเพิ่ม
   if (back === 1) return; // ถอยวันเดียว (ข้ามเขตเวลาหรือเลื่อนนาฬิกา) ของวันนั้นให้ไปแล้ว ได้ใหม่เมื่อเลยวันนั้น
-  if (back > 1) { for (const k of ['freeDay', 'swapDay', 'boss']) if (s[k] === s.day) s[k] = d; s.day = d; return; } // นาฬิกาเคยล้ำไปไกลแล้วถูกแก้กลับ พรุ่งนี้ได้ตามปกติ ไม่ถูกล็อกยาว
+  if (back > 1) { for (const k of ['freeDay', 'swapDay', 'boss']) if (s[k] === s.day) s[k] = d; if (s.home.free === s.day) s.home.free = d; s.day = d; return; } // นาฬิกาเคยล้ำไปไกลแล้วถูกแก้กลับ พรุ่งนี้ได้ตามปกติ ไม่ถูกล็อกยาว
   s.day = d; s.sent = 0; s.today = {}; s.gift = false; s.bought = {};
   if (s.ranch) overnight(s, job);
 }
@@ -224,12 +224,35 @@ export function upgradePlot(s, i) {
   return yes({ cost, lv: p.lv });
 }
 export function upgradeHouse(s) {
-  if (s.house >= 4) return no('max');
-  const cost = D.HOUSES[s.house].cost;
-  if (s.coins < cost) return no('coins', { need: cost });
-  s.coins -= cost;
-  s.house++;
-  return yes({ cost });
+  const next = D.HOUSES[houseLv(s)];
+  if (!next) return no('max');
+  if (s.coins < next.cost) return no('coins', { need: next.cost });
+  s.coins -= next.cost;
+  if (s.house < D.BASE_HOUSE) s.house++; else s.home.up++;
+  return yes({ cost: next.cost });
+}
+export const houseLv = (s) => s.house + s.home.up; // ขั้นบ้านจริง 1-6
+export const hasHome = (s, k) => s.home.own[k] !== undefined;
+export const roofOf = (s) => (houseLv(s) > 1 ? s.home.roof : 0); // กระท่อมมุงจาก ทาสีไม่ได้
+export const yardOf = (s) => D.YARD.filter((k) => s.home.own[k]);
+export const lookOf = (s) => ({ ...s.on, suit: s.home.suit }); // ชุดที่คนอื่นเห็น: ชุดแฟชั่นสวมทับหมวกกับเสื้อ ค่าพลังยังมาจากชุดข้างใน
+// ซื้อของแต่งบ้าน สีหลังคา หรือชุดแฟชั่น ซื้อแล้วใช้ทันที
+export function buyHome(s, k) {
+  const q = D.HOME_KEYS.includes(k) && D.HOME[k];
+  if (!q) return no('none');
+  if (hasHome(s, k)) return no('max');
+  if (s.coins < q.cost) return no('coins', { need: q.cost });
+  s.coins -= q.cost;
+  s.home.own[k] = 1;
+  if (q.kind !== 'yard') s.home[q.kind] = +k.slice(-1);
+  return yes({ cost: q.cost });
+}
+// แตะของที่มีแล้ว: ใช้หรือเก็บ คืน on = ตอนนี้ใช้อยู่ไหม
+export function useHome(s, k) {
+  if (!D.HOME_KEYS.includes(k) || !hasHome(s, k)) return no('none');
+  const { kind } = D.HOME[k], i = +k.slice(-1);
+  if (kind === 'yard') s.home.own[k] = s.home.own[k] ? 0 : 1; else s.home[kind] = s.home[kind] === i ? 0 : i;
+  return yes({ on: kind === 'yard' ? !!s.home.own[k] : s.home[kind] === i });
 }
 
 // ---------- ร้านค้า ----------
@@ -598,6 +621,7 @@ export function wear(s, slot, r) {
   if (slot === 'neck' && !s.on.pet) return no('nopet');
   const off = s.on[slot] === r + 1;
   s.on[slot] = off ? 0 : r + 1;
+  if (slot === 'hat' || slot === 'shirt') s.home.suit = 0; // เปลี่ยนชุดข้างในแล้วต้องเห็นผล
   const neck = off && slot === 'pet' && s.on.neck > 0;
   if (neck) s.on.neck = 0; // ถอดสัตว์เลี้ยง เครื่องประดับหลุดด้วย ไม่ให้ค่าพลังค้าง
   return yes({ off, neck });
@@ -620,12 +644,14 @@ export function wearSet(s, r) {
   const h = D.SETS[r] ? setHas(s, r) : {};
   if (!h.hat || !h.shirt) return no('locked');
   s.on.hat = s.on.shirt = +r + 1;
+  s.home.suit = 0;
   return yes();
 }
 export const lacksOf = (s, m) => D.MACHINES[m].slots.reduce((a, k) => a + D.SLOTS[k].names.filter((_, r) => s.own[k + r] === undefined).length, 0);
 
 // ---------- สุ่ม ----------
-export const freeDraw = (s) => s.freeDay !== s.day;
+export const freeLeft = (s) => (s.freeDay !== s.day) + (houseLv(s) >= 6 && s.home.free !== s.day); // สุ่มฟรีที่เหลือวันนี้
+export const freeDraw = (s) => freeLeft(s) > 0;
 export const drawCost = (s, n) => (n === 10 ? D.DRAW_TEN : freeDraw(s) ? 0 : D.DRAW_ONE);
 export function rollRank(pity, rnd = Math.random) {
   pity.a++; pity.ss++;
@@ -650,7 +676,7 @@ export function draw(s, machine, n, fixed) { // fixed = ตัวสุ่มท
   const cost = drawCost(s, n);
   if (s.coins < cost) return no('coins', { need: cost });
   s.coins -= cost;
-  if (n === 1 && freeDraw(s)) s.freeDay = s.day;
+  if (n === 1 && freeDraw(s)) { if (s.freeDay !== s.day) s.freeDay = s.day; else s.home.free = s.day; }
   const got = [];
   let back = 0;
   for (let i = 0; i < n; i++) {
@@ -674,8 +700,15 @@ export function draw(s, machine, n, fixed) { // fixed = ตัวสุ่มท
 
 // ---------- คนสวนรับจ้างรายวัน ----------
 // เก็บผักที่โตแล้ว รดน้ำ และปลูกผักเดิมซ้ำจากเมล็ดที่มีในคลัง (ไม่ซื้อเมล็ดเอง) ทำงานต่อแม้ปิดเกม
-export const helperOn = (s) => !!s.helper && s.helper.left > 0 && s.at < s.helper.until;
-export const helperCap = (s) => s.plots.length * D.HELPER.rounds;
+export const helperOn = (s) => !!s.helper && s.at < s.helper.until; // จ้างอยู่ ครบเวลาจริงเสมอ
+const helperBusy = (s) => helperOn(s) && s.helper.left > 0; // left = เก็บได้อีกกี่แปลงถ้าคนเล่นไม่อยู่
+export function recall(s) { // คนเล่นแตะเกมเมื่อไร โควตาเต็มใหม่ โควตาจึงจำกัดเฉพาะตอนไม่อยู่ ไม่งั้นลุงหยุดทั้งที่เวลายังเหลือ
+  const cap = helperCap(s);
+  if (!helperOn(s) || (s.helper.left === cap && s.helper.cap === cap)) return false;
+  s.helper.left = s.helper.cap = cap;
+  return true;
+}
+export const helperCap = (s) => s.plots.length * (houseLv(s) >= 5 ? D.HELPER.more : D.HELPER.rounds);
 export const wageOf = (k) => Math.max(1, Math.round((D.CROPS[k].sell - D.CROPS[k].cost) * D.HELPER.share)); // ต่อแปลงที่เก็บ โชคดีได้สองเท่าก็ไม่คิดเพิ่ม
 export function hire(s, rnd = Math.random) {
   if (s.level < D.HELPER.lv) return no('level');

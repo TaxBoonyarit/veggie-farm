@@ -23,10 +23,10 @@ export function showPlots(s) {
 }
 
 export async function draw(canvas, s, { name, place, tier, sky = 'day', link }) {
-  const t = TONE[sky] || TONE.day, plots = showPlots(s), man = V.manLayers(s.on), animal = V.petLayers(s.on.pet, s.on.neck), a1 = V.heroAura(s), a2 = V.petAura(s);
+  const t = TONE[sky] || TONE.day, plots = showPlots(s), man = V.manLayers(E.lookOf(s)), house = V.houseArt(s), yard = E.yardOf(s).map((k) => 'yard-' + k), animal = V.petLayers(s.on.pet, s.on.neck), a1 = V.heroAura(s), a2 = V.petAura(s);
   const auraOf = (r) => (r ? [1, 2, 3].map((i) => `aura-${r}-${i}`) : []);
   const plotArt = plots.map((p) => [`plot-${p.lv}-${E.isWet(s, p) ? 'wet' : 'dry'}`, p.k && (E.stageOf(p) === 1 ? 'veg-sprout' : `veg-${p.k}-${E.stageOf(p)}`)]);
-  const need = [...new Set([...man, ...animal, ...auraOf(a1), ...auraOf(a2), `house-${s.house}`, ...plotArt.flat().filter(Boolean)])];
+  const need = [...new Set([...man, ...animal, ...auraOf(a1), ...auraOf(a2), house, ...yard, ...plotArt.flat().filter(Boolean)])];
   const [pics] = await Promise.all([Promise.all(need.map(art)), document.fonts.load('700 40px Mali', 'กA')]);
   const pic = Object.fromEntries(need.map((k, i) => [k, pics[i]]));
   canvas.width = W; canvas.height = H;
@@ -58,7 +58,7 @@ export async function draw(canvas, s, { name, place, tier, sky = 'day', link }) 
   c.textAlign = 'center'; c.strokeStyle = LINE; c.fillStyle = '#fff';
   for (const w of [size * 0.18, size * 0.1, size * 0.05]) { c.lineWidth = w; c.strokeText(name, W / 2, base); }
   c.fillText(name, W / 2, base);
-  const sub = `เลเวล ${s.level} · ${D.HOUSES[s.house - 1].name}`, y2 = base + size * 0.36 + 58; // เว้นที่ให้สระล่าง
+  const sub = `เลเวล ${s.level} · ${D.HOUSES[E.houseLv(s) - 1].name}`, y2 = base + size * 0.36 + 58; // เว้นที่ให้สระล่าง
   font(38);
   if (place || tier) {
     const wa = c.measureText(sub).width, tag = [place && `อันดับ ${place}`, tier].filter(Boolean).join(' · '), wb = c.measureText(tag).width + 44, x = (W - wa - wb - 24) / 2;
@@ -68,7 +68,7 @@ export async function draw(canvas, s, { name, place, tier, sky = 'day', link }) 
   } else say(sub, W / 2, y2, 38, t.text);
 
   // บ้าน คน สัตว์เลี้ยง
-  put(`house-${s.house}`, 560, 440, 500, 400);
+  if (!yard.length) put(house, 560, 440, 500, 400);
   const GLOW = { A: ['rgba(190,140,255,.95)', 'rgba(176,122,240,.5)', 'rgba(176,122,240,0)', 0.88], S: ['#ffe08a', 'rgba(246,160,22,.85)', 'rgba(236,126,8,0)', 0.97], SS: ['#fff', 'rgba(255,190,190,.85)', 'rgba(255,80,140,0)', 1.08] };
   const glow = (r, x, y, d) => {
     if (!r) return;
@@ -82,6 +82,12 @@ export async function draw(canvas, s, { name, place, tier, sky = 'day', link }) 
   glow(a2, mx + 250, 810, 280);
   for (const k of man) c.drawImage(pic[k], mx - 150, 462, 300, 439);
   for (const k of animal) c.drawImage(pic[k], mx + 150, 700, 200, 203);
+  if (yard.length) { // ลานบ้านกรอบ 288 x 160 บ้านอยู่ในกรอบนั้นที่ (44, 4) ขนาด 200 x 144 วาดทับออร่า ของชิ้นซ้ายจะได้ไม่โดนบัง
+    const w0 = 490, k = w0 / 288, x0 = 596, y0 = 840 - 160 * k, lay = (q) => c.drawImage(pic[q], x0, y0, w0, 160 * k);
+    if (yard.includes('yard-fence')) lay('yard-fence');
+    c.drawImage(pic[house], x0 + 44 * k, y0 + 4 * k, 200 * k, 144 * k);
+    for (const q of yard) if (q !== 'yard-fence') lay(q);
+  }
 
   // แปลงผักจริง
   const cols = 6, w = 160, h = 140, rows = Math.ceil(plots.length / cols), top = rows > 1 ? 926 : 990;

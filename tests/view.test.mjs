@@ -41,6 +41,10 @@ function pages(s) {
   for (const w of ['vet', 'keep']) out.push(V.askStaff(s, w), V.askStaff({ ...s, ranch: D.emptyRanch() }, w));
   out.push(V.penNews({ got: { hen: 3, sheep: 1 }, died: ['hen', 'sheep'], ill: ['hen', 'sheep'], born: ['hen', 'sheep'], healed: 2 }));
   out.push(V.levelUp({ level: 30, coins: 50, item: 'fert', crop: null }));
+  const all = Object.fromEntries(D.HOME_KEYS.map((k) => [k, 1]));
+  for (const own of [{}, all]) for (let up = 0; up <= 2; up++) { const q = { ...s, house: 4, home: { ...D.emptyHome(), up, own } }; out.push(V.deco(q), V.suits(q), V.upgrade(q)); }
+  for (const house of [1, 2, 3, 4]) for (let i = 0; i <= 3; i++) { const q = { ...s, house, home: { ...D.emptyHome(), own: all, roof: i, suit: i } }; out.push(V.strip(q), V.upgrade(q), V.deco(q)); }
+  for (const k of D.HOME_KEYS) out.push(V.askHome(s, k));
   return out;
 }
 
@@ -51,7 +55,7 @@ test('ทุกหน้าวาดได้ทุกช่วงเกม ไ�
     for (const m of html.matchAll(/src="(art\/[^"]+)"/g)) used.add(m[1]);
   }
   for (const k of D.CROP_KEYS) used.add(`art/veg-${k}-2.svg`).add(`art/veg-${k}-3.svg`);
-  for (let i = 1; i <= 4; i++) { used.add(`art/house-${i}.svg`).add(`art/plot-${i}-wet.svg`); if (i < 4) used.add(`art/plot-${i}-dry.svg`); }
+  for (let i = 1; i <= 4; i++) { used.add(`art/house-${i}.svg`).add(`art/house-${Math.max(2, i)}-r1.svg`).add(`art/plot-${i}-wet.svg`); if (i < 4) used.add(`art/plot-${i}-dry.svg`); }
   for (const f of used) assert.ok(existsSync(new URL(f, dist)), 'ไม่มีไฟล์ ' + f);
   const spare = readdirSync(new URL('art/', dist)).filter((f) => !used.has('art/' + f));
   const known = ['scene-field.svg', 'ui-star.svg', 'item-twater.svg', 'item-lock.svg'];

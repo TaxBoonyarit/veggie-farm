@@ -102,6 +102,8 @@ function overHtml() {
   if (x === 'order') return V.orders(s, ui);
   if (x === 'dress') return V.dress(s, ui);
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
+  if (x === 'deco') return V.deco(s);
+  if (x === 'suits') return V.suits(s);
   if (x === 'up') return V.upgrade(s);
   if (x === 'barn') return V.barn(s);
   if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s); } // ผักของเขาโตต่อให้เห็นด้วย
@@ -413,7 +415,7 @@ function useOn(k, i) {
 // แตะรัวจุดเดิมแล้วของใต้นิ้วเปลี่ยนไป (หน้าต่างเพิ่งเด้ง แถวเพิ่งเลื่อน) ไม่นับ ส่วนการอัปเกรดนับทีละครั้ง กันเสียเหรียญโดยไม่ตั้งใจ
 let hit = { t: -1e4, x: 0, y: 0, what: '' };
 function slip(e, act) {
-  const t = performance.now(), kind = act.split(':')[0], big = ['soil', 'house', 'plot'].includes(kind), what = big ? kind : act;
+  const t = performance.now(), kind = act.split(':')[0], big = ['soil', 'house', 'plot', 'buyhome'].includes(kind), what = big ? kind : act;
   if (t - hit.t < 350 && Math.hypot(e.clientX - hit.x, e.clientY - hit.y) < 24) {
     if (what !== hit.what) { hit.t = t; return true; }
     if (big) return true;
@@ -482,6 +484,8 @@ const ACTS = {
     if (modal) { if (rival && modal.includes('data-act="theirs"')) { later = !rival.code; rival = null; } next(); if (modal) deaf = performance.now() + 450; return; }
     if (ui.phase === 'shake') return;
     if (ui.screen === 'people' || ui.screen === 'sets') return ACTS.open(ui.from);
+    if (ui.screen === 'suits') return ACTS.open('dress');
+    if (ui.screen === 'deco') return ACTS.open('up');
     if (ui.screen === 'shop' && ui.back) return ACTS.open('barn');
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
@@ -633,7 +637,14 @@ const ACTS = {
   best() { E.wearBest(s); ui.tip = 'ใส่ชิ้นที่ค่าสูงสุดให้แล้ว'; A.play('wear'); keep(); },
   soil(i) { const r = E.upgradePlot(s, +i); if (!r.ok) return fail(r); A.play('up'); toast(`แปลงที่ ${+i + 1} เป็น${D.SOILS[r.lv - 1].name}แล้ว`); done(); },
   plot() { const r = E.openPlot(s); if (!r.ok) { modal = null; toast(WHY[r.why](r)); return fail(r); } modal = null; ui.page = Math.floor((s.plots.length - 1) / 12); A.play('up'); toast(`เปิดแปลงที่ ${s.plots.length} แล้ว`); done(); },
-  house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[s.house - 1].name}แล้ว`); done(); bump($('.view .hs')); },
+  house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[E.houseLv(s) - 1].name}แล้ว`); done(); bump($('.view .hs')); },
+  home(k) { // ยังไม่มีถามก่อนซื้อ มีแล้วแตะเพื่อใช้หรือเก็บ
+    if (!E.hasHome(s, k)) { modal = V.askHome(s, k); A.play('tap'); return; }
+    const r = E.useHome(s, k); if (!r.ok) return fail(r);
+    A.play('wear'); toast(`${r.on ? 'ใช้' : 'เก็บ'}${D.HOME[k].name}แล้ว`); keep();
+  },
+  buyhome(k) { const r = E.buyHome(s, k); if (r.ok) { act(r, 'level', () => `ได้${D.HOME[k].name}แล้ว`); bump($('.view .hs')); } else act(r); },
+  lg(i) { ui.lg = +i; A.play('tap'); },
   wear(slot, r) {
     const k = E.wear(s, slot, +r), nm = D.SLOTS[slot].names[r];
     if (!k.ok && k.why === 'locked' && D.SLOTS[slot] && D.SLOTS[slot].names[r]) { modal = V.askPiece(s, slot, +r); A.play('tap'); return; }
@@ -734,6 +745,7 @@ document.addEventListener('click', (e) => {
   else if (e.detail === 0) onPlot(intent(i), i, true); // กดจากแป้นพิมพ์หรือโปรแกรมอ่านจอ
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fname' && !e.isComposing) { e.target.blur(); ACTS.join(); render(); return; } if (e.key === 'Escape' && (modal || ui.screen || ui.aim)) { if (!modal && !ui.screen) ACTS.unaim(); else ACTS.close(); render(); } });
+addEventListener('pointerdown', () => { if (E.recall(s)) keep(1); });
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') && e.target.nodeName !== 'TEXTAREA') e.preventDefault(); });
 
 // ---------- เริ่มเกม ----------

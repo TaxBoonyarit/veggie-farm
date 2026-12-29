@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as D from '../dist/data.mjs';
-import { nameOf, rival, timeLeft, visit } from '../dist/view.mjs';
+import { nameOf, rival, timeLeft, visit, rank, leagueNow } from '../dist/view.mjs';
 import { guest } from '../dist/save.mjs';
 const dir = new URL('../supabase/migrations/', import.meta.url);
 const sql = readdirSync(dir).sort().map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
@@ -56,5 +56,19 @@ test('สัตว์ในฐานข้อมูลตรงกับใน�
   assert.deepEqual(rows, D.ANIMAL_KEYS.map((k) => [k, D.ANIMALS[k].time, D.ANIMALS[k].sell, D.ANIMALS[k].xp, D.ANIMALS[k].cost]));
   const rooms = [...sql.slice(sql.lastIndexOf('function farm.rooms()')).split('$$;')[0].matchAll(/\('(\w+)', array\[(\d+), (\d+), (\d+)\]\)/g)].map((m) => [m[1], [+m[2], +m[3], +m[4]]]);
   assert.deepEqual(rooms, D.ANIMAL_KEYS.map((k) => [k, D.ANIMALS[k].room]));
+  const homes = [...sql.slice(sql.lastIndexOf('function farm.homes()')).split('$$;')[0].matchAll(/\('(\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]]);
+  assert.deepEqual(homes, D.HOME_KEYS.map((k) => [k, D.HOME[k].cost]));
+  const up = sql.slice(sql.lastIndexOf('function farm.home_cost')).match(/array\[0, (\d+), (\d+)\]/); assert.deepEqual([+up[1], +up[2]], [D.HOUSES[4].cost, D.HOUSES[4].cost + D.HOUSES[5].cost]);
+  const lg = sql.slice(sql.lastIndexOf('function farm.league')).split('$$;')[0].match(/<= (\d+)/g).map((t) => +t.slice(3)); assert.deepEqual(lg, D.LEAGUES.slice(0, 2).map((q) => q.to));
   assert.ok(sql.includes(`d * ${D.HERD.reduce((a, k) => a + D.ANIMALS[k].cost * D.RANCH.saleBorn, 0)}`), 'เพดานเงินจากขายลูกสัตว์');
+});
+
+test('ลีก: เปิดลีกตัวเองเมื่อมีคู่แข่งพอ ฐานข้อมูลรุ่นเก่าที่ไม่มีลีกยังดูได้', () => {
+  const r = (t, score, more) => ({ name: [0, 1, 22], title: t, pub: '', score, lv: 5, medals: [0, 0, 0], ...more });
+  const top = [r('ก', 900), r('ข', 500, { me: true }), r('ค', 300), r('ง', 200)], me = { name: [0, 1, 22], title: 'ข', score: 500, rank: 2, medals: [0, 0, 0], lg: 0 };
+  const q = { top, count: 4, me, lgs: [{ count: 3, rank: 1, top: top.slice(1) }, { count: 0, rank: 1, top: [] }, { count: 1, rank: 1, top: [top[0]] }] }, s = { level: 1 };
+  assert.equal(leagueNow(q), 0); assert.equal(leagueNow(q, -1), -1); assert.equal(leagueNow({ top, me }), -1); assert.equal(leagueNow({ ...q, me: null }), -1);
+  const own = rank(s, { board: q, naming: null }); assert.match(own, /อันดับ 1 จาก 3/);
+  for (const lg of [-1, 0, 1, 2]) { const h = rank(s, { board: q, naming: null, lg }); assert.doesNotMatch(h, /undefined|NaN|null/); if (lg) assert.match(h, /อันดับ 2 จาก 4/); }
+  assert.doesNotMatch(rank(s, { board: { top, count: 4, me }, naming: null }), /เลือกลีก/);
 });

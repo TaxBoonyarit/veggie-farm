@@ -2,7 +2,7 @@
 // กันคนแก้ตัวเลขในเครื่องเอง ใครอ่านโค้ดแล้วปลอมประวัติให้ตรงกันทั้งหมดยังทำได้ แต่ได้ไม่เกินที่เวลาจริงจะปลูกทัน
 // เกณฑ์ต้องไม่ต่ำกว่าที่กติกาให้ได้ เปลี่ยนที่มาของเหรียญหรือ XP ใน engine ต้องแก้ที่นี่ด้วย (tests/ledger.test.mjs เล่นจริงเทียบให้)
 import * as D from './data.mjs';
-import { powerOf, statOf, peek, penOf } from './engine.mjs';
+import { powerOf, statOf, peek, penOf, houseLv } from './engine.mjs';
 
 const BORN_DAY = D.HERD.reduce((a, k) => a + D.ANIMALS[k].cost * D.RANCH.saleBorn, 0); // ชนิดละไม่เกินวันละตัว
 const RUSH = 5; // ชุดและดิน 1.6 x ปุ๋ย 2 x โชคดีเฉลี่ย 1.4 รวมไม่เกิน 5 เท่าของเวลาจริง
@@ -23,11 +23,12 @@ export function maxCoins(s, now) {
   const days = Math.ceil(Math.max(0, now - s.born) / 864e5) + 2;
   let gain = D.START.coins + 100 + s.total.earned + Math.min(s.loot, days * D.LOOT_DAY) + Math.min(s.ranch.sold, days * BORN_DAY), spent = 0;
   for (let l = 2; l <= s.level; l++) gain += 20 + l * 15;
-  const drawn = Math.max(s.total.draws, pulls(s)), free = days;
+  const drawn = Math.max(s.total.draws, pulls(s)), free = days * (houseLv(s) >= 6 ? 2 : 1);
   const back = Math.max(0, ...gear(s).filter((g) => s.own[g.id] >= D.maxStar(g.slot)).map((g) => D.REFUND[D.rankOf(g.r)]));
   gain += (drawn - pulls(s)) * back;
   for (let i = 7; i <= s.plots.length; i++) spent += D.plotCost(i);
-  for (let h = 1; h < s.house; h++) spent += D.HOUSES[h].cost;
+  for (let h = 1; h < houseLv(s); h++) spent += D.HOUSES[h].cost;
+  for (const k in s.home.own) spent += D.HOME[k].cost;
   for (const k in s.barn) spent += s.barn[k].filter((_, i) => !peek(s, k, i).born).length * D.ANIMALS[k].cost;
   for (const k of D.ANIMAL_KEYS) for (let i = 0; i < (s.ranch.size[k] || 0); i++) spent += D.ANIMALS[k].room[i];
   for (const p of s.plots) for (let l = 1; l < p.lv; l++) spent += D.SOILS[l].cost;
@@ -53,7 +54,9 @@ export function audit(s, now, sure) {
   s.coins = Math.min(s.coins, Math.max(0, maxCoins(s, now)));
   return JSON.stringify(s) !== before;
 }
-function repossess(s, now) { // คืนของที่ซื้อด้วยเงินที่ไม่มีอยู่จริง ชิ้นแพงก่อน หยุดทันทีที่บัญชีลงตัว
+function repossess(s, now) { // คืนของที่ซื้อด้วยเงินที่ไม่มีอยู่จริง ของสวยงามก่อน แล้วชิ้นแพงก่อน หยุดทันทีที่บัญชีลงตัว
+  for (const k of Object.keys(s.home.own).sort((a, b) => D.HOME[b].cost - D.HOME[a].cost)) if (maxCoins(s, now) < 0) { delete s.home.own[k]; const { kind } = D.HOME[k]; if (kind !== 'yard' && s.home[kind] === +k.slice(-1)) s.home[kind] = 0; }
+  while (maxCoins(s, now) < 0 && s.home.up) s.home.up--;
   for (const g of gear(s).filter((q) => q.id !== 'hat0' && q.id !== 'shirt0').sort((a, b) => D.rankOf(b.r) - D.rankOf(a.r))) {
     if (maxCoins(s, now) >= 0) return;
     s.total.draws = Math.max(0, s.total.draws - s.own[g.id] - 1);

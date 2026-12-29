@@ -147,4 +147,12 @@ put('baby-hen', AB, AS + RC.chick()); put('baby-sheep', AB, AS + RC.lamb()); put
 put('care-pellet', '-2 0 104 104', RC.feed()); put('care-med', '-2 0 104 104', RC.med()); put('care-vita', '-2 0 104 104', RC.vita())
 put('face-vet', '20 8 120 124', RC.vet()); put('face-keeper', '20 8 120 124', RC.keeper()); put('pen-grave', '10 24 100 90', RC.grave())
 put('scene-barn', '0 24 360 126', AN.barn()); put('item-tpen', '-2 0 104 96', AN.pen())
+# บ้านขั้น 5-6 สีหลังคา ลานบ้าน และชุดแฟชั่น
+import manor as MN
+HS = '<ellipse cx="100" cy="132" rx="94" ry="7" fill="#17402B" opacity="0.22"/>'
+for k in (5, 6): put(f'house-{k}', '0 -4 200 144', HS + f'<g transform="translate(1 4) scale(.99 .97)">{MN.HOUSE[k]()}</g>')
+for k in MN.TILE:
+    for i in range(3): put(f'house-{k}-r{i + 1}', '0 -4 200 144', HS + (f'<g transform="translate(1 4) scale(.99 .97)">{MN.roofed(k, i)}</g>' if k > 4 else MN.roofed(k, i)))
+for k in MN.YARD: put(f'yard-{k}', MN.LOT, MN.YARD[k]()); put(f'deco-{k}', '-4 -4 108 108', MN.ICON[k]())
+for i, (h, s) in enumerate(MN.SUIT, 1): put(f'f-suit{i}', FB, s()); put(f'f-suithat{i}', '0 -14 160 234', h())
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')

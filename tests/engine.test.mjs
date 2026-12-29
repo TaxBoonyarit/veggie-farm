@@ -188,7 +188,12 @@ test('เปิดแปลงตามขั้นบ้าน และอั�
   assert.equal(E.openPlot(s).why, 'house');
   for (let h = 2; h <= 4; h++) { assert.ok(E.upgradeHouse(s).ok); while (E.openPlot(s).ok); assert.equal(s.plots.length, D.HOUSES[h - 1].plots); }
   assert.equal(E.openPlot(s).why, 'full');
-  assert.equal(E.upgradeHouse(s).why, 'max');
+  const cap = E.helperCap(s);
+  s.coins = 6e5;
+  assert.ok(E.upgradeHouse(s).ok); assert.equal(E.helperCap(s), (cap / 3) * 4); assert.equal(E.openPlot(s).why, 'full');
+  assert.equal(E.freeLeft(s), 1); assert.ok(E.upgradeHouse(s).ok); assert.equal(E.freeLeft(s), 2); assert.equal(s.house, 4); assert.equal(E.houseLv(s), 6);
+  assert.equal(E.upgradeHouse(s).why, 'max'); assert.equal(s.coins, 50000);
+  s.coins = 1e6;
   const base = E.speedOf(s, { ...s.plots[0], wet: true });
   E.upgradePlot(s, 0);
   assert.ok(Math.abs(E.speedOf(s, { ...s.plots[0], wet: true }) / base - 1.15) < 1e-9);
@@ -354,7 +359,7 @@ test('คนสวน: หยุดเมื่อครบจำนวนหร
   E.hire(s);
   const r = E.advance(s, T0 + 3600e3, () => 0.99);
   assert.equal(r.picked.length, 6 * D.HELPER.rounds);
-  assert.equal(E.helperOn(s), false);
+  assert.equal(s.helper.left, 0); assert.ok(s.at >= s.helper.until || E.helperOn(s), 'เวลายังเหลือ ต้องยังจ้างอยู่');
   assert.ok(s.plots.every(E.isRipe), 'รอบสุดท้ายปลูกไว้แล้วโตรอเจ้าของมาเก็บ');
   const t = fresh();
   t.level = 3; t.coins = 1e4; t.seeds = { chili: 6 };
@@ -573,4 +578,30 @@ test('ภารกิจ 7 วัน: วันละข้อ รับซ้�
 test('ลูกค้าสั่งมากขึ้นตามเลเวล แต่ราคาไม่เกินเพดานของตัวตรวจบัญชี', () => {
   const avg = (lv) => { const s = E.newState(T0, rng(1)); s.level = lv; let sum = 0; for (let i = 0; i < 400; i++) { const o = E.makeOrder(s, rng(i + 1)); const v = o.need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0); assert.ok(o.pay <= v * D.ORDER_BONUS + 8); assert.ok(o.need.every((q) => q.n <= 60)); sum += o.pay; } return sum / 400; };
   assert.ok(avg(30) > avg(15) && avg(15) > avg(8)); assert.ok(Math.abs(avg(60) - avg(90)) < 1, 'มีเพดาน');
+});
+
+test('คฤหาสน์สุ่มฟรีวันละ 2 ครั้ง ครั้งที่ 3 เสียเงิน วันใหม่ได้ใหม่', () => {
+  const s = fresh(); Object.assign(s, { house: 4, coins: 1000 }); s.home.up = 2;
+  assert.equal(E.draw(s, 'box', 1).cost, 0); assert.equal(E.draw(s, 'egg', 1).cost, 0);
+  assert.equal(E.draw(s, 'box', 1).cost, D.DRAW_ONE);
+  E.advance(s, s.at + 86400000); assert.equal(E.freeLeft(s), 2);
+});
+
+test('ของแต่งบ้านและชุดแฟชั่น: ซื้อครั้งเดียว เปิดปิดได้ ไม่เปลี่ยนค่าพลัง', () => {
+  const s = fresh(); s.coins = 10; const p = E.power(s);
+  assert.equal(E.buyHome(s, 'fence').why, 'coins'); assert.equal(E.buyHome(s, 'constructor').why, 'none'); assert.equal(E.useHome(s, 'pond').why, 'none');
+  s.coins = 1e6;
+  for (const k of D.HOME_KEYS) { const was = s.coins; assert.ok(E.buyHome(s, k).ok, k); assert.equal(was - s.coins, D.HOME[k].cost); assert.equal(E.buyHome(s, k).why, 'max'); assert.equal(was - s.coins, D.HOME[k].cost); }
+  assert.deepEqual(E.power(s), p); assert.equal(s.home.suit, 3); assert.equal(E.lookOf(s).suit, 3); assert.deepEqual(E.yardOf(s), D.YARD);
+  assert.equal(E.roofOf(s), 0, 'กระท่อมทาสีไม่ได้'); s.house = 2; assert.equal(E.roofOf(s), 3);
+  assert.equal(E.useHome(s, 'pond').on, false); assert.ok(!E.yardOf(s).includes('pond')); assert.equal(E.useHome(s, 'roof1').on, true); assert.equal(s.home.roof, 1); assert.equal(E.useHome(s, 'roof1').on, false);
+  E.wearBest(s); assert.equal(s.home.suit, 3, 'ใส่ชุดดีสุดไม่ถอดชุดแฟชั่น'); E.wear(s, 'hat', 0); assert.equal(s.home.suit, 0);
+});
+
+test('คนสวน: เล่นอยู่ทำงานจนครบ 1 วันจริง ไม่หยุดเพราะครบจำนวนแปลง ปิดเกมยังจำกัดเหมือนเดิม', () => {
+  const s = fresh(); Object.assign(s, { level: 9, tut: 99, coins: 1e5 }); s.seeds.bung = 1e5; s.plots.forEach((_, i) => E.plant(s, i, 'bung')); assert.ok(E.hire(s).ok);
+  const cap = E.helperCap(s), end = s.helper.until; let n = 0;
+  assert.equal(E.advance(s, s.at + 3600e3).picked.length, cap, 'ไม่แตะเลย 1 ชั่วโมง ได้เท่าโควตา'); assert.equal(E.advance(s, s.at + 3600e3).picked.length, 0);
+  while (s.at + 60e3 < end) { assert.ok(E.helperOn(s)); E.recall(s); n += E.advance(s, s.at + 60e3).picked.length; }
+  assert.ok(n > cap * 100, String(n)); E.advance(s, end); assert.equal(E.helperOn(s), false); assert.equal(E.recall(s), false); assert.equal(E.hire(s).ok, true);
 });

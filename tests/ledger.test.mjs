@@ -36,6 +36,7 @@ test('เสกเหรียญ 200,000 แล้วถูกดึงกล�
 test('แก้อย่างอื่นแทนเหรียญก็ไม่รอด และแก้แล้วเล่นต่อได้', () => {
   const cheats = {
     ยอดขาย: (s) => { s.total.earned += 2e5; s.coins += 2e5; }, ผักในตะกร้า: (s) => { s.basket.melon = 9999; },
+    ของแต่งบ้าน: (s) => { s.house = 4; s.home = { up: 2, own: Object.fromEntries(D.HOME_KEYS.map((k) => [k, 1])), roof: 3, suit: 3, free: '' }; },
     เลเวล: (s) => { s.level = 80; s.coins += 5e4; }, นับผัก: (s) => { s.grown.melon = 1e6; s.total.harvest += 1e6; s.basket.melon = 5e5; s.total.earned += 5e8; s.coins = 5e8; },
     ใช้เงินไปแล้ว: (s) => { s.coins = 0; s.house = 4; while (s.plots.length < 24) s.plots.push({ lv: 4, k: null, done: 0, wet: true, fed: false, x2: false }); for (const k of D.SLOT_KEYS) for (let r = 0; r < 5; r++) s.own[k + r] = D.maxStar(k); s.on = { hat: 5, shirt: 5, shoes: 5, pet: 5, neck: 5 }; }
   };

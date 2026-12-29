@@ -33,13 +33,17 @@ export function revive(raw, now, rnd) {
     });
     while (s.plots.length < D.START.plots) s.plots.push({ lv: 1, k: null, done: 0, wet: false, fed: false, x2: false, bug: null });
   }
-  s.house = Math.max(int(raw.house, 1, D.HOUSES.length, 1), D.HOUSES.findIndex((h) => h.plots >= s.plots.length) + 1); // แปลงที่มีอยู่แล้วต้องเข้าถึงได้ครบ
+  s.house = Math.max(int(raw.house, 1, D.BASE_HOUSE, 1), D.HOUSES.findIndex((h) => h.plots >= s.plots.length) + 1); // แปลงที่มีอยู่แล้วต้องเข้าถึงได้ครบ
+  const hm = raw.home && typeof raw.home === 'object' ? raw.home : {}, H = s.home, mine = (kind, v, hi) => { const i = int(v, 0, hi, 0); return i && H.own[kind + i] !== undefined ? i : 0; };
+  H.up = s.house === D.BASE_HOUSE ? int(hm.up, 0, D.HOUSES.length - D.BASE_HOUSE, 0) : 0;
+  for (const k of D.HOME_KEYS) if (hm.own && has(hm.own, k)) H.own[k] = D.HOME[k].kind === 'yard' && !hm.own[k] ? 0 : 1;
+  H.roof = mine('roof', hm.roof, D.ROOFS); H.suit = mine('suit', hm.suit, D.SUITS); H.free = date(hm.free);
   s.seeds = counts(raw.seeds, D.CROP_KEYS);
   s.basket = counts(raw.basket, D.CROP_KEYS);
   s.grown = counts(raw.grown, D.CROP_KEYS, 1e9);
   s.today = counts(raw.today, D.CROP_KEYS, 1e9);
   if (raw.helper && typeof raw.helper === 'object') {
-    const cap = int(raw.helper.cap, 0, D.HOUSES.at(-1).plots * D.HELPER.rounds, 0);
+    const cap = int(raw.helper.cap, 0, D.HOUSES.at(-1).plots * D.HELPER.more, 0);
     s.helper = { until: int(raw.helper.until, 0, now + D.HELPER.hours * 3600000, 0), left: int(raw.helper.left, 0, cap, 0), cap, got: counts(raw.helper.got, D.CROP_KEYS, 1e9), paid: Number.isFinite(raw.helper.paid) ? int(raw.helper.paid, 0, 1e9, 0) : null, owe: int(raw.helper.owe, 0, 1e7, 0) }; // paid null = จ้างแบบจ่ายล่วงหน้าไว้ก่อน 0.7.1 ไม่หักซ้ำ
   }
   s.bugs = (Array.isArray(raw.bugs) ? raw.bugs : []).map(bug).filter(Boolean).slice(0, 18);
@@ -101,7 +105,7 @@ export function guest(q, now) {
   try {
     const on = q.on || {}, own = {};
     for (const k of D.SLOT_KEYS) if (on[k] >= 1 && on[k] <= D.countOf(k)) own[k + (Math.floor(on[k]) - 1)] = 0;
-    const g = revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, barn: q.barn, ranch: q.ranch, level: q.level, house: q.house, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
+    const g = revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, barn: q.barn, ranch: q.ranch, level: q.level, house: q.house, home: q.home, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
     g.still = true; g.ranch.calm = Infinity;
     return g;
   } catch { return null; }
@@ -137,7 +141,7 @@ function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อ
   try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
 }
 // เกม 0.12.0 ลงไปทิ้งช่องที่ไม่รู้จัก แท็บหรือเครื่องที่ยังเป็นรุ่นเก่าจึงเคยลบหัวใจลูกค้า จดไว้อีกที่ แล้วเติมคืนเมื่อเซฟของฟาร์มเดียวกันกลับมาโดยไม่มีช่องนั้น
-const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch'], HERD = ['barn', 'goods', 'made', 'ranch'];
+const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'home'], HERD = ['barn', 'goods', 'made', 'ranch', 'home'];
 function mend(raw, code) { // code = มาจากรหัสหรือเซฟออนไลน์ ไม่เติมสัตว์ให้ เพราะอาจเป็นเซฟของอีกเครื่องที่ยังไม่ได้จ่ายค่าสัตว์
   if (!raw || typeof raw !== 'object' || raw.made !== undefined) return raw;
   const c = read(get(SIDE)), q = c && c.ok && c.raw;

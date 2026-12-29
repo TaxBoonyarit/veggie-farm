@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.15.3';
+export const VERSION = '0.16.0';
 
 const MIN = 60, HOUR = 3600;
 
@@ -20,8 +20,8 @@ export const CROP_KEYS = Object.keys(CROPS);
 export const MASTER = { bung: [40, 250, 1200], kad: [30, 200, 900], chili: [30, 150, 700], tomato: [20, 120, 500], corn: [20, 100, 400], pumpkin: [15, 80, 350], eggplant: [15, 80, 350], melon: [15, 80, 350] };
 export const MASTER_PLUS = 5;
 
-// คนสวนรับจ้าง: จ้างครั้งละ 1 วัน เก็บได้ไม่เกิน rounds รอบต่อแปลง ไม่จ่ายล่วงหน้า หักส่วนแบ่ง share ของกำไร (ราคาขาย - เมล็ด) ตามผักที่เก็บจริง
-export const HELPER = { name: 'ลุงมี', lv: 3, hours: 24, rounds: 3, share: 0.25 };
+// คนสวนรับจ้าง: จ้างครั้งละ 1 วัน ทำงานครบเวลา ตอนคนเล่นไม่อยู่เก็บได้ไม่เกิน rounds รอบต่อแปลง (more = บ้านขั้น 5 ขึ้นไป) กลับมาแตะเกมแล้วนับใหม่ ไม่จ่ายล่วงหน้า หักส่วนแบ่ง share ของกำไร (ราคาขาย - เมล็ด) ตามผักที่เก็บจริง
+export const HELPER = { name: 'ลุงมี', lv: 3, hours: 24, rounds: 3, more: 4, share: 0.25 };
 
 // ของแกล้งเพื่อน ซื้อตอนเข้าดูฟาร์มเขา ราคาหักเมื่อส่งสำเร็จ จำนวนต่อวันและเลเวลขั้นต่ำคุมที่ฐานข้อมูล (farm.prank_rule) ต้องตรงกัน
 // แมลงที่จับได้ให้ปุ๋ยตัวละ 1 ถุง (40 เหรียญ) ราคาของแกล้งต้องแพงกว่าปุ๋ยที่คนโดนได้ ไม่งั้นส่งให้กันเองแล้วกำไร
@@ -67,8 +67,32 @@ export const HOUSES = [
   { name: 'กระท่อม', plots: 12, cost: 0 },
   { name: 'บ้านไม้', plots: 16, cost: 1000 },
   { name: 'บ้านใต้ถุนสูง', plots: 20, cost: 6000 },
-  { name: 'เรือนไทย', plots: 24, cost: 30000 }
+  { name: 'เรือนไทย', plots: 24, cost: 30000 },
+  { name: 'เรือนไทยหมู่', plots: 24, cost: 150000, does: 'ปิดเกมไว้ ลุงมีเก็บได้ 4 รอบ' },
+  { name: 'คฤหาสน์กลางทุ่ง', plots: 24, cost: 400000, does: 'สุ่มฟรีได้วันละ 2 ครั้ง' }
 ];
+export const BASE_HOUSE = 4; // เซฟเก็บบ้านขั้น 1-4 ใน house ขั้นที่สูงกว่านี้เก็บเป็นจำนวนขั้นใน home.up เกมรุ่นเก่าจะได้ไม่ตัดทิ้ง
+// ของแต่งบ้าน สีหลังคา และชุดแฟชั่น: สวยอย่างเดียว ไม่เพิ่มค่าพลัง ซื้อครั้งเดียวได้เลย ราคาต้องตรงกับ farm.homes() ในฐานข้อมูล
+export const HOME = {
+  fence: { kind: 'yard', name: 'รั้วดอกไม้', cost: 3000 },
+  bed: { kind: 'yard', name: 'สวนดอกไม้', cost: 5000 },
+  scare: { kind: 'yard', name: 'หุ่นไล่กา', cost: 8000 },
+  lamp: { kind: 'yard', name: 'โคมไฟ', cost: 15000 },
+  pond: { kind: 'yard', name: 'บ่อปลาคาร์ป', cost: 30000 },
+  roof1: { kind: 'roof', name: 'หลังคาฟ้า', cost: 4000, color: '#5CC3F0' },
+  roof2: { kind: 'roof', name: 'หลังคาชมพู', cost: 4000, color: '#FF9FC0' },
+  roof3: { kind: 'roof', name: 'หลังคาทอง', cost: 50000, color: '#FFD84D' },
+  suit1: { kind: 'suit', name: 'เชฟ', cost: 15000 },
+  suit2: { kind: 'suit', name: 'คาวบอยบ้านทุ่ง', cost: 30000 },
+  suit3: { kind: 'suit', name: 'หมอลำ', cost: 60000 }
+};
+export const HOME_KEYS = Object.keys(HOME);
+export const YARD = HOME_KEYS.filter((k) => HOME[k].kind === 'yard'); // เรียงจากหลังไปหน้า: รั้วอยู่หลังบ้าน ที่เหลืออยู่หน้าบ้าน
+export const ROOFS = 3;
+export const SUITS = 3;
+export const emptyHome = () => ({ up: 0, own: {}, roof: 0, suit: 0, free: '' }); // own: 1 = มีแล้ว ของแต่งลานเป็น 0 ได้ = มีแต่เก็บไว้ก่อน, free = วันที่ใช้สุ่มฟรีครั้งที่ 2
+// ลีกตามจำนวนแปลงตอนต้นสัปดาห์ ต้องตรงกับ farm.league()
+export const LEAGUES = [{ name: 'ไร่เล็ก', to: 12 }, { name: 'ไร่กลาง', to: 20 }, { name: 'ไร่ใหญ่', to: 24 }];
 export const SOILS = [
   { name: 'ดินธรรมดา', does: 'แปลงเริ่มต้น', cost: 0 },
   { name: 'ดินดำ', does: 'ผักโตเร็วขึ้น 15%', cost: 250 },
@@ -178,6 +202,6 @@ export const CARE_KEYS = Object.keys(CARE);
 export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.15.3', title: 'ลูกค้าใจป้ำขึ้น', list: [
-  ['face-k', 'ฟาร์มใหญ่ ลูกค้าสั่งเยอะขึ้น'], ['icon-melon', 'สั่งผักแพงบ่อยขึ้น'], ['item-box', 'คนเริ่มใหม่มีภารกิจ 7 วัน']
+export const NEWS = { v: '0.16.0', title: 'บ้านในฝัน', list: [
+  ['house-6', 'บ้านใหม่ 2 ขั้น'], ['deco-pond', 'แต่งลานบ้านและสีหลังคา'], ['f-suithat3', 'ชุดแฟชั่น ซื้อได้เลยไม่ต้องสุ่ม'], ['item-tfriend', 'อันดับแยกตามขนาดไร่']
 ] };
