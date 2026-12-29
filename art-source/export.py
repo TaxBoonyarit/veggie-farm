@@ -136,4 +136,11 @@ put('ui-star', '-10 -10 20 20', __import__('ink').P(star4(0, 0, 9), '#FFFFFF', '
 # คนสวนรายวันและสมุดนับผัก (อยู่ท้ายสุด เลข id ในไฟล์ก่อนหน้าจะได้ไม่ขยับ)
 put('helper', FB, H.helper()); put('face-h', '20 8 120 124', H.portrait())
 put('item-helper', '-2 -2 104 104', H.icon()); put('item-book', '-2 -2 104 104', H.book())
+# คอกสัตว์
+import animals as AN
+AB = '-16 -4 160 122'
+AS = '<ellipse cx="80" cy="111" rx="44" ry="6" fill="#17402B" opacity="0.22"></ellipse>'
+put('pet-hen', AB, AS + AN.hen()); put('pet-sheep', AB, AS + AN.sheep()); put('pet-sheep-0', AB, AS + AN.sheep(False))
+put('good-hen', '4 2 52 58', AN.PROD['hen']()); put('good-sheep', '2 2 58 58', AN.PROD['sheep']())
+put('scene-barn', '0 0 360 150', AN.barn()); put('item-tpen', '-2 0 104 96', AN.pen())
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')

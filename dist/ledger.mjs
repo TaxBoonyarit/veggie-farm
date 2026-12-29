@@ -12,10 +12,10 @@ const pulls = (s) => gear(s).reduce((a, g) => a + s.own[g.id] + (g.id === 'hat0'
 export function maxEarned(s) {
   const best = (slot) => Math.max(0, ...gear(s).filter((g) => g.slot === slot && ['sell', 'all'].includes(statOf(slot, g.r))).map((g) => powerOf(slot, g.r, s.own[g.id])));
   const plus = 1 + (best('shirt') + best('pet')) / 100, each = Math.max(D.ORDER_BONUS * plus, plus + (3 * D.MASTER_PLUS) / 100);
-  return Math.ceil(sum(D.CROP_KEYS, (k) => { const got = s.grown[k] || 0, sold = got - Math.min(got, s.basket[k] || 0); return sold * D.CROPS[k].sell * each + got * D.CROPS[k].sell * 0.2 + got; }) + Math.min(s.total.orders, s.total.harvest) * 8 * plus);
+  return Math.ceil(sum(D.CROP_KEYS, (k) => { const got = s.grown[k] || 0, sold = got - Math.min(got, s.basket[k] || 0); return sold * D.CROPS[k].sell * each + got * D.CROPS[k].sell * 0.2 + got; }) + sum(D.ANIMAL_KEYS, (k) => ((s.made[k] || 0) - Math.min(s.made[k] || 0, s.goods[k] || 0)) * D.ANIMALS[k].sell) + Math.min(s.total.orders, s.total.harvest) * 8 * plus);
 }
 const xpOf = (lv, xp) => { let a = xp; for (let l = 1; l < lv; l++) a += D.xpNeed(l); return a; };
-const maxXp = (s) => sum(D.CROP_KEYS, (k) => (s.grown[k] || 0) * D.CROPS[k].xp) * 1.5 + Math.min(s.total.orders, s.total.harvest) * 3 + 10;
+const maxXp = (s) => sum(D.CROP_KEYS, (k) => (s.grown[k] || 0) * D.CROPS[k].xp) * 1.5 + sum(D.ANIMAL_KEYS, (k) => (s.made[k] || 0) * D.ANIMALS[k].xp) + Math.min(s.total.orders, s.total.harvest) * 3 + 10;
 
 // เหรียญมากที่สุดที่เป็นไปได้ตอนนี้ ติดลบแปลว่ามีของเกินกว่าเงินที่เคยหาได้
 export function maxCoins(s, now) {
@@ -27,6 +27,7 @@ export function maxCoins(s, now) {
   gain += (drawn - pulls(s)) * back;
   for (let i = 7; i <= s.plots.length; i++) spent += D.plotCost(i);
   for (let h = 1; h < s.house; h++) spent += D.HOUSES[h].cost;
+  for (const k in s.barn) spent += s.barn[k].length * D.ANIMALS[k].cost;
   for (const p of s.plots) for (let l = 1; l < p.lv; l++) spent += D.SOILS[l].cost;
   return Math.floor(gain - spent - Math.max(0, drawn - free) * (D.DRAW_TEN / 10));
 }
@@ -37,6 +38,10 @@ export function audit(s, now, sure) {
   if (sure) {
     const work = sum(keys, (k) => (s.grown[k] || 0) * D.CROPS[k].time), room = s.plots.length * RUSH * (Math.max(0, now - s.born) / 1000 + 43200);
     if (work > room) for (const k of keys) if (s.grown[k]) s.grown[k] = Math.floor((s.grown[k] * room) / work);
+  }
+  for (const k of D.ANIMAL_KEYS) { // สัตว์ให้ของตามเวลาจริงเท่านั้น ไม่มีอะไรเร่งได้
+    if (sure && s.made[k]) s.made[k] = Math.min(s.made[k], Math.floor((D.PEN * (Math.max(0, now - s.born) / 1000 + 43200)) / D.ANIMALS[k].time));
+    if ((s.goods[k] || 0) > (s.made[k] || 0)) s.goods[k] = s.made[k] || 0;
   }
   for (const k of keys) if ((s.basket[k] || 0) > (s.grown[k] || 0)) s.basket[k] = s.grown[k] || 0;
   s.total.harvest = Math.min(s.total.harvest, sum(keys, (k) => s.grown[k] || 0));
@@ -55,6 +60,7 @@ function repossess(s, now) { // คืนของที่ซื้อด้ว
     if (!s.on.pet) s.on.neck = 0;
     s.total.earned = Math.min(s.total.earned, maxEarned(s));
   }
+  for (const k of [...D.ANIMAL_KEYS].reverse()) while (maxCoins(s, now) < 0 && s.barn[k] && s.barn[k].length) { s.barn[k].pop(); if (!s.barn[k].length) delete s.barn[k]; }
   if (maxCoins(s, now) < 0) s.total.draws = Math.min(s.total.draws, pulls(s));
   for (let lv = 4; lv > 1; lv--) for (const p of s.plots) if (p.lv === lv && maxCoins(s, now) < 0) p.lv--;
   while (maxCoins(s, now) < 0 && (s.plots.length > D.START.plots || s.house > 1)) {

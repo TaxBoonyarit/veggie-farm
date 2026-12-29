@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 
 const MIN = 60, HOUR = 3600;
 
@@ -141,3 +141,21 @@ export const TIERS = [
   { name: 'ราชาผัก', from: 900000, color: '#ffd84d' }
 ];
 export const tierOf = (score) => Math.max(0, TIERS.findLastIndex((t) => score >= t.from));
+
+// คอกสัตว์: ให้กินผัก รอครบเวลา แล้วเก็บของไปขาย ลืมให้อาหารสัตว์ไม่ตาย แค่ไม่มีของ
+// เวลา ราคาขาย และ XP ต้องตรงกับ farm.herd() ในฐานข้อมูล / soon = ยังไม่เปิดให้เลี้ยง แต่เซฟกับฐานข้อมูลรู้จักแล้ว
+export const PEN = 3; // ชนิดละกี่ตัว
+export const ANIMALS = {
+  hen: { lv: 8, name: 'ไก่', unit: 'ฟอง', good: 'ไข่ไก่', cost: 1000, eat: 'bung', n: 1, time: 4 * HOUR, sell: 100, xp: 6 },
+  duck: { lv: 10, name: 'เป็ด', unit: 'ฟอง', good: 'ไข่เป็ด', cost: 2500, eat: 'bung', n: 2, time: 6 * HOUR, sell: 180, xp: 10, soon: true },
+  sheep: { lv: 13, name: 'แกะ', unit: 'ก้อน', good: 'ขนแกะ', cost: 6000, eat: 'kad', n: 2, time: 8 * HOUR, sell: 400, xp: 18 },
+  cow: { lv: 22, name: 'วัว', unit: 'ขวด', good: 'นมวัว', cost: 18000, eat: 'corn', n: 2, time: 8 * HOUR, sell: 700, xp: 35, soon: true }
+};
+export const ANIMAL_KEYS = Object.keys(ANIMALS);
+export const HERD = ANIMAL_KEYS.filter((k) => !ANIMALS[k].soon);
+export const PEN_LV = ANIMALS.hen.lv;
+
+// ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
+export const NEWS = { v: '0.14', title: 'คอกสัตว์มาแล้ว', list: [
+  ['pet-hen', 'เลี้ยงไก่ได้ตอนเลเวล 8'], ['pet-sheep', 'เลี้ยงแกะได้ตอนเลเวล 13'], ['face-j', 'ลูกค้า 10 คน ส่งบ่อยได้หัวใจ'], ['item-police', 'กันคนโกงอันดับเข้มขึ้น']
+] };

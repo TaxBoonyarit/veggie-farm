@@ -9,7 +9,7 @@ const dir = new URL('../supabase/migrations/', import.meta.url);
 const sql = readdirSync(dir).sort().map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
 
 test('เวลา ราคา และ XP ของผักในฐานข้อมูลตรงกับในเกม', () => {
-  const last = sql.slice(sql.lastIndexOf('function farm.crops()')), rows = [...last.matchAll(/\('(\w+)', (\d+), (\d+), (\d+)\)/g)].map((m) => [m[1], +m[2], +m[3], +m[4]]);
+  const last = sql.slice(sql.lastIndexOf('function farm.crops()')), rows = [...last.slice(0, last.indexOf('$$;')).matchAll(/\('(\w+)', (\d+), (\d+), (\d+)\)/g)].map((m) => [m[1], +m[2], +m[3], +m[4]]);
   assert.deepEqual(rows, D.CROP_KEYS.map((k) => [k, D.CROPS[k].time, D.CROPS[k].sell, D.CROPS[k].xp]));
 });
 test('ชื่อบนอันดับมี 20 x 20 คำ ไม่ซ้ำ และชื่อแปลก ๆ จากเซิร์ฟเวอร์ไม่ทำให้หน้าพัง', () => {
@@ -48,4 +48,10 @@ test('ยาม ตำรวจ ขโมย และค่าปรับใ�
   const fines = Object.fromEntries([...sql.slice(sql.lastIndexOf('function farm.fines()')).split('$$')[1].matchAll(/\('(\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]]));
   assert.deepEqual(fines, { ...Object.fromEntries(Object.entries(D.PRANKS).map(([k, q]) => [k, q.cost * D.POLICE.fine])), steal: D.STEAL.fine });
   assert.ok(D.LOOT_DAY >= D.PRANK.out * (D.STEAL.take + Math.max(...D.STEAL.extra)) * Math.max(...Object.values(D.CROPS).map((c) => c.sell)) + D.PRANK.in * Math.max(...Object.values(fines)));
+});
+
+test('สัตว์ในฐานข้อมูลตรงกับในเกม', () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url), sql = readdirSync(dir).sort().map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const last = sql.slice(sql.lastIndexOf('function farm.herd()')), rows = [...last.slice(0, last.indexOf('$$;')).matchAll(/\('(\w+)', (\d+), (\d+), (\d+), (\d+)\)/g)].map((m) => [m[1], +m[2], +m[3], +m[4], +m[5]]);
+  assert.deepEqual(rows, D.ANIMAL_KEYS.map((k) => [k, D.ANIMALS[k].time, D.ANIMALS[k].sell, D.ANIMALS[k].xp, D.ANIMALS[k].cost]));
 });

@@ -7,6 +7,7 @@ const BAK = KEY + ':bak', BROKEN = KEY + ':broken', SIDE = KEY + ':side';
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); // กันชื่ออย่าง constructor ที่มีอยู่ในทุก object
 const int = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.floor(+v))) : d);
 const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+const date = (t) => (typeof t === 'string' && /^\d{1,5}-\d{1,2}-\d{1,2}$/.test(t) ? t : '');
 const counts = (o, keys, hi = 1e6) => Object.fromEntries(keys.map((k) => [k, int(o && o[k], 0, hi, 0)]).filter(([, n]) => n));
 
 // แมลงจากฟาร์มอื่น ชื่อมาจากเครื่องคนอื่น รับเฉพาะตัวอักษรที่ตั้งชื่อฟาร์มได้
@@ -46,12 +47,18 @@ export function revive(raw, now, rnd) {
   s.guard = g && typeof g === 'object' ? { k: int(g.k, 0, D.GUARDS.length - 1, 0), until: int(g.until, 0, day, 0) } : null;
   s.police = int(raw.police, 0, day, 0);
   s.loot = int(raw.loot, 0, 1e9, 0);
+  for (const k of D.ANIMAL_KEYS) {
+    const pen = raw.barn && Array.isArray(raw.barn[k]) ? raw.barn[k].slice(0, D.PEN) : [];
+    if (pen.length) s.barn[k] = pen.map((a) => { const fed = !!(a && a.fed); return { fed, done: fed ? num(a.done, 0, D.ANIMALS[k].time, 0) : 0 }; });
+  }
+  s.goods = counts(raw.goods, D.ANIMAL_KEYS);
+  s.made = counts(raw.made, D.ANIMAL_KEYS);
   s.pals = counts(raw.pals, Object.keys(D.PEOPLE));
-  s.boss = typeof raw.boss === 'string' ? raw.boss.slice(0, 12) : '';
-  s.swapDay = typeof raw.swapDay === 'string' ? raw.swapDay.slice(0, 12) : '';
+  s.boss = date(raw.boss);
+  s.swapDay = date(raw.swapDay);
   s.met = raw.met === true; // เคยเปิดหน้าเพื่อนแล้ว
-  s.items = counts(raw.items, D.ITEM_KEYS);
-  s.bought = counts(raw.bought, D.ITEM_KEYS);
+  s.items = counts(raw.items, D.ITEM_KEYS, 2000);
+  s.bought = counts(raw.bought, D.ITEM_KEYS, 2000);
   if (Array.isArray(raw.orders)) {
     const list = raw.orders.filter((o) => o && has(D.PEOPLE, o.who) && Array.isArray(o.need) && o.need.length && o.need.every((q) => q && has(D.CROPS, q.k)));
     s.orders = list.slice(0, 3).map((o) => ({ id: int(o.id, 1, 1e9, 1), who: o.who, say: int(o.say, 0, D.PEOPLE[o.who].say.length - 1, 0), need: o.need.filter((q, i) => o.need.findIndex((z) => z.k === q.k) === i).slice(0, 3).map((q) => ({ k: q.k, n: int(q.n, 1, 99, 1) })), pay: int(o.pay, 0, 1e7, 0), xp: int(o.xp, 0, 1e5, 0) }));
@@ -59,8 +66,8 @@ export function revive(raw, now, rnd) {
   }
   s.orderId = Math.max(int(raw.orderId, 0, 1e9, 3), ...s.orders.map((o) => o.id));
   while (s.orders.length < 3) s.orders.push(makeOrder(s, rnd)); // ใบที่เสียหายได้ใบใหม่แทน ใบที่ดียังอยู่
-  s.day = typeof raw.day === 'string' ? raw.day.slice(0, 12) : '';
-  s.freeDay = typeof raw.freeDay === 'string' ? raw.freeDay.slice(0, 12) : '';
+  s.day = date(raw.day);
+  s.freeDay = date(raw.freeDay);
   s.sent = int(raw.sent, 0, 1e6, 0);
   s.gift = !!raw.gift;
   s.rainUntil = int(raw.rainUntil, 0, now + D.RAIN_SECONDS * 1000, 0);
@@ -83,7 +90,7 @@ export function guest(q, now) {
   try {
     const on = q.on || {}, own = {};
     for (const k of D.SLOT_KEYS) if (on[k] >= 1 && on[k] <= D.countOf(k)) own[k + (Math.floor(on[k]) - 1)] = 0;
-    return revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, level: q.level, house: q.house, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
+    return revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, barn: q.barn, level: q.level, house: q.house, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
   } catch { return null; }
 }
 
@@ -104,7 +111,7 @@ export function fromCode(code, now) { // ทิ้งช่องว่าง �
   try {
     const j = decodeURIComponent(escape(atob(b))), raw = JSON.parse(j);
     if (tag === 'VF1' ? sum(b) !== h || raw.seed !== undefined : sign(j) !== h) return null; // VF1 = รหัสของรุ่น 0.1.0-0.1.1 ซึ่งยังไม่มี seed
-    return revive(mend(raw), now);
+    return revive(mend(raw, true), now);
   } catch { return null; }
 }
 
@@ -117,11 +124,12 @@ function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อ
   try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
 }
 // เกม 0.12.0 ลงไปทิ้งช่องที่ไม่รู้จัก แท็บหรือเครื่องที่ยังเป็นรุ่นเก่าจึงเคยลบหัวใจลูกค้า จดไว้อีกที่ แล้วเติมคืนเมื่อเซฟของฟาร์มเดียวกันกลับมาโดยไม่มีช่องนั้น
-const EXTRA = ['pals', 'boss', 'swapDay'];
-function mend(raw) {
-  if (!raw || typeof raw !== 'object' || raw.pals !== undefined) return raw;
+const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made'];
+function mend(raw, code) { // code = มาจากรหัสหรือเซฟออนไลน์ ไม่เติมสัตว์ให้ เพราะอาจเป็นเซฟของอีกเครื่องที่ยังไม่ได้จ่ายค่าสัตว์
+  if (!raw || typeof raw !== 'object' || raw.made !== undefined) return raw;
   const c = read(get(SIDE)), q = c && c.ok && c.raw;
-  return q && q.seed === raw.seed ? { ...raw, ...Object.fromEntries(EXTRA.filter((k) => q[k] !== undefined).map((k) => [k, q[k]])) } : raw;
+  // run = เวลาเล่นสะสม เซฟที่เก่ากว่าตอนจดคือการย้อนเซฟ ไม่เติมให้ ไม่งั้นย้อนไปก่อนซื้อแล้วได้สัตว์ฟรี
+  return q && q.seed === raw.seed && raw.run >= q.run ? { ...raw, ...Object.fromEntries(EXTRA.filter((k) => q[k] !== undefined && raw[k] === undefined && !(code && ['barn', 'goods', 'made'].includes(k))).map((k) => [k, q[k]])) } : raw;
 }
 const safely = (raw, now) => { try { return revive(mend(raw), now); } catch { return null; } };
 const COUNTS = ['harvest', 'orders', 'draws', 'earned'];
@@ -134,7 +142,7 @@ export function save(s) {
   const j = JSON.stringify(s), t = tagged(j, j);
   if (!put(KEY, t)) return false;
   put(BAK, sound ? known : t); // ชุดสำรองคือเซฟที่ถูกต้องก่อนหน้านี้ 1 ครั้ง
-  const x = JSON.stringify(Object.fromEntries(['seed', ...EXTRA].map((k) => [k, s[k]])));
+  const x = JSON.stringify(Object.fromEntries(['seed', 'run', ...EXTRA].map((k) => [k, s[k]])));
   put(SIDE, tagged(x, x));
   known = t; sound = true;
   return true;

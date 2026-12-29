@@ -32,7 +32,7 @@ function greet(r) { // เล่าสิ่งที่เกิดระหว
     for (const p of r.picked) got[p.k] = (got[p.k] || 0) + p.n;
     queue.push({ html: V.helped(s, got, r.wage), sound: 'win1' });
     chores(r, true);
-  } else if (s.tut >= 5 && r.ripe > 0 && !ui.screen) queue.push({ html: V.welcome(r) });
+  } else if (s.tut >= 5 && (r.ripe > 0 || r.eggs > 0) && !ui.screen) queue.push({ html: V.welcome(r) });
   if (!g) news();
 }
 function chores(r, quietly) { // งานที่คนสวนเพิ่งทำ
@@ -92,6 +92,7 @@ function overHtml() {
   if (x === 'dress') return V.dress(s, ui);
   if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
   if (x === 'up') return V.upgrade(s);
+  if (x === 'barn') return V.barn(s);
   if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s); } // ผักของเขาโตต่อให้เห็นด้วย
   const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'people' ? V.people(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
@@ -112,13 +113,14 @@ function fit() {
   farm.style.setProperty('--pw', Math.floor(best.pw) + 'px');
 }
 function render() {
-  const full = !modal && ['shop', 'order', 'dress', 'draw', 'up', 'visit'].includes(ui.screen);
+  const full = !modal && ['shop', 'order', 'dress', 'draw', 'up', 'visit', 'barn'].includes(ui.screen);
   if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
   if (!full) fit();
   farm.inert = !!(modal || ui.screen);
   farm.classList.toggle('aiming', !!ui.aim);
   paint(over, overHtml());
   over.classList.toggle('on', !!(modal || ui.screen));
+  if (ui.top && !modal && ui.screen === 'barn') { $('.barn .scroll').scrollTop = ui.top; ui.top = 0; } // กล่องซื้อมาแทนหน้าคอก ปิดแล้วกลับไปที่เดิม
   if (!step && (modal || ui.screen)) { step = true; try { history.pushState({ farm: 1 }, ''); } catch { /* เบราว์เซอร์ไม่ให้เพิ่มประวัติ */ } }
   placeTutor();
   if (!modal && !ui.screen) showSeed();
@@ -165,9 +167,11 @@ function hint() {
   if (s.plots.some((p) => !p.k)) return `แตะแปลงว่างเพื่อปลูก${D.CROPS[ui.seed].name}`;
   return 'แตะแปลงที่กำลังโตเพื่อดูรายละเอียดหรือใส่ปุ๋ย';
 }
+const lacks = (r) => (r.held ? 'ผักที่เหลือลูกค้าสั่งไว้ แตะทีละตัวถ้าจะให้' : `ขาด${Object.entries(r.more).map(([k, q]) => `${D.CROPS[k].name} ${q}`).join(' ')}`); // ตัวที่ยังหิวเพราะอะไร
 const WHY = {
   coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
   none: () => 'ไม่มีของชิ้นนี้', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
+  food: (r) => (r.more ? lacks(r) : `${D.CROPS[r.k].name}ไม่พอ ขาดอีก ${r.need}`), pen: () => 'คอกเต็มแล้ว', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
   hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', onduty: () => 'จ้างไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
 };
 function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
@@ -428,6 +432,7 @@ function lift() { g = null; if (queue.length) { news(); render(); } }
 const ACTS = {
   open(x, tab) {
     if (ui.phase === 'shake') return; // รอดูผลสุ่มก่อน
+    ui.back = x === 'shop' && ui.screen === 'barn';
     if (x === 'people') ui.from = ui.screen === 'me' ? 'me' : 'order';
     if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = ''; ui.naming = null;
@@ -441,6 +446,7 @@ const ACTS = {
     if (modal) { if (rival && modal.includes('data-act="theirs"')) { later = !rival.code; rival = null; } next(); if (modal) deaf = performance.now() + 450; return; }
     if (ui.phase === 'shake') return;
     if (ui.screen === 'people') return ACTS.open(ui.from);
+    if (ui.screen === 'shop' && ui.back) return ACTS.open('barn');
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
   go(x) { next(); ACTS.open(x); }, // จากปุ่มในกล่องเลเวลอัป
@@ -504,21 +510,39 @@ const ACTS = {
     v.busy = true; v.note = steal ? 'กำลังย่องเข้าไป…' : 'กำลังส่ง…'; A.play('tap'); render();
     if (steal) { flush(); await cloud(); } // เซิร์ฟเวอร์ดูสัตว์เลี้ยงจากเซฟออนไลน์
     const a = await C.sendPrank(v.pub, k).catch(() => null), r = a && a.r, c = a && D.CROPS[a.veg], went = ['ok', 'block', 'caught', 'miss'].includes(r);
-    v.busy = false; v.sent = !!r && !['name', 'storm', 'nopet', 'empty'].includes(r);
+    v.busy = false; v.sent = !!r && !['name', 'storm', 'nopet', 'empty', 'poor'].includes(r);
     let paid = 0, got = 0;
     if (went) { adopt(); s.coins = Math.max(0, s.coins - q.cost); if (r === 'caught') paid = E.payFine(s, a.fine); if (r === 'ok' && steal) got = E.loot(s, a.gain); keep(); }
-    v.note = !r ? `ต่อเน็ตไม่ได้ ${steal ? '' : 'ไม่เสียเหรียญ '}ลองใหม่อีกครั้ง` : { ok: steal && c ? `ขโมย${c.name}ได้ ${+a.n} ${c.unit} ขายได้ ${got.toLocaleString('en-US')} เหรียญ` : `ส่ง${q.name}แล้ว`, block: steal ? 'ยามไล่ออกมา ไม่ได้อะไรเลย' : `ยามไล่ออกมา ${q.name}ไม่ได้ผล`, caught: `ตำรวจจับได้ เสียค่าปรับ ${paid.toLocaleString('en-US')} เหรียญ`, miss: 'คว้าพลาด กลับมามือเปล่า', nopet: 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะขโมยผักได้', empty: 'ตะกร้าเขาว่าง ไม่มีผักให้ขโมย', name: 'ตั้งชื่อฟาร์มในหน้าเพื่อนก่อน ถึงจะแกล้งได้', low: `ต้องเลเวล ${D.PRANK.lv} ขึ้นไป ถึงจะแกล้งได้`, young: `ฟาร์มนี้ยังไม่ถึงเลเวล ${D.PRANK.lv} แกล้งไม่ได้`, same: 'วันนี้มาฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่', spent: `วันนี้ไปครบ ${D.PRANK.out} ฟาร์มแล้ว`, full: 'วันนี้ฟาร์มนี้โดนแกล้งครบแล้ว', storm: 'วันนี้ฟาร์มนี้โดนพายุไปแล้ว เลือกอย่างอื่น', self: 'นี่ฟาร์มของคุณเอง' }[r] || 'แกล้งฟาร์มนี้ไม่ได้แล้ว';
+    v.note = !r ? `ต่อเน็ตไม่ได้ ${steal ? '' : 'ไม่เสียเหรียญ '}ลองใหม่อีกครั้ง` : { ok: steal && c ? `ขโมย${c.name}ได้ ${+a.n} ${c.unit} ขายได้ ${got.toLocaleString('en-US')} เหรียญ` : `ส่ง${q.name}แล้ว`, block: steal ? 'ยามไล่ออกมา ไม่ได้อะไรเลย' : `ยามไล่ออกมา ${q.name}ไม่ได้ผล`, caught: `ตำรวจจับได้ เสียค่าปรับ ${paid.toLocaleString('en-US')} เหรียญ`, miss: 'คว้าพลาด กลับมามือเปล่า', nopet: 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะขโมยผักได้', poor: `ต้องมีอย่างน้อย ${(+a.need || 0).toLocaleString('en-US')} เหรียญ เผื่อโดนปรับ`, baby: 'ฟาร์มนี้เพิ่งเปิด รอครบ 1 วันก่อน', new: 'ฟาร์มคุณเพิ่งเปิดออนไลน์ รอครบ 1 วันก่อน', flag: 'ฟาร์มนี้ถูกพักไว้ เพราะตัวเลขในเซฟไม่ตรงกับที่เล่นมา', empty: 'ตะกร้าเขาว่าง ไม่มีผักให้ขโมย', name: 'ตั้งชื่อฟาร์มในหน้าเพื่อนก่อน ถึงจะแกล้งได้', low: `ต้องเลเวล ${D.PRANK.lv} ขึ้นไป ถึงจะแกล้งได้`, young: `ฟาร์มนี้ยังไม่ถึงเลเวล ${D.PRANK.lv} แกล้งไม่ได้`, same: 'วันนี้มาฟาร์มนี้ไปแล้ว พรุ่งนี้มาใหม่', spent: `วันนี้ไปครบ ${D.PRANK.out} ฟาร์มแล้ว`, full: 'วันนี้ฟาร์มนี้โดนแกล้งครบแล้ว', storm: 'วันนี้ฟาร์มนี้โดนพายุไปแล้ว เลือกอย่างอื่น', self: 'นี่ฟาร์มของคุณเอง' }[r] || 'แกล้งฟาร์มนี้ไม่ได้แล้ว';
     if (went) v.left = Math.max(0, Math.floor(+a.left) || 0);
     if (r === 'ok') { if (!steal) E.prank(v.s, k, 'คุณ'); A.play('win1'); buzz(20); } else A.play('no');
     render();
   },
   skip() { s.tut = 99; keep(); },
+  patch() { queue.push({ html: V.patch() }); news(); },
   page() { ui.page = 1 - ui.page; A.play('tap'); },
   seed(k) { ui.seed = k; ui.aim = ''; A.play('tap'); say(`เลือก${D.CROPS[k].name}แล้ว แตะแปลงว่างเพื่อปลูก`); },
   tab(t) { if (ui.screen === 'draw') { if (ui.phase === 'shake') return; ui.machine = t; ui.phase = 'idle'; ui.got = []; } else ui.tab = t; A.play('tap'); },
   qty(q) { ui.qty = +q; A.play('tap'); },
   buy(k) { const r = E.buySeed(s, k, ui.qty); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้เมล็ด${D.CROPS[k].name} ${ui.qty} เมล็ด`); ui.seed = k; done(); },
   sell(k, q) { const r = E.sellVeg(s, k, +q); if (!r.ok) return fail(r); A.play('coin'); toast(`ขายได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
+  sellgood(k, q) { const r = E.sellGood(s, k, +q); if (!r.ok) return fail(r); A.play('coin'); toast(`ขายได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
+  animal(k, i) {
+    const m = E.mood(s, k, +i), q = D.ANIMALS[k];
+    if (m === 'none') { ui.top = $('.barn .scroll').scrollTop; modal = V.askAnimal(s, k); A.play('tap'); return; }
+    if (m === 'grow') { A.play('tap'); return toast(`อีก ${V.clock(E.penLeft(s, k, +i), true)} ได้${q.good}`); }
+    const r = m === 'ready' ? E.take(s, k, +i) : E.feed(s, k, +i);
+    if (!r.ok) return fail(r);
+    A.play(m === 'ready' ? 'pick' : 'plant'); buzz(12);
+    toast(m === 'ready' ? `ได้${q.good} 1 ${q.unit}` : `${q.name}กิน${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}`);
+    levels(r.ups); done();
+  },
+  adopt(k) { const r = E.adopt(s, k); if (!r.ok) { modal = null; return fail(r); } modal = null; A.play('up'); toast(`ได้${D.ANIMALS[k].name}แล้ว ให้อาหารเลย`); done(); },
+  feedall() {
+    const r = E.feedAll(s); if (!r.ok) return fail(r);
+    A.play('plant'); buzz(12); toast(`ให้อาหาร ${r.n} ตัวแล้ว${r.more ? ' ' + lacks(r) : ''}`); done();
+  },
+  takeall() { const r = E.takeAll(s); if (!r.ok) return fail(r); A.play('pick'); buzz(16); toast('ได้' + Object.entries(r.got).map(([k, q]) => `${D.ANIMALS[k].good} ${q}`).join(' ')); levels(r.ups); done(); },
   sellall() { const r = E.sellSpare(s); if (!r.ok) return fail(r); A.play('coin'); toast(`ขาย ${r.n} ชิ้น ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
   item(k) { const r = E.buyItem(s, k); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้${D.ITEMS[k].name} 1 ชิ้น`); done(); },
   send(id) {
@@ -668,6 +692,11 @@ if (!firstRun) vet();
 const back = firstRun ? { ripe: 0, away: 0, picked: [], ups: [] } : E.advance(s, time());
 ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1);
 greet(back);
+try { // ประกาศแพตช์: คนที่เพิ่งเล่นครั้งแรกไม่ต้องเห็น
+  const k = 'veggie-farm:news';
+  if (!firstRun && s.tut >= 5 && localStorage.getItem(k) !== D.NEWS.v) { queue.unshift({ html: V.patch(), sound: 'win2' }); if (!modal) news(); }
+  localStorage.setItem(k, D.NEWS.v);
+} catch { /* ไม่มีที่เก็บ ไม่ต้องประกาศ */ }
 if (S.trouble) say(S.trouble === 'bak' ? 'เซฟล่าสุดเสียหาย ใช้ชุดสำรองแทนแล้ว' : 'เซฟเดิมเปิดไม่ได้ เริ่มเกมใหม่ให้ก่อน', 9000);
 else if (skew) say('นาฬิกาเครื่องไม่ตรง ใช้เวลาจากเว็บแทน', 6000);
 nudge();

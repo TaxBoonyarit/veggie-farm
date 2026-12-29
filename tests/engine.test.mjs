@@ -482,3 +482,19 @@ test('กันโกง: ย้อนเซฟแล้วได้ออเด
   const seen = new Set(); for (let i = 0; i < 40; i++) { s.swapDay = ''; E.swapFree(s, s.orders[0].id); seen.add(JSON.stringify([s.orders[0].who, s.orders[0].need])); } assert.ok(seen.size > 20, 'แต่ละใบยังต่างกัน');
   assert.equal(E.dayKey(Date.UTC(2026, 11, 28, 16, 59)), '2026-12-28'); assert.equal(E.dayKey(Date.UTC(2026, 11, 28, 17)), '2026-12-29');
 });
+
+test('คอกสัตว์: ซื้อ ให้อาหาร รอ เก็บ ขาย และไม่ตายเมื่อถูกลืม', () => {
+  const s = E.newState(T0, rng(9)); Object.assign(s, { level: 7, coins: 5000, basket: { bung: 100 }, orders: [] });
+  assert.equal(E.adopt(s, 'hen').why, 'level'); s.level = 8;
+  assert.equal(E.adopt(s, 'cow').why, 'level'); assert.equal(E.adopt(s, 'constructor').why, 'level');
+  for (let i = 0; i < 3; i++) assert.ok(E.adopt(s, 'hen').ok);
+  assert.equal(E.adopt(s, 'hen').why, 'pen'); assert.equal(s.coins, 2000);
+  assert.equal(E.take(s, 'hen', 0).ok, false); assert.equal(E.feedAll(s).n, 3); assert.equal(s.basket.bung, 97); assert.equal(E.feed(s, 'hen', 0).why, 'fedup');
+  E.advance(s, T0 + 3.9 * 36e5); assert.equal(E.readyOf(s), 0);
+  E.advance(s, T0 + 30 * 864e5); assert.equal(E.readyOf(s), 3, 'หายไป 30 วันก็ได้ตัวละชิ้นเดียว');
+  assert.deepEqual(E.takeAll(s).got, { hen: 3 }); assert.equal(E.hungryOf(s), 3); assert.equal(s.made.hen, 3);
+  const c = s.coins, e = s.total.earned; assert.equal(E.sellGood(s, 'hen', 3).got, 300); assert.equal(s.coins, c + 300); assert.equal(s.total.earned, e + 300); assert.equal(E.sellGood(s, 'hen', 1).ok, false);
+  s.orders = [{ id: 1, who: 'a', say: 0, need: [{ k: 'bung', n: 97 }], pay: 1, xp: 1 }];
+  const f = E.feedAll(s); assert.deepEqual([f.why, f.held, f.more], ['food', true, { bung: 3 }], 'ไม่กินผักที่ลูกค้าสั่งไว้ และบอกว่ากันไว้'); assert.ok(E.feed(s, 'hen', 0).ok, 'แตะเองให้ได้');
+  assert.equal(E.feed(s, 'hen', 9).ok, false); assert.equal(E.feed(s, 'x', 0).ok, false);
+});

@@ -12,7 +12,7 @@ export function newState(now, rnd = Math.random) {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
@@ -51,18 +51,19 @@ export const leftOf = (s, p) => (p.k ? Math.max(0, (D.CROPS[p.k].time - p.done) 
 export const stageOf = (p) => { const t = p.done / D.CROPS[p.k].time; return t >= 1 ? 3 : t >= 0.4 ? 2 : 1; };
 
 function grow(s, dt) {
+  for (const k in s.barn) for (const a of s.barn[k]) if (a.fed) a.done = Math.min(D.ANIMALS[k].time, a.done + dt);
   for (const p of s.plots) if (p.k && !isRipe(p)) { const t = D.CROPS[p.k].time; p.done += dt * speedOf(s, p); if (p.done > t - 1e-6) p.done = t; }
 }
 // คืน ripe = แปลงที่เพิ่งโต, away = วินาทีที่ผ่านไป, picked = สิ่งที่คนสวนเก็บให้, ups = เลเวลที่ขึ้นจากงานคนสวน
 export function advance(s, now, rnd = Math.random) {
-  const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, job = { picked: [], ups: [], wage: 0, bugs: 0 };
+  const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, had = readyOf(s), job = { picked: [], ups: [], wage: 0, bugs: 0 };
   s.run += away; // เวลาในเกมสะสม ใช้เทียบกับเวลาเซิร์ฟเวอร์ตอนจัดอันดับ
   if (away && helperOn(s)) work(s, now, job, rnd);
   grow(s, Math.max(0, now - s.at) / 1000);
   s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม
   settle(s);
   newDay(s, now);
-  return { ripe: Math.max(0, s.plots.filter(isRipe).length - before), away, ...job };
+  return { ripe: Math.max(0, s.plots.filter(isRipe).length - before), eggs: Math.max(0, readyOf(s) - had), away, ...job };
 }
 const dayNo = (key) => { const [y, m, d] = String(key).split('-'); return Date.UTC(y, m - 1, d) / 86400000 || 0; };
 function newDay(s, now) {
@@ -256,7 +257,61 @@ export function spare(s, k) {
 export function sellSpare(s) {
   let got = 0, n = 0;
   for (const k of D.CROP_KEYS) { const q = spare(s, k); if (q) { got += sellVeg(s, k, q).got; n += q; } }
+  for (const k of D.HERD) { const q = s.goods[k] || 0; if (q) { got += sellGood(s, k, q).got; n += q; } }
   return n ? yes({ got, n }) : no('none');
+}
+
+// ---------- คอกสัตว์ ----------
+export const mood = (s, k, i) => { const a = s.barn[k] && s.barn[k][i]; return !a ? 'none' : !a.fed ? 'hungry' : a.done >= D.ANIMALS[k].time ? 'ready' : 'grow'; };
+const each = (s, m) => D.HERD.flatMap((k) => (s.barn[k] || []).map((_, i) => [k, i]).filter(([, i]) => mood(s, k, i) === m));
+export const readyOf = (s) => each(s, 'ready').length;
+export const hungryOf = (s) => each(s, 'hungry').length;
+export const penLeft = (s, k, i) => Math.max(0, D.ANIMALS[k].time - s.barn[k][i].done);
+export function adopt(s, k) {
+  const q = D.HERD.includes(k) && D.ANIMALS[k], pen = s.barn[k] || [];
+  if (!q || q.lv > s.level) return no('level');
+  if (pen.length >= D.PEN) return no('pen');
+  if (s.coins < q.cost) return no('coins', { need: q.cost });
+  s.coins -= q.cost;
+  s.barn[k] = [...pen, { fed: false, done: 0 }];
+  return yes({ cost: q.cost });
+}
+export function feed(s, k, i) {
+  const q = D.ANIMALS[k], m = mood(s, k, i), have = q ? s.basket[q.eat] || 0 : 0;
+  if (m === 'none') return no('none');
+  if (m !== 'hungry') return no('fedup');
+  if (have < q.n) return no('food', { k: q.eat, need: q.n - have });
+  s.basket[q.eat] = have - q.n;
+  Object.assign(s.barn[k][i], { fed: true, done: 0 });
+  return yes({ k: q.eat, n: q.n });
+}
+export function take(s, k, i) {
+  if (mood(s, k, i) !== 'ready') return no('none');
+  Object.assign(s.barn[k][i], { fed: false, done: 0 });
+  s.goods[k] = (s.goods[k] || 0) + 1; s.made[k] = (s.made[k] || 0) + 1;
+  return yes({ xp: D.ANIMALS[k].xp, ups: gainXp(s, D.ANIMALS[k].xp) });
+}
+// ให้อาหารทั้งคอก ใช้เฉพาะผักที่ลูกค้าไม่ได้สั่งไว้ more = ผักที่ยังขาดของตัวที่ยังหิว held = ในตะกร้ามีผักพอให้อย่างน้อย 1 ตัว แต่ลูกค้าสั่งไว้
+export function feedAll(s) {
+  let n = 0, held = false; const more = {};
+  for (const [k, i] of each(s, 'hungry')) { const q = D.ANIMALS[k]; if (spare(s, q.eat) >= q.n && feed(s, k, i).ok) n++; else more[q.eat] = (more[q.eat] || 0) + q.n; }
+  for (const [k] of each(s, 'hungry')) if ((s.basket[D.ANIMALS[k].eat] || 0) >= D.ANIMALS[k].n) held = true;
+  for (const k in more) more[k] -= spare(s, k);
+  const left = Object.keys(more).length ? { more, held } : {};
+  return n ? yes({ n, ...left }) : no(left.more ? 'food' : 'fedup', left);
+}
+export function takeAll(s) {
+  const got = {}, ups = [];
+  for (const [k, i] of each(s, 'ready')) { ups.push(...take(s, k, i).ups); got[k] = (got[k] || 0) + 1; }
+  return Object.keys(got).length ? yes({ got, ups }) : no('unripe');
+}
+export function sellGood(s, k, n = 1) { // ราคาคงที่ ไม่คูณค่าพลังชุด
+  const have = s.goods[k] || 0;
+  if (!D.HERD.includes(k) || n < 1 || have < n) return no('none');
+  const got = D.ANIMALS[k].sell * n;
+  s.goods[k] = have - n;
+  s.coins += got; s.total.earned += got;
+  return yes({ got });
 }
 
 // ---------- ออเดอร์ ----------
