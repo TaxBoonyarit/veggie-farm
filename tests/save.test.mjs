@@ -49,7 +49,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const k in s.total) s.total[k] = 77;
   s.bugs = [{ k: 'locust', from: 'สวน ข' }];
   s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
-  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.barn = { hen: [{ fed: true, done: 600 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 90 }] }; s.goods = { hen: 2 }; s.made = { hen: 5, sheep: 1 }; s.ranch = { size: { hen: 1 }, bag: { pellet: 3, med: 1 }, vita: T0 + 9e6, vet: T0 + 5e6, calm: T0 + 7e6, sold: 250, keep: { until: T0 + 4e6, got: { hen: 2 }, paid: 30, owe: 4 }, hen: [{ hung: 0, sick: false, left: 0, baby: 0, born: false }, { hung: 86400, sick: true, left: 500, baby: 0, born: true }], sheep: [{ hung: 0, sick: false, left: 0, baby: 900, born: true }] }; s.pals = { a: 6, j: 2 }; s.boss = '2026-12-24'; s.swapDay = '2026-12-24'; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
+  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.barn = { hen: [{ fed: true, done: 600 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 90 }] }; s.goods = { hen: 2 }; s.made = { hen: 5, sheep: 1 }; s.ranch = { size: { hen: 1 }, bag: { pellet: 3, med: 1 }, vita: T0 + 9e6, vet: T0 + 5e6, calm: T0 + 7e6, sold: 250, keep: { until: T0 + 4e6, got: { hen: 2 }, paid: 30, owe: 4 }, hen: [{ hung: 0, sick: false, left: 0, baby: 0, born: false }, { hung: 86400, sick: true, left: 500, baby: 0, born: true }], sheep: [{ hung: 0, sick: false, left: 0, baby: 900, born: true }] }; s.quest = { n: 3, on: false, from: 0, took: '2026-12-24' }; s.pals = { a: 6, j: 2 }; s.boss = '2026-12-24'; s.swapDay = '2026-12-24'; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
   return s;
 }
 test('ทุกฟิลด์ในเซฟอยู่ครบหลังบันทึก โหลด และย้ายเครื่อง', () => {
@@ -98,7 +98,7 @@ test('สุ่มใส่ค่าประหลาดลงทุกฟิ�
 // ---------- รหัสเซฟ ----------
 const oldSum = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
 const oldCode = (raw) => { const b = btoa(JSON.stringify(raw)); return 'VF1.' + oldSum(b) + '.' + b; };
-const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper', 'bugs', 'met', 'pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'guard', 'police', 'loot']) delete a[k]; a.plots.forEach((p) => delete p.bug); return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
+const old = () => { const a = plain(rich()); for (const k of ['seed', 'pulls', 'today', 'helper', 'bugs', 'met', 'pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'quest', 'guard', 'police', 'loot']) delete a[k]; a.plots.forEach((p) => delete p.bug); return a; }; // หน้าตาเซฟของรุ่น 0.1.0-0.1.1
 test('รหัส VF1 ของรุ่นแรกยังกู้ได้ กู้กี่ครั้งก็ได้ผลสุ่มเดิม แต่ปลอม VF1 ใส่ seed เองไม่ได้', () => {
   const c = oldCode(old()), a = fromCode(c, T0), b = fromCode(c, T0);
   assert.equal(a.level, 23);

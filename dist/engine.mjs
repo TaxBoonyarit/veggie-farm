@@ -12,7 +12,7 @@ export function newState(now, rnd = Math.random) {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), quest: { n: 0, on: true, from: 0, took: '' }, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
@@ -63,6 +63,7 @@ export function advance(s, now, rnd = Math.random) {
   s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม
   settle(s);
   newDay(s, now, job);
+  questDay(s);
   return { ripe: Math.max(0, s.plots.filter(isRipe).length - before), eggs: Math.max(0, readyOf(s) - had), away, ...job };
 }
 const dayNo = (key) => { const [y, m, d] = String(key).split('-'); return Date.UTC(y, m - 1, d) / 86400000 || 0; };
@@ -470,22 +471,23 @@ function overnight(s, job = { pen: penJob() }) {
 // ---------- ออเดอร์ ----------
 export const visitors = (s) => Object.keys(D.PEOPLE).filter((w) => (D.PEOPLE[w].lv || 1) <= s.level);
 export const heartsOf = (s, w) => D.HEARTS.filter((q) => (s.pals[w] || 0) >= q.n).length;
+const growOf = (s) => Math.min(D.ORDER_GROW.most, 1 + Math.max(0, s.level - D.ORDER_GROW.from) * D.ORDER_GROW.step);
 export function makeOrder(s, rnd = pullRnd(s.seed, 'order', s.orderId), not = '') { // ผลสุ่มผูกกับเซฟเหมือนตู้สุ่ม ย้อนเซฟแล้วได้ใบเดิม; not = คนที่เพิ่งถูกเปลี่ยนออก ไม่ให้กลับมาทันที
   const used = s.orders.map((o) => o.who), come = visitors(s).filter((w) => !(D.PEOPLE[w].daily && s.boss === s.day));
   const free = come.filter((w) => !used.includes(w)), fresh = free.filter((w) => w !== not);
   const who = pick(fresh.length ? fresh : free.length ? free : come, rnd), p = D.PEOPLE[who];
   if (p.daily) s.boss = s.day;
-  const busyLong = s.orders.some((o) => o.need.some((q) => D.CROPS[q.k].time >= 3600));
+  const G = D.ORDER_GROW, big = growOf(s), slow = s.orders.filter((o) => o.need.some((q) => D.CROPS[q.k].time >= 3600)).length, busyLong = slow >= (big > G.two ? 2 : 1);
   let list = unlocked(s).filter((k) => !(busyLong && D.CROPS[k].time >= 3600));
-  const weight = (k) => { const t = D.CROPS[k].time; return t <= 600 ? 4 : t <= 1800 ? 3 : t <= 3600 ? 2 : 1; };
-  const bag = (ks) => ks.flatMap((k) => Array(weight(k)).fill(k));
+  const weight = (k) => { const t = D.CROPS[k].time; return t <= 600 ? 4 : t <= 1800 ? 3 : (t <= 3600 ? 2 : 1) * (1 + (big - 1) * G.dear); }; // เลเวลสูงขึ้น ลูกค้าหันมาสั่งผักแพง
+  const bag = (ks) => ks.flatMap((k) => Array(Math.max(1, Math.round(weight(k)))).fill(k));
   const need = [];
   const add = () => {
     const ks = list.filter((k) => !need.some((q) => q.k === k)), fond = p.likes ? ks.filter((k) => p.likes.includes(k)) : ks;
     if (!ks.length) return;
     const k = pick(bag(fond.length ? fond : ks), rnd), t = D.CROPS[k].time;
     const [lo, hi] = t <= 120 ? [4, 8] : t <= 600 ? [3, 6] : t <= 3600 ? [2, 4] : [1, 2];
-    need.push({ k, n: Math.max(1, Math.round((lo + Math.floor(rnd() * (hi - lo + 1))) * (p.size || 1))) });
+    need.push({ k, n: Math.max(1, Math.round((lo + Math.floor(rnd() * (hi - lo + 1))) * (p.size || 1) * (t >= 1800 ? big : 1))) });
     if (t >= 3600) list = list.filter((q) => D.CROPS[q].time < 3600);
   };
   add();
@@ -719,6 +721,23 @@ function work(s, now, job, rnd) { // เดินทีละเหตุกา�
     tend(s, job, rnd);
     if (next === Infinity) return;
   }
+}
+
+// ---------- ภารกิจ 7 วันแรก ----------
+// quest = { n: ทำไปแล้วกี่ข้อ, on: เริ่มข้อนี้แล้ว (ไม่ = รอวันใหม่), from: ยอดสะสมตอนเริ่ม, took: วันที่รับรางวัลล่าสุด }
+export function questOf(s) {
+  const q = D.QUESTS[s.quest.n];
+  return !q || !s.quest.on ? null : { ...q, day: s.quest.n + 1, have: Math.min(q.n, Math.max(0, s.total[q.kind] - s.quest.from)) };
+}
+function questDay(s) { const q = D.QUESTS[s.quest.n]; if (q && !s.quest.on && s.quest.took !== s.day) Object.assign(s.quest, { on: true, from: s.total[q.kind] }); }
+export function questTake(s) {
+  const q = questOf(s);
+  if (!q || q.have < q.n) return no('quest');
+  const got = {};
+  if (q.item) { s.items[q.item] = (s.items[q.item] || 0) + q.q; got.item = q.item; got.q = q.q; }
+  if (q.seeds) { got.crop = unlocked(s).at(-1); got.seeds = q.seeds; s.seeds[got.crop] = (s.seeds[got.crop] || 0) + q.seeds; }
+  s.quest = { n: s.quest.n + 1, on: false, from: 0, took: s.day };
+  return yes({ ...got, day: q.day });
 }
 
 // ---------- กันเกมตัน ----------

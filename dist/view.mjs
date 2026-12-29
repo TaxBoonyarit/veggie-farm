@@ -64,6 +64,20 @@ export function tickets(s) {
     return `<button type="button" class="ticket ${ok ? 'ready' : ''}" data-order="${o.id}" data-act="${ok ? 'send:' + o.id : 'open:order'}" aria-label="${ok ? `ส่งผักให้${who.short} ได้ ${E.payOf(s, o)} เหรียญ` : `${who.short}อยากได้ ${list}`}"><span class="who">${img('face-' + o.who)}</span>${ok ? `<span class="go"><b>ส่งเลย</b>${coin(E.payOf(s, o))}</span>` : `<span class="needs n${o.need.length}">${o.need.map((q) => `<span class="${(s.basket[q.k] || 0) >= q.n ? 'full' : ''}">${img('icon-' + q.k)}<b>${Math.min(s.basket[q.k] || 0, q.n)}/${q.n}</b></span>`).join('')}</span>`}</button>`;
   }).join('')}</div>`;
 }
+// ภารกิจ 7 วันแรก: แถบบาง ๆ ใต้ลูกค้า ครบแล้วแตะรับ (div อยู่ตลอด ว่างแล้วซ่อนเอง การวาดซ้ำจะได้ไม่สลับช่อง)
+const QUEST = { harvest: ['item-tbasket', 'เก็บผัก'], orders: ['face-a', 'ส่งออเดอร์'], draws: ['item-box', 'สุ่มของ'] };
+const prizes = (s, q) => `${q.item ? `<span>${img('item-' + q.item)}<b>${q.q}</b></span>` : ''}${q.seeds ? `<span>${img('icon-' + (q.crop || E.unlocked(s).at(-1)))}<b>${q.seeds}</b></span>` : ''}`;
+export function questBar(s) {
+  const q = s.tut >= TUTOR.length ? E.questOf(s) : null;
+  if (!q) return '<div class="quest"></div>';
+  const ok = q.have >= q.n;
+  return `<div class="quest"><button type="button" class="${ok ? 'ok' : ''}" data-act="${ok ? 'quest' : 'quests'}" aria-label="ภารกิจวันที่ ${q.day} ${QUEST[q.kind][1]} ${q.have} จาก ${q.n}${ok ? ' รับรางวัลได้' : ''}"><i>วัน ${q.day}</i><b>${QUEST[q.kind][1]} ${q.have}/${q.n}</b>${ok ? '<em>รับรางวัล</em>' : `<span class="prize2">${prizes(s, q)}</span>`}</button></div>`;
+}
+export function quests(s) {
+  const q = E.questOf(s);
+  return `<section class="modal quests" role="dialog" aria-label="ภารกิจ 7 วัน"><h1>ภารกิจ 7 วัน</h1><ol>${D.QUESTS.map((k, i) => `<li class="${i < s.quest.n ? 'did' : i === s.quest.n ? 'now' : ''}"><i>${i < s.quest.n ? '✓' : i + 1}</i><b>${QUEST[k.kind][1]} ${i === s.quest.n && q ? q.have + '/' : ''}${k.n}</b><span class="prize2">${prizes(s, k)}</span></li>`).join('')}</ol>${btn('close', 'ลุยเลย', 'gold wide')}</section>`;
+}
+export const questWon = (s, r) => `<section class="modal" role="dialog" aria-label="ภารกิจสำเร็จ"><h1>ภารกิจวันที่ ${r.day} สำเร็จ</h1><div class="loot col">${r.item ? `<span>${img('item-' + r.item)}<b>${D.ITEMS[r.item].name} +${r.q}</b></span>` : ''}${r.seeds ? `<span>${img('icon-' + r.crop)}<b>เมล็ด${D.CROPS[r.crop].name} +${r.seeds}</b></span>` : ''}</div>${r.day < D.QUESTS.length ? '<p class="note">พรุ่งนี้มีภารกิจใหม่</p>' : '<p class="note">ครบ 7 วันแล้ว เก่งมาก</p>'}${btn('close', 'เย้', 'gold wide')}</section>`;
 export function plotView(s, i) {
   const p = s.plots[i];
   const max = D.HOUSES[s.house - 1].plots;

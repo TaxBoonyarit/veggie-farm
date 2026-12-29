@@ -62,6 +62,8 @@ export function revive(raw, now, rnd) {
   }
   s.goods = counts(raw.goods, D.ANIMAL_KEYS);
   s.made = counts(raw.made, D.ANIMAL_KEYS);
+  const qu = raw.quest && typeof raw.quest === 'object' ? raw.quest : null;
+  s.quest = qu ? { n: int(qu.n, 0, D.QUESTS.length, 0), on: qu.on === true, from: int(qu.from, 0, 1e12, 0), took: date(qu.took) } : { n: s.level < D.QUEST_LV ? 0 : D.QUESTS.length, on: false, from: 0, took: '' };
   s.pals = counts(raw.pals, Object.keys(D.PEOPLE));
   s.boss = date(raw.boss);
   s.swapDay = date(raw.swapDay);

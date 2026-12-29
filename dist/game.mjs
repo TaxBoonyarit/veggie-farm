@@ -125,7 +125,7 @@ function fit() {
 }
 function render() {
   const full = !modal && ['shop', 'order', 'dress', 'draw', 'up', 'visit', 'barn'].includes(ui.screen);
-  if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
+  if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.questBar(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
   if (!full) fit();
   farm.inert = !!(modal || ui.screen);
   farm.classList.toggle('aiming', !!ui.aim);
@@ -183,7 +183,7 @@ const lacks = (r) => (r.held ? 'ผักที่เหลือลูกค้
 const WHY = {
   coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
   none: () => 'ไม่มีของชิ้นนี้', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
-  food: (r) => (r.more ? lacks(r) : `${D.CROPS[r.k].name}ไม่พอ ขาดอีก ${r.need}`), pen: () => 'คอกเต็มแล้ว', widest: () => 'คอกใหญ่สุดแล้ว', sick: () => 'ป่วยอยู่ ให้ยาก่อน', well: () => 'ตัวนี้ไม่ได้ป่วย', baby: () => 'ยังเป็นลูกอยู่ รอโตก่อน', first: () => 'เก็บของก่อนแล้วค่อยขาย', gone: () => 'ตัวนี้ไม่อยู่ในคอกแล้ว', noherd: () => 'ยังไม่มีสัตว์ในคอก', vita: () => 'วิตามินยังออกฤทธิ์อยู่', med: () => 'ไม่มียา', pellet: () => 'ไม่มีอาหารเม็ด', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
+  food: (r) => (r.more ? lacks(r) : `${D.CROPS[r.k].name}ไม่พอ ขาดอีก ${r.need}`), pen: () => 'คอกเต็มแล้ว', widest: () => 'คอกใหญ่สุดแล้ว', sick: () => 'ป่วยอยู่ ให้ยาก่อน', well: () => 'ตัวนี้ไม่ได้ป่วย', baby: () => 'ยังเป็นลูกอยู่ รอโตก่อน', first: () => 'เก็บของก่อนแล้วค่อยขาย', quest: () => 'ภารกิจยังไม่ครบ', gone: () => 'ตัวนี้ไม่อยู่ในคอกแล้ว', noherd: () => 'ยังไม่มีสัตว์ในคอก', vita: () => 'วิตามินยังออกฤทธิ์อยู่', med: () => 'ไม่มียา', pellet: () => 'ไม่มีอาหารเม็ด', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
   hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', onduty: () => 'จ้างไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
 };
 function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
@@ -505,6 +505,8 @@ const ACTS = {
     document.body.append(a); a.click(); a.remove();
     A.play('tap');
   },
+  quests() { modal = V.quests(s); A.play('tap'); },
+  quest() { const r = E.questTake(s); if (!r.ok) return fail(r); queue.push({ html: V.questWon(s, r), sound: 'win3' }); buzz(20); done(); },
   rules() { ui.rules = !ui.rules; A.play('tap'); },
   rename() { const me = ui.board && ui.board.me; ui.naming = me ? V.nameOf(me) : ''; ui.note = ''; A.play('tap'); },
   unname() { ui.naming = null; ui.note = ''; A.play('tap'); },

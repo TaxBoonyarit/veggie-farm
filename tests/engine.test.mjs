@@ -560,3 +560,17 @@ test('สุ่มทุกระดับได้ชิ้นที่ยั�
   const s = E.newState(T0, rng(1)); assert.equal(E.setsDone(s), 1); assert.equal(E.wearSet(s, 7).ok, false); assert.equal(E.wearSet(s, 'x').ok, false); s.own.hat7 = 0; assert.equal(E.wearSet(s, 7).ok, false); s.own.shirt7 = 0; assert.ok(E.wearSet(s, 7).ok); assert.deepEqual([s.on.hat, s.on.shirt], [8, 8]); assert.ok(E.suited(s));
   assert.equal(D.SETS.length, D.countOf('hat')); assert.equal(D.SETS.length, D.countOf('shirt'));
 });
+
+test('ภารกิจ 7 วัน: วันละข้อ รับซ้ำไม่ได้ และคนที่เลเวลสูงอยู่แล้วไม่มี', () => {
+  const s = E.newState(T0, rng(3)); const day = 864e5; let t = T0;
+  for (let i = 0; i < 7; i++) {
+    const q = E.questOf(s); assert.equal(q.day, i + 1); assert.equal(q.have, 0); assert.equal(E.questTake(s).ok, false);
+    s.total[q.kind] += q.n; const coins = s.coins; assert.ok(E.questTake(s).ok); assert.equal(s.coins, coins, 'ไม่แจกเหรียญ'); assert.equal(E.questTake(s).ok, false); assert.equal(E.questOf(s), null);
+    E.advance(s, t + 36e5); assert.equal(E.questOf(s), null, 'วันเดียวกันยังไม่มีข้อใหม่'); E.advance(s, t - day); assert.equal(E.questOf(s), null, 'ถอยนาฬิกาไม่ได้ข้อใหม่'); t += day; E.advance(s, t);
+  }
+  assert.equal(E.questOf(s), null); assert.equal(s.quest.n, 7);
+});
+test('ลูกค้าสั่งมากขึ้นตามเลเวล แต่ราคาไม่เกินเพดานของตัวตรวจบัญชี', () => {
+  const avg = (lv) => { const s = E.newState(T0, rng(1)); s.level = lv; let sum = 0; for (let i = 0; i < 400; i++) { const o = E.makeOrder(s, rng(i + 1)); const v = o.need.reduce((a, q) => a + D.CROPS[q.k].sell * q.n, 0); assert.ok(o.pay <= v * D.ORDER_BONUS + 8); assert.ok(o.need.every((q) => q.n <= 60)); sum += o.pay; } return sum / 400; };
+  assert.ok(avg(30) > avg(15) && avg(15) > avg(8)); assert.ok(Math.abs(avg(60) - avg(90)) < 1, 'มีเพดาน');
+});

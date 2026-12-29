@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.15.2';
+export const VERSION = '0.15.3';
 
 const MIN = 60, HOUR = 3600;
 
@@ -57,6 +57,12 @@ export const ITEMS = {
 export const ITEM_KEYS = Object.keys(ITEMS);
 export const RAIN_SECONDS = 8 * HOUR;
 
+// ภารกิจ 7 วันแรก วันละข้อ kind = ช่องใน total ที่นับ seeds = เมล็ดของผักที่ดีที่สุดที่ปลูกได้
+export const QUESTS = [
+  { kind: 'harvest', n: 15, seeds: 5 }, { kind: 'orders', n: 3, item: 'fert', q: 5 }, { kind: 'harvest', n: 40, seeds: 10 },
+  { kind: 'orders', n: 4, item: 'rain', q: 2 }, { kind: 'draws', n: 1, seeds: 12 }, { kind: 'harvest', n: 60, item: 'giant', q: 2 }, { kind: 'orders', n: 6, item: 'rain', q: 2, seeds: 15 }
+];
+export const QUEST_LV = 12; // คนที่เลเวลถึงนี้ก่อนมีภารกิจ ไม่ต้องทำ
 export const HOUSES = [
   { name: 'กระท่อม', plots: 12, cost: 0 },
   { name: 'บ้านไม้', plots: 16, cost: 1000 },
@@ -126,6 +132,8 @@ export const PEOPLE = {
 // likes = ผักที่ชอบสั่ง, size = จำนวนเทียบปกติ, kinds = จำนวนชนิด, bonus = ราคาเทียบขายร้าน (คนที่มีของแถมจ่ายน้อยลง ห้ามเกิน ORDER_BONUS เพราะตัวตรวจบัญชีใช้เป็นเพดาน), daily = มาวันละครั้ง
 export const HEARTS = [{ n: 5, item: 'seed' }, { n: 20, item: 'rain' }, { n: 50, item: 'giant' }]; // ส่งให้คนเดิมครบ ได้หัวใจและของขวัญ
 export const ORDER_BONUS = 1.4; // ส่งออเดอร์ได้เงินมากกว่าขายร้าน 40%
+// ฟาร์มใหญ่ขึ้น ลูกค้าสั่งมากขึ้น ราคาต่อชิ้นเท่าเดิม: ตั้งแต่เลเวล from ผักที่โตช้าสั่งเพิ่มเลเวลละ step ไม่เกิน most เท่า dear = สั่งผักแพงถี่ขึ้นแค่ไหน two = เกินกี่เท่าถึงมีใบผักโตนานพร้อมกันได้ 2 ใบ (ปรับด้วย qa/sim ถ้าเพิ่มจำนวนโดยไม่เพิ่มผักแพง คนเล่นจะจนลง)
+export const ORDER_GROW = { from: 8, step: 0.12, most: 5, dear: 2, two: 1.5 };
 export const DAILY_ORDERS = 3; // ส่งครบวันละ 3 ใบ ได้ไอเทมฟรี
 
 // ชื่อฟาร์มบนอันดับ: สุ่มจากรายการนี้กับเลข 2 หลัก ไม่ให้พิมพ์เอง จะได้ไม่มีคำหยาบหรือข้อมูลส่วนตัว (ฐานข้อมูลเก็บแค่ลำดับ ห้ามสลับที่)
@@ -170,6 +178,6 @@ export const CARE_KEYS = Object.keys(CARE);
 export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.15.2', title: 'หาง่ายขึ้น', list: [
-  ['pet-hen', 'คอกสัตว์อยู่แถบล่าง'], ['gear-hat9', 'แตะป้าย “สุ่ม” หาชุดใหม่'], ['item-tfriend', 'หน้าเพื่อนดูง่ายขึ้น']
+export const NEWS = { v: '0.15.3', title: 'ลูกค้าใจป้ำขึ้น', list: [
+  ['face-k', 'ฟาร์มใหญ่ ลูกค้าสั่งเยอะขึ้น'], ['icon-melon', 'สั่งผักแพงบ่อยขึ้น'], ['item-box', 'คนเริ่มใหม่มีภารกิจ 7 วัน']
 ] };
