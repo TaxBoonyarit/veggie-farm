@@ -10,7 +10,7 @@ import * as P from './card.mjs';
 
 const $ = (q, el = document) => el.querySelector(q);
 const farm = $('#farm'), over = $('#over'), fx = $('#fx');
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const media = matchMedia('(prefers-reduced-motion: reduce)'), calm = { get matches() { return media.matches || !ui.motion; } }; // เครื่องตั้งลดการเคลื่อนไหว หรือปิดเองในหน้าตั้งค่า
 
 // ---------- เวลา ----------
 // ผักโตตามเวลาจริง: หายไปเกิน 5 นาทีหรือนาฬิกาเครื่องกระโดด ให้ถามเวลาเว็บก่อนค่อยเดินเวลา (รอไม่เกิน 1.2 วินาที) ออฟไลน์ใช้นาฬิกาเครื่อง
@@ -73,7 +73,8 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: lastBox(), phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, today: null, shot: null, sky: 'day', canShare: false };
+const ui = { motion: moving(), seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: lastBox(), phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, today: null, shot: null, sky: 'day', canShare: false };
+function moving() { let on = true; try { on = localStorage.getItem('veggie-farm:motion') !== '0'; } catch { /* จำไม่ได้ เปิดไว้ */ } document.documentElement.classList.toggle('still-all', !on); return on; }
 function lastBox() { try { const m = localStorage.getItem('veggie-farm:box'); return D.MACHINES[m] ? m : ''; } catch { return ''; } } // ตู้ที่สุ่มล่าสุด
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
@@ -130,6 +131,8 @@ function render() {
   if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.questBar(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
   if (!full) fit();
   farm.inert = !!(modal || ui.screen);
+  farm.classList.toggle('hush', !!(modal || ui.screen)); // มีหน้าต่างทับอยู่ พักภาพเคลื่อนไหวข้างหลัง ประหยัดแบต
+  if (!full) sprout();
   farm.classList.toggle('aiming', !!ui.aim);
   paint(over, overHtml());
   over.classList.toggle('on', !!(modal || ui.screen));
@@ -137,6 +140,29 @@ function render() {
   if (!step && (modal || ui.screen)) { step = true; try { history.pushState({ farm: 1 }, ''); } catch { /* เบราว์เซอร์ไม่ให้เพิ่มประวัติ */ } }
   placeTutor();
   if (!modal && !ui.screen) showSeed();
+}
+
+// ผักที่เพิ่งปลูกหรือเพิ่งโตขึ้นอีกขั้นเด้งขึ้นมา
+let looks = { page: -1 };
+function sprout() {
+  const now = { page: ui.page };
+  for (const el of farm.querySelectorAll('.plot[data-plot]')) {
+    const v = $('.veg', el), i = el.dataset.plot; now[i] = v ? v.getAttribute('src') : '';
+    if (v && looks.page === ui.page && looks[i] !== undefined && looks[i] !== now[i] && !calm.matches) v.animate([{ transform: 'scale(.35,.2)' }, { transform: 'scale(.9,1.16)', offset: 0.5 }, { transform: 'scale(1.07,.93)', offset: 0.75 }, { transform: 'scale(1)' }], { duration: 460, easing: 'ease-out' });
+  }
+  looks = now;
+}
+// กระดาษสีตอนฉลอง
+const PAPER = ['#ffcf3f', '#ff6fa8', '#5cc3f0', '#7cc94f', '#b58cf0', '#ff8a3c'];
+function party() {
+  if (calm.matches || $('.paper', fx)) return;
+  const w = fx.clientWidth, h = fx.clientHeight;
+  for (let i = 0; i < 22; i++) {
+    const el = document.createElement('i'), side = i % 2 ? 1 : -1, x = w / 2 + side * w * 0.46, r = Math.random;
+    el.className = 'paper'; el.style.cssText = `left:${x}px;top:${h * 0.62}px;background:${PAPER[i % PAPER.length]}`; fx.append(el);
+    const dx = -side * (0.1 + r() * 0.85) * w, up = -(0.25 + r() * 0.4) * h, spin = (r() - 0.5) * 1400;
+    el.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${dx * 0.7}px,${up}px) rotate(${spin * 0.5}deg)`, offset: 0.38, easing: 'cubic-bezier(.4,0,.9,.6)' }, { transform: `translate(${dx}px,${h * 0.42}px) rotate(${spin}deg)`, opacity: 0.9 }], { duration: 900 + r() * 400, easing: 'cubic-bezier(.1,.7,.4,1)' }).onfinish = () => el.remove();
+  }
 }
 
 // ปุ่มย้อนกลับของมือถือปิดหน้าต่างที่เปิดอยู่ก่อน ไม่พาออกจากเกมทันที
@@ -200,7 +226,7 @@ function floatText(el, html, cls = '') {
   a.onfinish = () => d.remove();
 }
 function fly(name, from, to) {
-  if (calm.matches || !from || !to || fx.childElementCount > 26) return;
+  if (calm.matches || !from || !to || fx.querySelectorAll('.fly').length > 26) return;
   const a = mid(from), b = mid(to), el = document.createElement('img');
   el.src = `art/${name}.svg`; el.alt = ''; el.className = 'fly'; el.style.left = a.x + 'px'; el.style.top = a.y + 'px';
   fx.append(el);
@@ -249,9 +275,9 @@ let rival = null, met = 0, later = false; // rival = เซฟออนไลน
 const SOLO = 'veggie-farm:solo';
 const solo = (v) => { try { if (v === undefined) return !!localStorage.getItem(SOLO); if (v) localStorage.setItem(SOLO, '1'); else localStorage.removeItem(SOLO); } catch { /* ไม่มีที่เก็บ */ } return false; };
 function enlist() {
-  if (C.info() || s.tut < V.TUTOR.length || s.level < 2 || solo() || rival || ui.phase === 'shake' || !C.link(C.newCode(), 0, true)) return;
+  if (C.info() || s.tut < V.TUTOR.length || s.level < 2 || solo() || rival || (ui.screen && ui.screen !== 'rank') || ui.phase === 'shake' || !C.link(C.newCode(), 0, true)) return;
   ui.cloud = C.info(); ui.cloudState = 'wait'; queue.push({ html: V.enlisted(), sound: 'win1' });
-  if (!g) news();
+  if (!g) { news(); render(); } // วาดทันที ไม่รอเน็ตตอบ
 }
 async function cloud(hello) {
   enlist();
@@ -349,7 +375,7 @@ function showSeed() { // เลื่อนแถบเมล็ดให้เ�
   seedAt = ui.seed;
   row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
 }
-function next() { const q = queue.shift(); modal = q ? q.html : null; if (q && q.sound) A.play(q.sound); }
+function next() { const q = queue.shift(); modal = q ? q.html : null; if (q && q.sound) A.play(q.sound); if (q && (q.sound === 'level' || q.party)) party(); }
 function done() { tutorStep(); if (!g) news(); keep(); render(); }
 // กล่องข้อความรอจนยกนิ้วก่อน จะได้ลากเก็บผักต่อได้ไม่สะดุด และไม่โดนแตะปิดทันที
 function news() { if (modal || !queue.length) return; deaf = performance.now() + 450; next(); }
@@ -519,7 +545,7 @@ const ACTS = {
     A.play('tap');
   },
   quests() { modal = V.quests(s); A.play('tap'); },
-  quest() { const r = E.questTake(s); if (!r.ok) return fail(r); queue.push({ html: V.questWon(s, r), sound: 'win3' }); buzz(20); done(); },
+  quest() { const r = E.questTake(s); if (!r.ok) return fail(r); queue.push({ html: V.questWon(s, r), sound: 'win3', party: true }); buzz(20); done(); },
   rules() { ui.rules = !ui.rules; A.play('tap'); },
   rename() { const me = ui.board && ui.board.me; ui.naming = me ? V.nameOf(me) : ''; ui.note = ''; A.play('tap'); },
   unname() { ui.naming = null; ui.note = ''; A.play('tap'); },
@@ -646,13 +672,13 @@ const ACTS = {
   best() { E.wearBest(s); ui.tip = 'ใส่ชิ้นที่ค่าสูงสุดให้แล้ว'; A.play('wear'); keep(); },
   soil(i) { const r = E.upgradePlot(s, +i); if (!r.ok) return fail(r); A.play('up'); toast(`แปลงที่ ${+i + 1} เป็น${D.SOILS[r.lv - 1].name}แล้ว`); done(); },
   plot() { const r = E.openPlot(s); if (!r.ok) { modal = null; toast(WHY[r.why](r)); return fail(r); } modal = null; ui.page = Math.floor((s.plots.length - 1) / 12); A.play('up'); toast(`เปิดแปลงที่ ${s.plots.length} แล้ว`); done(); },
-  house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[E.houseLv(s) - 1].name}แล้ว`); done(); bump($('.view .hs')); },
+  house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[E.houseLv(s) - 1].name}แล้ว`); done(); bump($('.view .hs')); party(); },
   home(k) { // ยังไม่มีถามก่อนซื้อ มีแล้วแตะเพื่อใช้หรือเก็บ
     if (!E.hasHome(s, k)) { modal = V.askHome(s, k); A.play('tap'); return; }
     const r = E.useHome(s, k); if (!r.ok) return fail(r);
     A.play('wear'); toast(`${r.on ? 'ใช้' : 'เก็บ'}${D.HOME[k].name}แล้ว`); keep();
   },
-  buyhome(k) { const r = E.buyHome(s, k); if (r.ok) { act(r, 'level', () => `ได้${D.HOME[k].name}แล้ว`); bump($('.view .hs')); } else act(r); },
+  buyhome(k) { const r = E.buyHome(s, k); if (r.ok) { act(r, 'level', () => `ได้${D.HOME[k].name}แล้ว`); bump($('.view .hs')); party(); } else act(r); },
   wear(slot, r) {
     const k = E.wear(s, slot, +r), nm = D.SLOTS[slot].names[r];
     if (!k.ok && k.why === 'locked' && D.SLOTS[slot] && D.SLOTS[slot].names[r]) { modal = V.askPiece(s, slot, +r); A.play('tap'); return; }
@@ -689,6 +715,7 @@ const ACTS = {
     if (p) p.animate([0, -9, 9, -11, 11, -7, 7, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 640, easing: 'ease-in-out' });
     setTimeout(show, 660);
   },
+  motion() { try { localStorage.setItem('veggie-farm:motion', ui.motion ? '0' : '1'); } catch { /* จำไม่ได้ก็ไม่เป็นไร */ } ui.motion = !ui.motion; document.documentElement.classList.toggle('still-all', !ui.motion); A.play('tap'); },
   flip(k) { s.set[k] = !s.set[k]; A.setSound(s.set.sound, s.set.music); A.wake(); A.play('tap'); keep(); },
   async copy() {
     const c = S.toCode(s), box = $('#code');
@@ -754,7 +781,7 @@ document.addEventListener('click', (e) => {
   else if (e.detail === 0) onPlot(intent(i), i, true); // กดจากแป้นพิมพ์หรือโปรแกรมอ่านจอ
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fname' && !e.isComposing) { e.target.blur(); ACTS.join(); render(); return; } if (e.key === 'Escape' && (modal || ui.screen || ui.aim)) { if (!modal && !ui.screen) ACTS.unaim(); else ACTS.close(); render(); } });
-addEventListener('pointerdown', () => { if (E.recall(s)) keep(1); });
+addEventListener('pointerdown', () => { if (!asking && time() - s.at < 90000 && E.recall(s)) keep(1); }); // เครื่องเพิ่งตื่น เวลาที่หายไปยังไม่ได้เดิน ต้องรอเดินก่อน ไม่งั้นลุงได้โควตาเกิน 1 รอบ
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') && e.target.nodeName !== 'TEXTAREA') e.preventDefault(); });
 
 // ---------- เริ่มเกม ----------

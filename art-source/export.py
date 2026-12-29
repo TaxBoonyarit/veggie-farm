@@ -155,4 +155,7 @@ for k in MN.TILE:
     for i in range(3): put(f'house-{k}-r{i + 1}', '0 -4 200 144', HS + (f'<g transform="translate(1 4) scale(.99 .97)">{MN.roofed(k, i)}</g>' if k > 4 else MN.roofed(k, i)))
 for k in MN.YARD: put(f'yard-{k}', MN.LOT, MN.YARD[k]()); put(f'deco-{k}', '-4 -4 108 108', MN.ICON[k]())
 for i, (h, s) in enumerate(MN.SUIT, 1): put(f'f-suit{i}', FB, s()); put(f'f-suithat{i}', '0 -14 160 234', h())
+# ชิ้นที่ขยับในเกม: เปลือกตา เมฆลอย ผีเสื้อ
+SK, LID = F.SK, '#2A140D'
+put('f-blink', FB, ''.join(P(ell(x, 73.500, 8.800, 9.600), SK) + P(brush([(x - 7, 73), (x - 3, 76.500), (x + 3, 76.500), (x + 7, 73)], 2.800, .6, .6), LID) for x in (66, 94)))
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')

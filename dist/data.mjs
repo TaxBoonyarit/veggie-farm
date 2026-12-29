@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.16.2';
+export const VERSION = '0.17.0';
 
 const MIN = 60, HOUR = 3600;
 
@@ -200,6 +200,6 @@ export const CARE_KEYS = Object.keys(CARE);
 export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.16.2', title: 'บ้านในฝัน', list: [
-  ['house-6', 'บ้านใหม่ 2 ขั้น'], ['deco-pond', 'แต่งลานบ้านและสีหลังคา'], ['item-tdress', 'ชุดแฟชั่น ซื้อได้เลยไม่ต้องสุ่ม'], ['item-tfriend', 'ทุกคนขึ้นอันดับอัตโนมัติ'], ['item-helper', 'แก้ลุงมีหยุดก่อนครบวัน']
+export const NEWS = { v: '0.17.0', title: 'ฟาร์มมีชีวิต', list: [
+  ['item-tdress', 'ตัวละครกะพริบตา ขยับได้'], ['item-helper', 'ลุงมีเดินทำงานให้เห็น'], ['pet-hen', 'สัตว์กระโดดเรียกเมื่อเก็บได้'], ['item-tset', 'ปิดได้ในหน้าตั้งค่า']
 ] };
