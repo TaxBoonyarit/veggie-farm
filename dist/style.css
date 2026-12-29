@@ -520,4 +520,4 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .pc{display:grid;grid-template:100% / 100%;place-items:center;height:calc(var(--u)*70);width:100%}.pc>img{height:100%;width:100%;object-fit:contain}.suits .pc{height:calc(var(--u)*140)}.pc .stack{height:100%;width:auto;aspect-ratio:160/234}.suits p{margin:0 0 9px}
 .modal .pc{height:calc(var(--u)*120)}.modal .pc.suit{height:calc(var(--u)*210)}
 .setrow{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px calc(var(--u)*11) 0}.setrow .setbtn{margin:0;padding:4px 12px;white-space:nowrap}
-.lgs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 4px;padding:4px;border-radius:15px;background:#e3eadc}.lgs button{min-width:0;min-height:40px;border:0;border-radius:12px;background:none;color:var(--ink);font-size:var(--t14);font-weight:700;white-space:nowrap}.lgs .on{background:#fff;box-shadow:0 0 0 2px var(--line)}
+.mine + .btn{margin-top:8px}

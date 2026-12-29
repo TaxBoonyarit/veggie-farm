@@ -245,7 +245,16 @@ addEventListener('storage', (e) => { if (e.key !== S.KEY) return; if (dirty === 
 
 // ---------- เซฟออนไลน์ ----------
 let rival = null, met = 0, later = false; // rival = เซฟออนไลน์ที่รอให้เลือก, later = กดไว้ก่อน ถามใหม่ตอนกลับเข้าเกม
+// ทุกคนที่เล่นขึ้นอันดับเอง: พ้นช่วงสอนเล่นแล้วเปิดเซฟออนไลน์ให้ ฐานข้อมูลตั้งชื่อสุ่ม (ยังไม่เปิดให้ใครเข้าชมจนกว่าจะตั้งชื่อเอง) คนที่กดเลิกใช้ไว้ไม่ถูกเปิดซ้ำ
+const SOLO = 'veggie-farm:solo';
+const solo = (v) => { try { if (v === undefined) return !!localStorage.getItem(SOLO); if (v) localStorage.setItem(SOLO, '1'); else localStorage.removeItem(SOLO); } catch { /* ไม่มีที่เก็บ */ } return false; };
+function enlist() {
+  if (C.info() || s.tut < V.TUTOR.length || s.level < 2 || solo() || rival || ui.phase === 'shake' || !C.link(C.newCode(), 0, true)) return;
+  ui.cloud = C.info(); ui.cloudState = 'wait'; queue.push({ html: V.enlisted(), sound: 'win1' });
+  if (!g) news();
+}
 async function cloud(hello) {
+  enlist();
   if (hello) { met = Date.now(); later = false; }
   if (!C.info() || rival || later || ui.phase === 'shake') return;
   const r = await C.sync(() => { adopt(); return S.toCode(s); }, hello);
@@ -644,7 +653,6 @@ const ACTS = {
     A.play('wear'); toast(`${r.on ? 'ใช้' : 'เก็บ'}${D.HOME[k].name}แล้ว`); keep();
   },
   buyhome(k) { const r = E.buyHome(s, k); if (r.ok) { act(r, 'level', () => `ได้${D.HOME[k].name}แล้ว`); bump($('.view .hs')); } else act(r); },
-  lg(i) { ui.lg = +i; A.play('tap'); },
   wear(slot, r) {
     const k = E.wear(s, slot, +r), nm = D.SLOTS[slot].names[r];
     if (!k.ok && k.why === 'locked' && D.SLOTS[slot] && D.SLOTS[slot].names[r]) { modal = V.askPiece(s, slot, +r); A.play('tap'); return; }
@@ -697,10 +705,11 @@ const ACTS = {
     s = k; vet(); const r = E.advance(s, time()); $('#code').value = ''; Object.assign(ui, { seed: E.unlocked(s).at(-1), page: 0, note: 'กู้เซฟเรียบร้อย', aim: '', got: [] }); settle(); greet(r); keep(); flush();
   },
   online() {
+    solo(false);
     if (!C.link(C.newCode(), 0, true)) { ui.note = 'เครื่องนี้บันทึกข้อมูลไม่ได้'; return; }
     ui.cloud = C.info(); ui.cloudState = 'wait'; ui.note = ''; A.play('up'); cloud();
   },
-  offline() { C.unlink(); ui.cloud = null; toast('เลิกใช้แล้ว เซฟทั้งสองที่ยังอยู่'); A.play('tap'); },
+  offline() { solo(true); C.unlink(); ui.cloud = null; toast('เลิกใช้แล้ว เซฟทั้งสองที่ยังอยู่'); A.play('tap'); },
   async farmcode() {
     try { await navigator.clipboard.writeText(ui.cloud.code); toast('คัดลอกแล้ว ไปวางในหน้าตั้งค่าของอีกเครื่อง'); } catch { ui.peek = true; toast('คัดลอกไม่ได้ กดค้างที่รหัสแทน'); }
     render();

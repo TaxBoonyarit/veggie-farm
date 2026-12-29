@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.16.1';
+export const VERSION = '0.16.2';
 
 const MIN = 60, HOUR = 3600;
 
@@ -91,8 +91,6 @@ export const YARD = HOME_KEYS.filter((k) => HOME[k].kind === 'yard'); // เร�
 export const ROOFS = 3;
 export const SUITS = 3;
 export const emptyHome = () => ({ up: 0, own: {}, roof: 0, suit: 0, free: '' }); // own: 1 = มีแล้ว ของแต่งลานเป็น 0 ได้ = มีแต่เก็บไว้ก่อน, free = วันที่ใช้สุ่มฟรีครั้งที่ 2
-// ลีกตามจำนวนแปลงตอนต้นสัปดาห์ ต้องตรงกับ farm.league()
-export const LEAGUES = [{ name: 'ไร่เล็ก', to: 12 }, { name: 'ไร่กลาง', to: 20 }, { name: 'ไร่ใหญ่', to: 24 }];
 export const SOILS = [
   { name: 'ดินธรรมดา', does: 'แปลงเริ่มต้น', cost: 0 },
   { name: 'ดินดำ', does: 'ผักโตเร็วขึ้น 15%', cost: 250 },
@@ -202,6 +200,6 @@ export const CARE_KEYS = Object.keys(CARE);
 export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.16.0', title: 'บ้านในฝัน', list: [
-  ['house-6', 'บ้านใหม่ 2 ขั้น'], ['deco-pond', 'แต่งลานบ้านและสีหลังคา'], ['item-tdress', 'ชุดแฟชั่น ซื้อได้เลยไม่ต้องสุ่ม'], ['item-tfriend', 'อันดับแยกตามขนาดไร่'], ['item-helper', 'แก้ลุงมีหยุดก่อนครบวัน']
+export const NEWS = { v: '0.16.2', title: 'บ้านในฝัน', list: [
+  ['house-6', 'บ้านใหม่ 2 ขั้น'], ['deco-pond', 'แต่งลานบ้านและสีหลังคา'], ['item-tdress', 'ชุดแฟชั่น ซื้อได้เลยไม่ต้องสุ่ม'], ['item-tfriend', 'ทุกคนขึ้นอันดับอัตโนมัติ'], ['item-helper', 'แก้ลุงมีหยุดก่อนครบวัน']
 ] };
