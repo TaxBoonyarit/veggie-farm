@@ -2,8 +2,9 @@
 // กันคนแก้ตัวเลขในเครื่องเอง ใครอ่านโค้ดแล้วปลอมประวัติให้ตรงกันทั้งหมดยังทำได้ แต่ได้ไม่เกินที่เวลาจริงจะปลูกทัน
 // เกณฑ์ต้องไม่ต่ำกว่าที่กติกาให้ได้ เปลี่ยนที่มาของเหรียญหรือ XP ใน engine ต้องแก้ที่นี่ด้วย (tests/ledger.test.mjs เล่นจริงเทียบให้)
 import * as D from './data.mjs';
-import { powerOf, statOf } from './engine.mjs';
+import { powerOf, statOf, peek, penOf } from './engine.mjs';
 
+const BORN_DAY = D.HERD.reduce((a, k) => a + D.ANIMALS[k].cost * D.RANCH.saleBorn, 0); // ชนิดละไม่เกินวันละตัว
 const RUSH = 5; // ชุดและดิน 1.6 x ปุ๋ย 2 x โชคดีเฉลี่ย 1.4 รวมไม่เกิน 5 เท่าของเวลาจริง
 const sum = (list, f) => list.reduce((a, k) => a + f(k), 0);
 const gear = (s) => D.SLOT_KEYS.flatMap((slot) => D.SLOTS[slot].names.map((_, r) => ({ slot, r, id: slot + r }))).filter((g) => s.own[g.id] !== undefined);
@@ -20,14 +21,15 @@ const maxXp = (s) => sum(D.CROP_KEYS, (k) => (s.grown[k] || 0) * D.CROPS[k].xp) 
 // เหรียญมากที่สุดที่เป็นไปได้ตอนนี้ ติดลบแปลว่ามีของเกินกว่าเงินที่เคยหาได้
 export function maxCoins(s, now) {
   const days = Math.ceil(Math.max(0, now - s.born) / 864e5) + 2;
-  let gain = D.START.coins + 100 + s.total.earned + Math.min(s.loot, days * D.LOOT_DAY), spent = 0;
+  let gain = D.START.coins + 100 + s.total.earned + Math.min(s.loot, days * D.LOOT_DAY) + Math.min(s.ranch.sold, days * BORN_DAY), spent = 0;
   for (let l = 2; l <= s.level; l++) gain += 20 + l * 15;
   const drawn = Math.max(s.total.draws, pulls(s)), free = days;
   const back = Math.max(0, ...gear(s).filter((g) => s.own[g.id] >= D.maxStar(g.slot)).map((g) => D.REFUND[D.rankOf(g.r)]));
   gain += (drawn - pulls(s)) * back;
   for (let i = 7; i <= s.plots.length; i++) spent += D.plotCost(i);
   for (let h = 1; h < s.house; h++) spent += D.HOUSES[h].cost;
-  for (const k in s.barn) spent += s.barn[k].length * D.ANIMALS[k].cost;
+  for (const k in s.barn) spent += s.barn[k].filter((_, i) => !peek(s, k, i).born).length * D.ANIMALS[k].cost;
+  for (const k of D.ANIMAL_KEYS) for (let i = 0; i < (s.ranch.size[k] || 0); i++) spent += D.ANIMALS[k].room[i];
   for (const p of s.plots) for (let l = 1; l < p.lv; l++) spent += D.SOILS[l].cost;
   return Math.floor(gain - spent - Math.max(0, drawn - free) * (D.DRAW_TEN / 10));
 }
@@ -40,7 +42,7 @@ export function audit(s, now, sure) {
     if (work > room) for (const k of keys) if (s.grown[k]) s.grown[k] = Math.floor((s.grown[k] * room) / work);
   }
   for (const k of D.ANIMAL_KEYS) { // สัตว์ให้ของตามเวลาจริงเท่านั้น ไม่มีอะไรเร่งได้
-    if (sure && s.made[k]) s.made[k] = Math.min(s.made[k], Math.floor((D.PEN * (Math.max(0, now - s.born) / 1000 + 43200)) / D.ANIMALS[k].time));
+    if (sure && s.made[k]) s.made[k] = Math.min(s.made[k], Math.floor((penOf(s, k) * (Math.max(0, now - s.born) / 1000 + 43200)) / D.ANIMALS[k].time));
     if ((s.goods[k] || 0) > (s.made[k] || 0)) s.goods[k] = s.made[k] || 0;
   }
   for (const k of keys) if ((s.basket[k] || 0) > (s.grown[k] || 0)) s.basket[k] = s.grown[k] || 0;
@@ -60,7 +62,8 @@ function repossess(s, now) { // คืนของที่ซื้อด้ว
     if (!s.on.pet) s.on.neck = 0;
     s.total.earned = Math.min(s.total.earned, maxEarned(s));
   }
-  for (const k of [...D.ANIMAL_KEYS].reverse()) while (maxCoins(s, now) < 0 && s.barn[k] && s.barn[k].length) { s.barn[k].pop(); if (!s.barn[k].length) delete s.barn[k]; }
+  for (const k of [...D.ANIMAL_KEYS].reverse()) while (maxCoins(s, now) < 0 && s.barn[k] && s.barn[k].length) { s.barn[k].pop(); (s.ranch[k] || []).splice(s.barn[k].length); if (!s.barn[k].length) { delete s.barn[k]; delete s.ranch[k]; } }
+  for (const k of [...D.ANIMAL_KEYS].reverse()) while (maxCoins(s, now) < 0 && s.ranch.size[k]) { s.ranch.size[k]--; for (const b of [s.barn, s.ranch]) if (b[k]) b[k].splice(penOf(s, k)); }
   if (maxCoins(s, now) < 0) s.total.draws = Math.min(s.total.draws, pulls(s));
   for (let lv = 4; lv > 1; lv--) for (const p of s.plots) if (p.lv === lv && maxCoins(s, now) < 0) p.lv--;
   while (maxCoins(s, now) < 0 && (s.plots.length > D.START.plots || s.house > 1)) {

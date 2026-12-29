@@ -483,8 +483,8 @@ test('กันโกง: ย้อนเซฟแล้วได้ออเด
   assert.equal(E.dayKey(Date.UTC(2026, 11, 28, 16, 59)), '2026-12-28'); assert.equal(E.dayKey(Date.UTC(2026, 11, 28, 17)), '2026-12-29');
 });
 
-test('คอกสัตว์: ซื้อ ให้อาหาร รอ เก็บ ขาย และไม่ตายเมื่อถูกลืม', () => {
-  const s = E.newState(T0, rng(9)); Object.assign(s, { level: 7, coins: 5000, basket: { bung: 100 }, orders: [] });
+test('คอกสัตว์: ซื้อ ให้อาหาร รอ เก็บ ขาย', () => {
+  const s = E.newState(T0, rng(9)); Object.assign(s, { level: 7, coins: 5000, basket: { bung: 100 }, orders: [] }); s.ranch.calm = 1e15;
   assert.equal(E.adopt(s, 'hen').why, 'level'); s.level = 8;
   assert.equal(E.adopt(s, 'cow').why, 'level'); assert.equal(E.adopt(s, 'constructor').why, 'level');
   for (let i = 0; i < 3; i++) assert.ok(E.adopt(s, 'hen').ok);
@@ -497,4 +497,57 @@ test('คอกสัตว์: ซื้อ ให้อาหาร รอ เ
   s.orders = [{ id: 1, who: 'a', say: 0, need: [{ k: 'bung', n: 97 }], pay: 1, xp: 1 }];
   const f = E.feedAll(s); assert.deepEqual([f.why, f.held, f.more], ['food', true, { bung: 3 }], 'ไม่กินผักที่ลูกค้าสั่งไว้ และบอกว่ากันไว้'); assert.ok(E.feed(s, 'hen', 0).ok, 'แตะเองให้ได้');
   assert.equal(E.feed(s, 'hen', 9).ok, false); assert.equal(E.feed(s, 'x', 0).ok, false);
+});
+
+const H = 36e5, DAY = 24 * H;
+const ranch = (more = {}, seed = 9) => { const s = E.newState(T0, rng(seed)); Object.assign(s, { level: 20, coins: 1e5, basket: { bung: 50, kad: 50 }, orders: [], ...more }); return s; };
+const never = (s) => { s.ranch.vita = 1e15; return s; }; // ไม่ป่วยเอง
+test('สัตว์อดเกิน 1 วันจะป่วย เริ่มนับตายเมื่อเห็นแล้วเท่านั้น', () => {
+  const s = never(ranch()); E.adopt(s, 'hen');
+  E.advance(s, T0 + 23 * H); assert.equal(E.sickOf(s), 0);
+  const r = E.advance(s, T0 + 25 * H); assert.deepEqual(r.pen.ill, ['hen']); assert.equal(E.mood(s, 'hen', 0), 'sick');
+  assert.equal(E.feed(s, 'hen', 0).why, 'sick'); assert.equal(E.sellAnimal(s, 'hen', 0).why, 'sick');
+  E.advance(s, T0 + 60 * DAY); assert.equal(E.sickOf(s), 1, 'ไม่ได้เปิดเกม 2 เดือนก็ยังไม่ตาย');
+  assert.equal(E.seeSick(s), 1); assert.equal(E.seeSick(s), 0);
+  E.advance(s, T0 + 60 * DAY + 23.9 * H); assert.equal(E.sickOf(s), 1);
+  const d = E.advance(s, T0 + 60 * DAY + 24.1 * H); assert.deepEqual(d.pen.died, ['hen']); assert.deepEqual([s.barn, s.ranch.hen], [{}, undefined]);
+});
+test('ยา อาหารเม็ด วิตามิน ใช้ได้เฉพาะที่ควรใช้ ใช้ไม่ได้ของไม่หาย', () => {
+  const s = never(ranch({ basket: {} })); E.adopt(s, 'hen'); assert.equal(E.buyCare(s, 'constructor').why, 'none');
+  for (const k of D.CARE_KEYS) assert.ok(E.buyCare(s, k).ok); assert.equal(E.cure(s, 'hen', 0).why, 'well'); assert.equal(E.vitamin(s).why, 'vita');
+  assert.ok(E.feedPellet(s, 'hen', 0).ok); assert.equal(E.feedPellet(s, 'hen', 0).why, 'fedup'); assert.equal(s.ranch.bag.pellet, 0);
+  E.advance(s, T0 + 5 * H); E.take(s, 'hen', 0); E.advance(s, T0 + 30 * H); assert.equal(E.sickOf(s), 1); assert.ok(E.cure(s, 'hen', 0).ok); assert.equal(E.mood(s, 'hen', 0), 'hungry'); assert.equal(s.ranch.bag.med, 0); assert.equal(s.ranch.bag.vita, 1);
+});
+test('ขยายคอกและขายสัตว์ ซื้อแล้วขายไม่มีทางได้กำไร', () => {
+  const s = never(ranch()); for (let i = 0; i < 3; i++) E.adopt(s, 'hen'); assert.equal(E.adopt(s, 'hen').why, 'pen');
+  for (let i = 0; i < 3; i++) assert.ok(E.widen(s, 'hen').ok); assert.equal(E.widen(s, 'hen').why, 'widest'); assert.equal(E.widen(s, 'cow').why, 'level');
+  while (E.adopt(s, 'hen').ok); assert.equal(s.barn.hen.length, 6); const c = s.coins, e = s.total.earned;
+  assert.equal(E.sellAnimal(s, 'hen', 5).got, 500); s.ranch.hen[0].born = true; assert.equal(E.sellAnimal(s, 'hen', 0).got, 250); assert.equal(s.ranch.sold, 250); assert.equal(s.coins, c + 750); assert.equal(s.total.earned, e, 'ไม่นับเข้าอันดับ');
+});
+test('หมอสัตว์รักษาทันทีและกันตายตลอดวันที่จ้าง', () => {
+  const s = never(ranch()); for (let i = 0; i < 2; i++) E.adopt(s, 'sheep'); E.advance(s, T0 + 25 * H); assert.equal(E.sickOf(s), 2); E.seeSick(s);
+  const v = E.hireVet(s); assert.deepEqual([v.cost, v.n], [160, 2]); assert.equal(E.hireVet(s).why, 'onduty'); E.advance(s, T0 + 48 * H); assert.equal(E.sickOf(s), 0);
+  const r = E.advance(s, T0 + 49.5 * H); assert.equal(E.sickOf(s) + r.pen.healed, 2);
+});
+test('คนเลี้ยงสัตว์ทำงานตอนปิดเกม ไม่แตะผักที่ลูกค้าสั่ง หักค่าแรงจากของที่เก็บ', () => {
+  const s = never(ranch({ basket: { bung: 4 } })); s.orders = [{ id: 1, who: 'a', say: 0, need: [{ k: 'bung', n: 2 }], pay: 1, xp: 1 }]; E.adopt(s, 'hen'); E.buyCare(s, 'pellet'); const c = s.coins;
+  assert.ok(E.hireKeeper(s).ok); assert.equal(E.hireKeeper(s).why, 'onduty');
+  const r = E.advance(s, T0 + 23 * H); assert.deepEqual(r.pen.got, { hen: 3 }); assert.equal(s.basket.bung, 2); assert.equal(s.ranch.bag.pellet, 0); assert.equal(s.goods.hen, 3); assert.equal(s.coins, c - 45); assert.equal(s.made.hen, 3);
+  const a = never(ranch()), b = never(ranch()); for (const q of [a, b]) { for (let i = 0; i < 3; i++) E.adopt(q, 'hen'); E.hireKeeper(q); }
+  E.advance(a, T0 + 40 * H); for (let i = 1; i <= 400; i++) E.advance(b, T0 + i * 0.1 * H); assert.deepEqual([a.goods, a.basket, a.coins], [b.goods, b.basket, b.coins], 'เปิดทิ้งไว้กับปิดเกมได้เท่ากัน');
+});
+test('มีลูกเองวันละไม่เกินตัว ต้องอิ่ม มีที่ว่าง และย้อนเซฟได้ผลเดิม', () => {
+  let births = 0, ill = 0, days = 0;
+  for (let q = 1; q <= 60; q++) { const s = ranch({}, q); E.widen(s, 'hen'); E.adopt(s, 'hen'); E.adopt(s, 'hen'); s.basket.bung = 1e4; E.feedAll(s); const twin = structuredClone(s);
+    for (let i = 1; i <= 20; i++) { for (const z of [s, twin]) { const r = E.advance(z, T0 + i * DAY); if (z === s) { births += r.pen.born.length; ill += r.pen.ill.length; days++; } assert.ok(r.pen.born.length <= 1); z.ranch.bag.med = 9; z.barn.hen.forEach((_, j) => E.cure(z, 'hen', j)); E.takeAll(z); E.feedAll(z); } if ((s.barn.hen || []).length > 3) { E.sellAnimal(s, 'hen', 0); E.sellAnimal(twin, 'hen', 0); } }
+    assert.deepEqual(s, twin); }
+  assert.ok(births / days > 0.08 && births / days < 0.21, String(births / days)); assert.ok(ill > 0);
+  const lone = never(ranch()); E.adopt(lone, 'hen'); E.feedAll(lone); for (let i = 1; i <= 60; i++) { E.advance(lone, T0 + i * DAY); E.takeAll(lone); E.feedAll(lone); } assert.equal(lone.barn.hen.length, 1, 'ตัวเดียวไม่มีลูก');
+});
+
+test('หมอและวิตามินคุ้มครองคืนที่จ้างไว้ แม้เปิดเกมหลังหมดเวลา และดูฟาร์มคนอื่นไม่แต่งเรื่องเพิ่ม', () => {
+  const night = Date.UTC(2026, 11, 24, 17); let a = 0, b = 0, c = 0;
+  for (let q = 1; q <= 400; q++) for (const w of ['vet', 'vita', '']) { const s = ranch({}, q); s.ranch.size.hen = 1; for (let i = 0; i < 4; i++) E.adopt(s, 'hen'); E.feedAll(s); if (w) s.ranch[w] = night + 36e5; const r = E.advance(s, night + 5 * 36e5); if (w === 'vet') a += E.sickOf(s); else if (w) b += E.sickOf(s); else c += E.sickOf(s); assert.ok(r); }
+  assert.deepEqual([a, b], [0, 0]); assert.ok(c > 0);
+  for (let q = 1; q <= 100; q++) { const s = ranch({}, q); s.still = true; s.ranch.size.hen = 3; E.adopt(s, 'hen'); E.adopt(s, 'hen'); E.feedAll(s); E.advance(s, T0 + 3 * DAY); assert.equal(s.barn.hen.length, 2); assert.equal(E.sickOf(s), 0); }
 });

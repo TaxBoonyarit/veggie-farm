@@ -142,5 +142,9 @@ AB = '-16 -4 160 122'
 AS = '<ellipse cx="80" cy="111" rx="44" ry="6" fill="#17402B" opacity="0.22"></ellipse>'
 put('pet-hen', AB, AS + AN.hen()); put('pet-sheep', AB, AS + AN.sheep()); put('pet-sheep-0', AB, AS + AN.sheep(False))
 put('good-hen', '4 2 52 58', AN.PROD['hen']()); put('good-sheep', '2 2 58 58', AN.PROD['sheep']())
-put('scene-barn', '0 0 360 150', AN.barn()); put('item-tpen', '-2 0 104 96', AN.pen())
+import ranch as RC
+put('baby-hen', AB, AS + RC.chick()); put('baby-sheep', AB, AS + RC.lamb()); put('sick-hen', AB, AS + RC.sick_hen()); put('sick-sheep', AB, AS + RC.sick_sheep())
+put('care-pellet', '-2 0 104 104', RC.feed()); put('care-med', '-2 0 104 104', RC.med()); put('care-vita', '-2 0 104 104', RC.vita())
+put('face-vet', '20 8 120 124', RC.vet()); put('face-keeper', '20 8 120 124', RC.keeper()); put('pen-grave', '10 24 100 90', RC.grave())
+put('scene-barn', '0 24 360 126', AN.barn()); put('item-tpen', '-2 0 104 96', AN.pen())
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')

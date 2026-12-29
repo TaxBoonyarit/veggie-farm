@@ -21,7 +21,7 @@ function states() {
     for (const k of D.ITEM_KEYS) s.items[k] = lv % 3;
     s.orders = [1, 2, 3].map((id) => ({ ...E.makeOrder(s, r), id }));
     for (const slot of D.SLOT_KEYS) for (let q = 0; q < D.countOf(slot); q++) if (lv === 40 || r() < 0.5) s.own[slot + q] = Math.floor(r() * 4);
-    if (lv > 7) Object.assign(s, { barn: { hen: [{ fed: true, done: 14400 }, { fed: true, done: 60 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 28800 }, { fed: false, done: 0 }] }, goods: { hen: 3, sheep: 1 }, made: { hen: 9, sheep: 2 } });
+    if (lv > 7) Object.assign(s, { barn: { hen: [{ fed: true, done: 14400 }, { fed: true, done: 60 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 28800 }, { fed: false, done: 0 }] }, goods: { hen: 3, sheep: 1 }, made: { hen: 9, sheep: 2 }, ranch: { ...s.ranch, size: { hen: 2 }, bag: { pellet: 2 }, vet: T0 + 5e6, keep: { until: T0 + 4e6, got: { hen: 2 }, paid: 3, owe: 1 }, hen: [{}, {}, {}, { sick: true, left: 900 }, { baby: 9000, born: true }].map(E.freshExtra), sheep: [{}, {}, { sick: true }].map(E.freshExtra) } }), s.barn.hen.push({ fed: false, done: 0 }, { fed: false, done: 0 }), s.barn.sheep.push({ fed: true, done: 100 });
     list.push(s);
   }
   return list;
@@ -36,6 +36,10 @@ function pages(s) {
   for (const k of D.CROP_KEYS) out.push(V.levelUp({ level: 3, coins: 50, item: 'can', crop: k }), V.mastered(k, 2));
   for (const k of D.ITEM_KEYS) out.push(V.giftBox(k));
   for (const level of [8, 13]) out.push(V.levelUp({ level, coins: 50, item: 'can', crop: null }));
+  for (const k of D.HERD) { out.push(V.askRoom(s, k)); (s.barn[k] || []).forEach((_, i) => out.push(V.animalBox(s, k, i), V.sureSell(s, k, i))); }
+  for (const k of D.CARE_KEYS) out.push(V.askCare(s, k));
+  for (const w of ['vet', 'keep']) out.push(V.askStaff(s, w), V.askStaff({ ...s, ranch: D.emptyRanch() }, w));
+  out.push(V.penNews({ got: { hen: 3, sheep: 1 }, died: ['hen', 'sheep'], ill: ['hen', 'sheep'], born: ['hen', 'sheep'], healed: 2 }));
   out.push(V.levelUp({ level: 30, coins: 50, item: 'fert', crop: null }));
   return out;
 }

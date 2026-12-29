@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.14.1';
+export const VERSION = '0.15.0';
 
 const MIN = 60, HOUR = 3600;
 
@@ -142,20 +142,33 @@ export const TIERS = [
 ];
 export const tierOf = (score) => Math.max(0, TIERS.findLastIndex((t) => score >= t.from));
 
-// คอกสัตว์: ให้กินผัก รอครบเวลา แล้วเก็บของไปขาย ลืมให้อาหารสัตว์ไม่ตาย แค่ไม่มีของ
+// คอกสัตว์: ให้กินผัก รอครบเวลา แล้วเก็บของไปขาย อดนานเกินไปจะป่วย ป่วยแล้วไม่รักษาจะตาย
 // เวลา ราคาขาย และ XP ต้องตรงกับ farm.herd() ในฐานข้อมูล / soon = ยังไม่เปิดให้เลี้ยง แต่เซฟกับฐานข้อมูลรู้จักแล้ว
-export const PEN = 3; // ชนิดละกี่ตัว
+// room = ค่าขยายคอกตัวที่ 4 5 6 (ต้องตรงกับ farm.rooms()), vet = ค่าหมอต่อตัวต่อวัน
+export const PEN = 3; // เริ่มต้นชนิดละกี่ตัว ขยายได้ถึง PEN_MAX
+export const PEN_MAX = 6;
 export const ANIMALS = {
-  hen: { lv: 8, name: 'ไก่', unit: 'ฟอง', good: 'ไข่ไก่', cost: 1000, eat: 'bung', n: 1, time: 4 * HOUR, sell: 100, xp: 6 },
-  duck: { lv: 10, name: 'เป็ด', unit: 'ฟอง', good: 'ไข่เป็ด', cost: 2500, eat: 'bung', n: 2, time: 6 * HOUR, sell: 180, xp: 10, soon: true },
-  sheep: { lv: 13, name: 'แกะ', unit: 'ก้อน', good: 'ขนแกะ', cost: 6000, eat: 'kad', n: 2, time: 8 * HOUR, sell: 400, xp: 18 },
-  cow: { lv: 22, name: 'วัว', unit: 'ขวด', good: 'นมวัว', cost: 18000, eat: 'corn', n: 2, time: 8 * HOUR, sell: 700, xp: 35, soon: true }
+  hen: { lv: 8, name: 'ไก่', unit: 'ฟอง', good: 'ไข่ไก่', cost: 1000, eat: 'bung', n: 1, time: 4 * HOUR, sell: 100, xp: 6, vet: 30, room: [1000, 2000, 3000], baby: 'ลูกไก่' },
+  duck: { lv: 10, name: 'เป็ด', unit: 'ฟอง', good: 'ไข่เป็ด', cost: 2500, eat: 'bung', n: 2, time: 6 * HOUR, sell: 180, xp: 10, vet: 45, room: [2500, 5000, 7500], baby: 'ลูกเป็ด', soon: true },
+  sheep: { lv: 13, name: 'แกะ', unit: 'ก้อน', good: 'ขนแกะ', cost: 6000, eat: 'kad', n: 2, time: 8 * HOUR, sell: 400, xp: 18, vet: 80, room: [5000, 10000, 15000], baby: 'ลูกแกะ' },
+  cow: { lv: 22, name: 'วัว', unit: 'ขวด', good: 'นมวัว', cost: 18000, eat: 'corn', n: 2, time: 8 * HOUR, sell: 700, xp: 35, vet: 140, room: [15000, 30000, 45000], baby: 'ลูกวัว', soon: true }
 };
 export const ANIMAL_KEYS = Object.keys(ANIMALS);
 export const HERD = ANIMAL_KEYS.filter((k) => !ANIMALS[k].soon);
 export const PEN_LV = ANIMALS.hen.lv;
+// เวลาเป็นวินาที โอกาสเป็น % ต่อวัน / ขายสัตว์ที่ซื้อมาได้ sale ของราคา ตัวที่เกิดในคอกได้ saleBorn กันปั๊มลูกขาย
+export const RANCH = { starve: 24 * HOUR, dying: 24 * HOUR, full: 12 * HOUR, ill: 3, breed: 20, breedVita: 40, grown: 48 * HOUR, calm: 72 * HOUR, vita: 72 * HOUR, sale: 0.5, saleBorn: 0.25 };
+export const VET = { name: 'หมอสัตว์', short: 'หมอต้อม', least: 100 };
+export const KEEPER = { name: 'คนเลี้ยงสัตว์', short: 'พี่ฝ้าย', share: 0.15 };
+export const CARE = {
+  pellet: { name: 'อาหารเม็ด', does: 'ให้อาหารสัตว์ 1 ตัวแทนผัก', cost: 40 },
+  med: { name: 'ยาสัตว์', does: 'รักษาสัตว์ป่วย 1 ตัว', cost: 60 },
+  vita: { name: 'วิตามิน', does: 'ทั้งคอกไม่ป่วยเอง 3 วัน มีลูกง่ายขึ้น', cost: 300 }
+};
+export const CARE_KEYS = Object.keys(CARE);
+export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.14', title: 'คอกสัตว์มาแล้ว', list: [
-  ['pet-hen', 'เลี้ยงไก่ได้ตอนเลเวล 8'], ['pet-sheep', 'เลี้ยงแกะได้ตอนเลเวล 13'], ['face-j', 'ลูกค้า 10 คน ส่งบ่อยได้หัวใจ'], ['item-police', 'กันคนโกงอันดับเข้มขึ้น']
+export const NEWS = { v: '0.15', title: 'คอกมีชีวิต', list: [
+  ['baby-hen', 'มีลูกเองได้ คอกขยายได้ถึง 6 ตัว'], ['sick-sheep', 'อดเกิน 1 วันจะป่วย เริ่มหลังอัปเดต 3 วัน'], ['care-med', 'มีวิตามิน ยา และ<b class="nb">อาหารเม็ด</b>'], ['face-vet', 'จ้างหมอสัตว์และคนเลี้ยงได้']
 ] };

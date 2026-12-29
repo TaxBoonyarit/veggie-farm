@@ -54,4 +54,7 @@ test('สัตว์ในฐานข้อมูลตรงกับใน�
   const dir = new URL('../supabase/migrations/', import.meta.url), sql = readdirSync(dir).sort().map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const last = sql.slice(sql.lastIndexOf('function farm.herd()')), rows = [...last.slice(0, last.indexOf('$$;')).matchAll(/\('(\w+)', (\d+), (\d+), (\d+), (\d+)\)/g)].map((m) => [m[1], +m[2], +m[3], +m[4], +m[5]]);
   assert.deepEqual(rows, D.ANIMAL_KEYS.map((k) => [k, D.ANIMALS[k].time, D.ANIMALS[k].sell, D.ANIMALS[k].xp, D.ANIMALS[k].cost]));
+  const rooms = [...sql.slice(sql.lastIndexOf('function farm.rooms()')).split('$$;')[0].matchAll(/\('(\w+)', array\[(\d+), (\d+), (\d+)\]\)/g)].map((m) => [m[1], [+m[2], +m[3], +m[4]]]);
+  assert.deepEqual(rooms, D.ANIMAL_KEYS.map((k) => [k, D.ANIMALS[k].room]));
+  assert.ok(sql.includes(`d * ${D.HERD.reduce((a, k) => a + D.ANIMALS[k].cost * D.RANCH.saleBorn, 0)}`), 'เพดานเงินจากขายลูกสัตว์');
 });

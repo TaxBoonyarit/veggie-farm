@@ -47,9 +47,18 @@ export function revive(raw, now, rnd) {
   s.guard = g && typeof g === 'object' ? { k: int(g.k, 0, D.GUARDS.length - 1, 0), until: int(g.until, 0, day, 0) } : null;
   s.police = int(raw.police, 0, day, 0);
   s.loot = int(raw.loot, 0, 1e9, 0);
+  const w = raw.ranch && typeof raw.ranch === 'object' ? raw.ranch : null, until = (v, sec) => int(v, 0, now + sec * 1000, 0), R = s.ranch;
+  if (w) {
+    R.size = counts(w.size, D.ANIMAL_KEYS, D.PEN_MAX - D.PEN); R.bag = counts(w.bag, D.CARE_KEYS, 2000); R.sold = int(w.sold, 0, 1e9, 0);
+    R.vita = until(w.vita, D.RANCH.vita); R.vet = until(w.vet, D.DUTY); R.calm = until(w.calm, D.RANCH.calm);
+    if (w.keep && typeof w.keep === 'object') R.keep = { until: until(w.keep.until, D.DUTY), got: counts(w.keep.got, D.ANIMAL_KEYS), paid: int(w.keep.paid, 0, 1e9, 0), owe: int(w.keep.owe, 0, 1e7, 0) };
+  } else if (raw.barn && Object.keys(raw.barn).length) R.calm = now + D.RANCH.calm * 1000; // คนที่เลี้ยงมาก่อน 0.15 เคยถูกบอกว่าลืมให้อาหารได้ ให้เวลาเตรียมตัว
   for (const k of D.ANIMAL_KEYS) {
-    const pen = raw.barn && Array.isArray(raw.barn[k]) ? raw.barn[k].slice(0, D.PEN) : [];
-    if (pen.length) s.barn[k] = pen.map((a) => { const fed = !!(a && a.fed); return { fed, done: fed ? num(a.done, 0, D.ANIMALS[k].time, 0) : 0 }; });
+    const list = (v) => (v && Array.isArray(v[k]) ? v[k] : []).slice(0, D.PEN + (R.size[k] || 0)), pen = list(raw.barn), more = list(w);
+    if (pen.length >= D.PEN) while (pen.length < more.length) pen.push({}); // เกมรุ่นเก่าตัดตัวที่ 4 เป็นต้นไปทิ้ง คืนจากรายการใน ranch
+    if (!pen.length) continue;
+    s.barn[k] = pen.map((a) => { const fed = !!(a && a.fed); return { fed, done: fed ? num(a.done, 0, D.ANIMALS[k].time, 0) : 0 }; });
+    R[k] = pen.map((_, i) => { const x = more[i] || {}; const sick = x.sick === true; return { hung: num(x.hung, 0, D.RANCH.starve, 0), sick, left: sick ? num(x.left, 0, D.RANCH.dying, 0) : 0, baby: num(x.baby, 0, D.RANCH.grown, 0), born: x.born === true }; });
   }
   s.goods = counts(raw.goods, D.ANIMAL_KEYS);
   s.made = counts(raw.made, D.ANIMAL_KEYS);
@@ -90,7 +99,9 @@ export function guest(q, now) {
   try {
     const on = q.on || {}, own = {};
     for (const k of D.SLOT_KEYS) if (on[k] >= 1 && on[k] <= D.countOf(k)) own[k + (Math.floor(on[k]) - 1)] = 0;
-    return revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, barn: q.barn, level: q.level, house: q.house, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
+    const g = revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, barn: q.barn, ranch: q.ranch, level: q.level, house: q.house, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
+    g.still = true; g.ranch.calm = Infinity;
+    return g;
   } catch { return null; }
 }
 
@@ -124,12 +135,12 @@ function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อ
   try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
 }
 // เกม 0.12.0 ลงไปทิ้งช่องที่ไม่รู้จัก แท็บหรือเครื่องที่ยังเป็นรุ่นเก่าจึงเคยลบหัวใจลูกค้า จดไว้อีกที่ แล้วเติมคืนเมื่อเซฟของฟาร์มเดียวกันกลับมาโดยไม่มีช่องนั้น
-const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made'];
+const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch'], HERD = ['barn', 'goods', 'made', 'ranch'];
 function mend(raw, code) { // code = มาจากรหัสหรือเซฟออนไลน์ ไม่เติมสัตว์ให้ เพราะอาจเป็นเซฟของอีกเครื่องที่ยังไม่ได้จ่ายค่าสัตว์
   if (!raw || typeof raw !== 'object' || raw.made !== undefined) return raw;
   const c = read(get(SIDE)), q = c && c.ok && c.raw;
   // run = เวลาเล่นสะสม เซฟที่เก่ากว่าตอนจดคือการย้อนเซฟ ไม่เติมให้ ไม่งั้นย้อนไปก่อนซื้อแล้วได้สัตว์ฟรี
-  return q && q.seed === raw.seed && raw.run >= q.run ? { ...raw, ...Object.fromEntries(EXTRA.filter((k) => q[k] !== undefined && raw[k] === undefined && !(code && ['barn', 'goods', 'made'].includes(k))).map((k) => [k, q[k]])) } : raw;
+  return q && q.seed === raw.seed && raw.run >= q.run ? { ...raw, ...Object.fromEntries(EXTRA.filter((k) => q[k] !== undefined && raw[k] === undefined && !(code && HERD.includes(k))).map((k) => [k, q[k]])) } : raw;
 }
 const safely = (raw, now) => { try { return revive(mend(raw), now); } catch { return null; } };
 const COUNTS = ['harvest', 'orders', 'draws', 'earned'];

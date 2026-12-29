@@ -25,7 +25,17 @@ function pass() { // เดินเวลา คืน null ระหว่า�
   if (jump && !asking) { asking = true; S.webSkew().then((k) => { if (k !== null) { skew = k; sure = true; vet(); } seen = Date.now(); asking = false; wake(); }); }
   return asking ? null : E.advance(s, time());
 }
+function penTalk(r) { // เรื่องในคอก: ป่วย ตาย มีลูก บอกทุกครั้ง ของที่คนเลี้ยงเก็บให้บอกเฉพาะตอนไม่อยู่
+  const p = r.pen; if (!p) return;
+  const got = Object.keys(p.got).length;
+  if (p.died.length || p.ill.length || p.born.length || ((got || p.healed) && r.away > 90)) queue.push({ html: V.penNews(p), sound: p.died.length || p.ill.length ? 'no' : 'win1' });
+  else if (!got) return;
+  if (!r.picked || !r.picked.length) levels(r.ups || []);
+  keep(1);
+  if (!g) news();
+}
 function greet(r) { // เล่าสิ่งที่เกิดระหว่างที่ไม่อยู่
+  penTalk(r);
   if (r.away <= 90) return chores(r);
   if (r.picked.length) {
     const got = {};
@@ -171,7 +181,7 @@ const lacks = (r) => (r.held ? 'ผักที่เหลือลูกค้
 const WHY = {
   coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
   none: () => 'ไม่มีของชิ้นนี้', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
-  food: (r) => (r.more ? lacks(r) : `${D.CROPS[r.k].name}ไม่พอ ขาดอีก ${r.need}`), pen: () => 'คอกเต็มแล้ว', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
+  food: (r) => (r.more ? lacks(r) : `${D.CROPS[r.k].name}ไม่พอ ขาดอีก ${r.need}`), pen: () => 'คอกเต็มแล้ว', widest: () => 'คอกใหญ่สุดแล้ว', sick: () => 'ป่วยอยู่ ให้ยาก่อน', well: () => 'ตัวนี้ไม่ได้ป่วย', baby: () => 'ยังเป็นลูกอยู่ รอโตก่อน', first: () => 'เก็บของก่อนแล้วค่อยขาย', gone: () => 'ตัวนี้ไม่อยู่ในคอกแล้ว', noherd: () => 'ยังไม่มีสัตว์ในคอก', vita: () => 'วิตามินยังออกฤทธิ์อยู่', med: () => 'ไม่มียา', pellet: () => 'ไม่มีอาหารเม็ด', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
   hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', onduty: () => 'จ้างไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
 };
 function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
@@ -429,6 +439,15 @@ addEventListener('pointercancel', () => { tapped = null; if (g) lift(); });
 function lift() { g = null; if (queue.length) { news(); render(); } }
 
 // ---------- ปุ่มทั้งหมด ----------
+function popup(html) { const el = $('.barn .scroll'); if (el) ui.top = el.scrollTop; modal = html; A.play('tap'); }
+const act = (r, sound, text) => { modal = null; if (!r.ok) { fail(r); if (!g) news(); return; } A.play(sound); buzz(12); toast(text()); done(); };
+let held = null; // สัตว์ตัวที่เปิดกล่องไว้ ระหว่างนั้นตัวอื่นอาจตายหรือถูกขายจากอีกแท็บ ลำดับจึงเชื่อไม่ได้
+const still = (k) => (s.barn[k] || []).indexOf(held);
+const gone = { ok: false, why: 'gone' };
+function stocked(k, go) { // ไม่มีของในมือ ซื้อให้ก่อน 1 ชิ้น ใช้ไม่ได้ก็ไม่เสียเงินเปล่า ของยังอยู่
+  if (!s.ranch.bag[k]) { const r = E.buyCare(s, k); if (!r.ok) return r; }
+  return go();
+}
 const ACTS = {
   open(x, tab) {
     if (ui.phase === 'shake') return; // รอดูผลสุ่มก่อน
@@ -530,7 +549,8 @@ const ACTS = {
   animal(k, i) {
     const m = E.mood(s, k, +i), q = D.ANIMALS[k];
     if (m === 'none') { ui.top = $('.barn .scroll').scrollTop; modal = V.askAnimal(s, k); A.play('tap'); return; }
-    if (m === 'grow') { A.play('tap'); return toast(`อีก ${V.clock(E.penLeft(s, k, +i), true)} ได้${q.good}`); }
+    const lack = m === 'hungry' && (s.basket[q.eat] || 0) < q.n;
+    if (m === 'grow' || m === 'sick' || m === 'baby' || lack) { held = s.barn[k][+i]; return popup(V.animalBox(s, k, +i)); }
     const r = m === 'ready' ? E.take(s, k, +i) : E.feed(s, k, +i);
     if (!r.ok) return fail(r);
     A.play(m === 'ready' ? 'pick' : 'plant'); buzz(12);
@@ -538,6 +558,22 @@ const ACTS = {
     levels(r.ups); done();
   },
   adopt(k) { const r = E.adopt(s, k); if (!r.ok) { modal = null; return fail(r); } modal = null; A.play('up'); toast(`ได้${D.ANIMALS[k].name}แล้ว ให้อาหารเลย`); done(); },
+  room(k) { popup(V.askRoom(s, k)); },
+  care(k) { popup(V.askCare(s, k)); },
+  staff(w) { popup(V.askStaff(s, w)); },
+  widen(k) { act(E.widen(s, k), 'up', () => `คอก${D.ANIMALS[k].name}เลี้ยงได้ ${E.penOf(s, k)} ตัวแล้ว`); },
+  buycare(k, c) { // กดซื้อหลายชิ้นต้องมีเงินพอทั้งหมด
+    if (s.coins < D.CARE[k].cost * c) return act({ ok: false, why: 'coins', need: D.CARE[k].cost * c });
+    let r; for (let i = 0; i < +c; i++) r = E.buyCare(s, k);
+    act(r, 'coin', () => `ได้${D.CARE[k].name} ${c} ชิ้น`);
+  },
+  vita() { act(stocked('vita', () => E.vitamin(s)), 'up', () => 'ให้วิตามินแล้ว ทั้งคอกแข็งแรงขึ้น 3 วัน'); },
+  cure(k) { const i = still(k); act(i < 0 ? gone : stocked('med', () => E.cure(s, k, i)), 'up', () => `${D.ANIMALS[k].name}หายแล้ว ให้อาหารต่อได้เลย`); },
+  pellet(k) { const i = still(k); act(i < 0 ? gone : stocked('pellet', () => E.feedPellet(s, k, i)), 'plant', () => `${D.ANIMALS[k].name}กินอาหารเม็ดแล้ว`); },
+  sellbeast(k) { const i = still(k); if (i < 0) return act(gone); modal = V.sureSell(s, k, i); A.play('tap'); },
+  sold(k) { const i = still(k), r = i < 0 ? gone : E.sellAnimal(s, k, i); act(r, 'coin', () => `ขาย${D.ANIMALS[k].name}ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); },
+  hirevet() { const r = E.hireVet(s); act(r, 'level', () => (r.n ? `รักษาให้แล้ว ${r.n} ตัว` : `${D.VET.name}เริ่มเฝ้าคอกแล้ว`)); },
+  hirekeep() { const r = E.hireKeeper(s); if (r.ok) levels(r.ups); act(r, 'level', () => `${D.KEEPER.name}เริ่มงานแล้ว`); },
   feedall() {
     const r = E.feedAll(s); if (!r.ok) return fail(r);
     A.play('plant'); buzz(12); toast(`ให้อาหาร ${r.n} ตัวแล้ว${r.more ? ' ' + lacks(r) : ''}`); done();
@@ -705,20 +741,21 @@ render();
 keep(1); flush(); // แปลงเซฟรุ่นเก่าเป็นแบบใหม่ และรู้ตั้งแต่แรกว่าเครื่องนี้บันทึกได้ไหม
 document.documentElement.classList.add('ready');
 // เพิ่งปิดไปไม่นานหรือเล่นครั้งแรก: เข้าเกมได้เลย ถามเวลาเว็บทีหลัง ถ้านาฬิกาเพี้ยนให้เลื่อนเวลาในเซฟตาม ผักจะได้ไม่โตพรวด
-if (!long) S.webSkew().then((k) => { if (k === null) return; sure = true; if (!k || asking) { if (vet()) { settle(); keep(1); render(); } return; } skew = k; s.at += k; if (s.rainUntil) s.rainUntil += k; if (s.helper) s.helper.until += k; if (s.guard) s.guard.until += k; if (s.police) s.police += k; keep(1); });
+if (!long) S.webSkew().then((k) => { if (k === null) return; sure = true; if (!k || asking) { if (vet()) { settle(); keep(1); render(); } return; } skew = k; s.at += k; if (s.rainUntil) s.rainUntil += k; if (s.helper) s.helper.until += k; if (s.guard) s.guard.until += k; if (s.police) s.police += k; for (const q of ['vet', 'vita', 'calm']) if (s.ranch[q]) s.ranch[q] += k; if (s.ranch.keep) s.ranch.keep.until += k; keep(1); });
 
 setInterval(() => {
   if (document.hidden) return;
   const r = pass();
   if (!r) return;
-  chores(r);
+  chores(r); penTalk(r);
+  if (E.seeSick(s)) keep(1);
   if (r.ripe > 0) A.play('ripe');
   if (s.bugs.length && E.landBugs(s)) keep(1);
   const help = E.rescue(s);
   if (help.ok) { say('ป้าแดงแบ่งเมล็ดผักบุ้งให้ 3 เมล็ด ลองใหม่อีกครั้งนะ'); keep(1); }
   tutorStep();
   if (!modal && !ui.screen) nudge();
-  if (ui.phase !== 'shake' && !(ui.screen === 'set')) render();
+  if (ui.phase !== 'shake' && (modal || ui.screen !== 'set')) render();
 }, 1000);
 setInterval(flush, 15000);
 setInterval(() => { if (!document.hidden && !asking) cloud(); }, 60000);

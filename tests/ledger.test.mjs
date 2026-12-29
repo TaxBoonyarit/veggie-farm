@@ -18,6 +18,7 @@ function play(seed, days, look = () => {}) { // เล่นแบบโลภ: 
     E.wearBest(s); E.openPlot(s); if (rnd() < 0.5) E.upgradeHouse(s); E.upgradePlot(s, Math.floor(rnd() * s.plots.length));
     const ks = E.unlocked(s); s.plots.forEach((_, j) => { E.plant(s, j, ks[Math.floor(rnd() * ks.length)]); E.water(s, j); if (rnd() < 0.2) E.useItem(s, 'fert', j, rnd); });
     E.takeAll(s); for (const k of D.HERD) { if (rnd() < 0.5) E.adopt(s, k); if (rnd() < 0.8 && s.goods[k]) E.sellGood(s, k, s.goods[k]); } E.feedAll(s);
+    for (const k of D.HERD) { if (rnd() < 0.1) E.widen(s, k); if (rnd() < 0.1 && (s.barn[k] || []).length) E.sellAnimal(s, k, Math.floor(rnd() * s.barn[k].length)); } if (rnd() < 0.05) E.hireKeeper(s); if (rnd() < 0.05) E.hireVet(s); if (rnd() < 0.05) { E.buyCare(s, 'vita'); E.vitamin(s); }
     look(s, t);
   }
   return { s, t };
@@ -59,4 +60,9 @@ test('คอกสัตว์: เสกไข่ เสกสัตว์ ห�
   const a = structuredClone(s); a.goods.hen = 5000; audit(a, t, true); assert.ok(a.goods.hen <= eggs);
   const b = structuredClone(s); b.goods.sheep = b.made.sheep = 1e5; b.total.earned += 3e7; audit(b, t, true); assert.ok(b.made.sheep <= 32, String(b.made.sheep)); assert.ok(b.total.earned < 3e6);
   const c = E.newState(t - 864e5, () => 0.5); c.level = 30; c.barn = { cow: [{ fed: false, done: 0 }, { fed: false, done: 0 }, { fed: false, done: 0 }] }; audit(c, t, true); assert.deepEqual(c.barn, {});
+});
+
+test('คอก: เสกคอกใหญ่ เสกยอดขายลูกสัตว์ ถูกดึงกลับ', () => {
+  const now = T0 + 5 * DAY, s = E.newState(T0, rng(2)); s.level = 1; s.ranch.sold = 1e9; s.coins = 1e6; assert.ok(audit(s, now, true)); assert.ok(s.coins < 15000, String(s.coins));
+  const b = E.newState(T0, rng(2)); b.ranch.size = { sheep: 3 }; assert.ok(audit(b, now, true)); assert.ok(!b.ranch.size.sheep);
 });
