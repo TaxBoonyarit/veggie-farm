@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.15.1';
+export const VERSION = '0.15.2';
 
 const MIN = 60, HOUR = 3600;
 
@@ -170,6 +170,6 @@ export const CARE_KEYS = Object.keys(CARE);
 export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.15.1', title: 'สุ่มชุดใหม่ง่ายขึ้น', list: [
-  ['item-box', 'ชิ้นที่ยังไม่มีออกก่อนชิ้นซ้ำทุกระดับ'], ['gear-shirt8', 'ชุดใหม่อยู่ใน <b class="nb">กล่องแต่งตัว</b>'], ['gear-hat9', 'ดูชุดสะสมในหน้าแต่งตัว <b class="nb">ใส่ทั้งชุดได้</b>'], ['baby-hen', 'สัตว์ในคอกป่วยและมีลูกได้ <b class="nb">ดูแลให้ดีนะ</b>']
+export const NEWS = { v: '0.15.2', title: 'หาง่ายขึ้น', list: [
+  ['pet-hen', 'คอกสัตว์อยู่แถบล่าง'], ['gear-hat9', 'แตะป้าย “สุ่ม” หาชุดใหม่'], ['item-tfriend', 'หน้าเพื่อนดูง่ายขึ้น']
 ] };

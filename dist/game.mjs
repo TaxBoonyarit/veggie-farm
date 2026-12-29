@@ -176,6 +176,7 @@ function hint() {
   if (s.plots.some(E.isRipe)) return 'มีผักพร้อมเก็บ แตะหรือลากนิ้วผ่านได้เลย';
   if (s.plots.some((p) => p.k && !E.isWet(s, p))) return 'ดินแห้งโตช้าครึ่งหนึ่ง แตะเพื่อรดน้ำ';
   if (s.plots.some((p) => !p.k)) return `แตะแปลงว่างเพื่อปลูก${D.CROPS[ui.seed].name}`;
+  if (s.level >= D.PEN_LV && !E.herdOf(s).length && s.coins >= D.ANIMALS.hen.cost) return 'แตะรูปไก่ที่แถบล่าง เพื่อเริ่มเลี้ยงสัตว์';
   return 'แตะแปลงที่กำลังโตเพื่อดูรายละเอียดหรือใส่ปุ๋ย';
 }
 const lacks = (r) => (r.held ? 'ผักที่เหลือลูกค้าสั่งไว้ แตะทีละตัวถ้าจะให้' : `ขาด${Object.entries(r.more).map(([k, q]) => `${D.CROPS[k].name} ${q}`).join(' ')}`); // ตัวที่ยังหิวเพราะอะไร
@@ -315,7 +316,20 @@ async function join(code) { // วางรหัสฟาร์มจากเ�
   ui.cloud = C.info(); render();
 }
 
-function levels(ups) { for (const u of ups || []) { queue.push({ html: V.levelUp(u), sound: 'level' }); if (u.crop && s.orders.some((o) => o.need.some((q) => q.k === u.crop))) { ui.seed = u.crop; seedAt = ''; } } }
+function tellRanch() { // บอกครั้งเดียวต่อเครื่องว่าเลี้ยงสัตว์ได้แล้ว คนที่มีสัตว์อยู่แล้วไม่ต้อง
+  if (s.level < D.PEN_LV || E.herdOf(s).length) return;
+  try { if (localStorage.getItem('veggie-farm:pen')) return; localStorage.setItem('veggie-farm:pen', '1'); } catch { return; }
+  queue.push({ html: V.ranchIntro(), sound: 'win1' });
+}
+// เกมที่เปิดค้างไว้ถามว่ามีรุ่นใหม่ไหม มีก็ขึ้นแถบให้กดเอง ไม่รีเฟรชกลางเกม
+const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+let looked = Date.now();
+async function lookNew(gap) {
+  if (ui.fresh || Date.now() - looked < gap) return;
+  looked = Date.now();
+  try { const m = /VERSION = '([\d.]+)'/.exec(await (await fetch('sw.js', { cache: 'no-store' })).text()); if (m && newer(m[1], D.VERSION)) { ui.fresh = true; render(); } } catch { /* ออฟไลน์ เล่นต่อไป */ }
+}
+function levels(ups) { for (const u of ups || []) { queue.push({ html: V.levelUp(u), sound: 'level' }); if (u.crop && s.orders.some((o) => o.need.some((q) => q.k === u.crop))) { ui.seed = u.crop; seedAt = ''; } } if (ups && ups.length) tellRanch(); }
 let seedAt = '';
 function showSeed() { // เลื่อนแถบเมล็ดให้เห็นชนิดที่เลือกอยู่
   const row = $('#seeds'), el = row && $('.on', row);
@@ -456,10 +470,10 @@ const ACTS = {
     ui.back = x === 'shop' && ui.screen === 'barn';
     if (x === 'people') ui.from = ui.screen === 'me' ? 'me' : 'order';
     if (x === 'sets') ui.from = ui.screen === 'draw' ? 'draw' : 'dress';
-    if (x === 'draw') { if (!ui.machine) ui.machine = s.tut >= 5 && E.lacksOf(s, 'box') ? 'box' : 'egg'; ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
+    if (x === 'draw') { ui.machine = V.boxFor(s, ui.machine); ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = ''; ui.naming = null;
     A.play('tap');
-    ui.peek = false;
+    ui.peek = false; ui.rules = false;
     if (x === 'rank') { ACTS.board(); if (!s.met && s.level >= D.PRANK.lv) { s.met = true; keep(); } }
     if (x === 'share') shoot();
   },
@@ -491,6 +505,7 @@ const ACTS = {
     document.body.append(a); a.click(); a.remove();
     A.play('tap');
   },
+  rules() { ui.rules = !ui.rules; A.play('tap'); },
   rename() { const me = ui.board && ui.board.me; ui.naming = me ? V.nameOf(me) : ''; ui.note = ''; A.play('tap'); },
   unname() { ui.naming = null; ui.note = ''; A.play('tap'); },
   async join() { // เข้าร่วมอันดับหรือเปลี่ยนชื่อ ยังไม่มีเซฟออนไลน์ก็เปิดให้
@@ -610,7 +625,8 @@ const ACTS = {
   aim(k) { useOn(k, ui.plot); },
   unaim() { ui.aim = ''; },
   stat(k) { const v = E.power(s)[k]; ui.tip = `${D.STATS[k].name} +${v}% คือ${D.STATS[k].does}`; A.play('tap'); },
-  godraw(m) { pickBox(m); ACTS.open('draw'); },
+  godraw(m) { if (modal) next(); ACTS.open('draw'); pickBox(m); },
+  async update() { say('กำลังอัปเดต…'); flush(); await Promise.race([cloud(), new Promise((ok) => setTimeout(ok, 2500))]).catch(() => {}); flush(); location.reload(); },
   wearset(q) { const k = E.wearSet(s, +q); if (!k.ok) return fail(k); for (const slot of ['hat', 'shirt']) ui.news.delete(slot + q); A.play('wear'); toast(`ใส่ชุด${D.SETS[q]}แล้ว`); keep(); },
   best() { E.wearBest(s); ui.tip = 'ใส่ชิ้นที่ค่าสูงสุดให้แล้ว'; A.play('wear'); keep(); },
   soil(i) { const r = E.upgradePlot(s, +i); if (!r.ok) return fail(r); A.play('up'); toast(`แปลงที่ ${+i + 1} เป็น${D.SOILS[r.lv - 1].name}แล้ว`); done(); },
@@ -618,6 +634,7 @@ const ACTS = {
   house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[s.house - 1].name}แล้ว`); done(); bump($('.view .hs')); },
   wear(slot, r) {
     const k = E.wear(s, slot, +r), nm = D.SLOTS[slot].names[r];
+    if (!k.ok && k.why === 'locked' && D.SLOTS[slot] && D.SLOTS[slot].names[r]) { modal = V.askPiece(s, slot, +r); A.play('tap'); return; }
     if (!k.ok) { ui.tip = k.why === 'nopet' ? WHY.nopet() : `ยังไม่มี${nm} สุ่มได้จาก${slot === 'pet' ? 'ไข่สัตว์เลี้ยง' : 'กล่องแต่งตัว'}`; A.play('no'); return; }
     ui.news.delete(slot + r);
     const st = E.statOf(slot, +r);
@@ -738,6 +755,7 @@ try { // ประกาศแพตช์: คนที่เพิ่งเล
   if (!firstRun && s.tut >= 5 && localStorage.getItem(k) !== D.NEWS.v) { queue.unshift({ html: V.patch(), sound: 'win2' }); if (!modal) news(); }
   localStorage.setItem(k, D.NEWS.v);
 } catch { /* ไม่มีที่เก็บ ไม่ต้องประกาศ */ }
+tellRanch(); if (!modal) news();
 if (S.trouble) say(S.trouble === 'bak' ? 'เซฟล่าสุดเสียหาย ใช้ชุดสำรองแทนแล้ว' : 'เซฟเดิมเปิดไม่ได้ เริ่มเกมใหม่ให้ก่อน', 9000);
 else if (skew) say('นาฬิกาเครื่องไม่ตรง ใช้เวลาจากเว็บแทน', 6000);
 nudge();
@@ -763,6 +781,7 @@ setInterval(() => {
   if (ui.phase !== 'shake' && (modal || ui.screen !== 'set')) render();
 }, 1000);
 setInterval(flush, 15000);
+setInterval(() => { if (!document.hidden) lookNew(600000); }, 60000);
 setInterval(() => { if (!document.hidden && !asking) cloud(); }, 60000);
 cloud(true);
 addEventListener('online', () => cloud(true));
@@ -771,6 +790,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { flush(); cloud(); return; }
   adopt();
   wake();
+  lookNew(60000);
   if (Date.now() - met > 30000) cloud(true);
 });
 addEventListener('pagehide', flush);

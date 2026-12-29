@@ -26,8 +26,8 @@ test('ฟาร์มที่เข้าชม: ผักโตต่อตา
 test('เป้าถัดไปบอกถูกทุกตำแหน่ง ระดับไล่ตามเงินที่หาได้', () => {
   const r = (title, score, me) => ({ title, score, me }), q = (top, score) => ({ top, me: { score } });
   assert.equal(rival(q([r('ก', 900, true), r('ข', 400)], 900)), 'นำ ข อยู่ 500 เหรียญ');
-  assert.equal(rival(q([r('ก', 900), r('ข', 400, true)], 400)), 'อีก 501 เหรียญ แซง ก');
-  assert.equal(rival(q([r('ก', 900)], 0)), 'อีก 901 เหรียญ แซง ก');
+  assert.equal(rival(q([r('ก', 900), r('ข', 400, true)], 400)), 'อีก 501 แซง ก');
+  assert.equal(rival(q([r('ก', 900)], 0)), 'อีก 901 แซง ก');
   assert.match(rival(q([], 0)), /ที่ 1/); assert.match(rival(q([r('ก', 9, true)], 9)), /ชวนเพื่อน/);
   assert.deepEqual([0, 2999, 3000, 20000, 899999, 9e9].map(D.tierOf), [0, 0, 1, 2, 4, 5]);
   assert.equal(timeLeft(226800), 'เหลือ 2 วัน 15 ชม.'); assert.equal(timeLeft(3600), 'เหลือ 1 ชั่วโมง'.replace('ชั่วโมง', 'ชม.'));
