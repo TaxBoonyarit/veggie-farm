@@ -611,6 +611,17 @@ export function wearBest(s) {
   return yes();
 }
 
+// ชุด = หมวกกับเสื้อลำดับเดียวกัน
+export const setHas = (s, r) => ({ hat: s.own['hat' + r] !== undefined, shirt: s.own['shirt' + r] !== undefined });
+export const setsDone = (s) => D.SETS.filter((_, r) => { const h = setHas(s, r); return h.hat && h.shirt; }).length;
+export function wearSet(s, r) {
+  const h = D.SETS[r] ? setHas(s, r) : {};
+  if (!h.hat || !h.shirt) return no('locked');
+  s.on.hat = s.on.shirt = +r + 1;
+  return yes();
+}
+export const lacksOf = (s, m) => D.MACHINES[m].slots.reduce((a, k) => a + D.SLOTS[k].names.filter((_, r) => s.own[k + r] === undefined).length, 0);
+
 // ---------- สุ่ม ----------
 export const freeDraw = (s) => s.freeDay !== s.day;
 export const drawCost = (s, n) => (n === 10 ? D.DRAW_TEN : freeDraw(s) ? 0 : D.DRAW_ONE);
@@ -645,7 +656,7 @@ export function draw(s, machine, n, fixed) { // fixed = ตัวสุ่มท
     s.pulls[machine]++;
     const q = rollRank(s.pity[machine], rnd);
     let pool = m.slots.flatMap((k) => D.SLOTS[k].names.map((_, n) => n).filter((n) => D.rankOf(n) === q).map((n) => [k, n]));
-    const miss = q >= 3 ? pool.filter(([k, n]) => s.own[k + n] === undefined) : []; // S และ SS ไม่ซ้ำจนกว่าจะครบ
+    const miss = pool.filter(([k, n]) => s.own[k + n] === undefined); // ทุกระดับ: ชิ้นที่ยังไม่มีออกก่อน ครบแล้วค่อยซ้ำ
     if (miss.length) pool = miss;
     const kind = pick([...new Set(pool.map(([k]) => k))], rnd), [slot, r] = pick(pool.filter(([k]) => k === kind), rnd), id = slot + r, fresh = s.own[id] === undefined; // เลือกประเภทก่อน รองเท้ากับเครื่องประดับจะได้ออกบ่อยเท่าเดิม
     let paid = 0;

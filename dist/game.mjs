@@ -73,7 +73,8 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: 'egg', phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, today: null, shot: null, sky: 'day', canShare: false };
+const ui = { seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: lastBox(), phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, today: null, shot: null, sky: 'day', canShare: false };
+function lastBox() { try { const m = localStorage.getItem('veggie-farm:box'); return D.MACHINES[m] ? m : ''; } catch { return ''; } } // ตู้ที่สุ่มล่าสุด
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
 
@@ -104,7 +105,7 @@ function overHtml() {
   if (x === 'up') return V.upgrade(s);
   if (x === 'barn') return V.barn(s);
   if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s); } // ผักของเขาโตต่อให้เห็นด้วย
-  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'people' ? V.people(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
+  const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'people' ? V.people(s) : x === 'sets' ? V.sets(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
@@ -439,6 +440,7 @@ addEventListener('pointercancel', () => { tapped = null; if (g) lift(); });
 function lift() { g = null; if (queue.length) { news(); render(); } }
 
 // ---------- ปุ่มทั้งหมด ----------
+function pickBox(m) { ui.machine = m; try { localStorage.setItem('veggie-farm:box', m); } catch { /* จำไม่ได้ก็ไม่เป็นไร */ } }
 function popup(html) { const el = $('.barn .scroll'); if (el) ui.top = el.scrollTop; modal = html; A.play('tap'); }
 const act = (r, sound, text) => { modal = null; if (!r.ok) { fail(r); if (!g) news(); return; } A.play(sound); buzz(12); toast(text()); done(); };
 let held = null; // สัตว์ตัวที่เปิดกล่องไว้ ระหว่างนั้นตัวอื่นอาจตายหรือถูกขายจากอีกแท็บ ลำดับจึงเชื่อไม่ได้
@@ -453,7 +455,8 @@ const ACTS = {
     if (ui.phase === 'shake') return; // รอดูผลสุ่มก่อน
     ui.back = x === 'shop' && ui.screen === 'barn';
     if (x === 'people') ui.from = ui.screen === 'me' ? 'me' : 'order';
-    if (x === 'draw') { ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
+    if (x === 'sets') ui.from = ui.screen === 'draw' ? 'draw' : 'dress';
+    if (x === 'draw') { if (!ui.machine) ui.machine = s.tut >= 5 && E.lacksOf(s, 'box') ? 'box' : 'egg'; ui.phase = 'idle'; ui.got = []; ui.hold = 0; }
     ui.screen = x; ui.tab = tab || ''; ui.swap = false; ui.tip = ''; ui.note = ''; ui.sure = false; ui.aim = ''; ui.naming = null;
     A.play('tap');
     ui.peek = false;
@@ -464,7 +467,7 @@ const ACTS = {
     A.play('tap');
     if (modal) { if (rival && modal.includes('data-act="theirs"')) { later = !rival.code; rival = null; } next(); if (modal) deaf = performance.now() + 450; return; }
     if (ui.phase === 'shake') return;
-    if (ui.screen === 'people') return ACTS.open(ui.from);
+    if (ui.screen === 'people' || ui.screen === 'sets') return ACTS.open(ui.from);
     if (ui.screen === 'shop' && ui.back) return ACTS.open('barn');
     ui.screen = ''; ui.swap = false; ui.note = ''; ui.sure = false;
   },
@@ -541,7 +544,7 @@ const ACTS = {
   patch() { queue.push({ html: V.patch() }); news(); },
   page() { ui.page = 1 - ui.page; A.play('tap'); },
   seed(k) { ui.seed = k; ui.aim = ''; A.play('tap'); say(`เลือก${D.CROPS[k].name}แล้ว แตะแปลงว่างเพื่อปลูก`); },
-  tab(t) { if (ui.screen === 'draw') { if (ui.phase === 'shake') return; ui.machine = t; ui.phase = 'idle'; ui.got = []; } else ui.tab = t; A.play('tap'); },
+  tab(t) { if (ui.screen === 'draw') { if (ui.phase === 'shake') return; pickBox(t); ui.phase = 'idle'; ui.got = []; } else ui.tab = t; A.play('tap'); },
   qty(q) { ui.qty = +q; A.play('tap'); },
   buy(k) { const r = E.buySeed(s, k, ui.qty); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้เมล็ด${D.CROPS[k].name} ${ui.qty} เมล็ด`); ui.seed = k; done(); },
   sell(k, q) { const r = E.sellVeg(s, k, +q); if (!r.ok) return fail(r); A.play('coin'); toast(`ขายได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
@@ -607,6 +610,8 @@ const ACTS = {
   aim(k) { useOn(k, ui.plot); },
   unaim() { ui.aim = ''; },
   stat(k) { const v = E.power(s)[k]; ui.tip = `${D.STATS[k].name} +${v}% คือ${D.STATS[k].does}`; A.play('tap'); },
+  godraw(m) { pickBox(m); ACTS.open('draw'); },
+  wearset(q) { const k = E.wearSet(s, +q); if (!k.ok) return fail(k); for (const slot of ['hat', 'shirt']) ui.news.delete(slot + q); A.play('wear'); toast(`ใส่ชุด${D.SETS[q]}แล้ว`); keep(); },
   best() { E.wearBest(s); ui.tip = 'ใส่ชิ้นที่ค่าสูงสุดให้แล้ว'; A.play('wear'); keep(); },
   soil(i) { const r = E.upgradePlot(s, +i); if (!r.ok) return fail(r); A.play('up'); toast(`แปลงที่ ${+i + 1} เป็น${D.SOILS[r.lv - 1].name}แล้ว`); done(); },
   plot() { const r = E.openPlot(s); if (!r.ok) { modal = null; toast(WHY[r.why](r)); return fail(r); } modal = null; ui.page = Math.floor((s.plots.length - 1) / 12); A.play('up'); toast(`เปิดแปลงที่ ${s.plots.length} แล้ว`); done(); },

@@ -551,3 +551,12 @@ test('หมอและวิตามินคุ้มครองคืน�
   assert.deepEqual([a, b], [0, 0]); assert.ok(c > 0);
   for (let q = 1; q <= 100; q++) { const s = ranch({}, q); s.still = true; s.ranch.size.hen = 3; E.adopt(s, 'hen'); E.adopt(s, 'hen'); E.feedAll(s); E.advance(s, T0 + 3 * DAY); assert.equal(s.barn.hen.length, 2); assert.equal(E.sickOf(s), 0); }
 });
+
+test('สุ่มทุกระดับได้ชิ้นที่ยังไม่มีก่อนชิ้นซ้ำ และใส่ทั้งชุดได้เมื่อครบคู่', () => {
+  for (const m of ['egg', 'box']) for (let q = 1; q <= 60; q++) {
+    const s = E.newState(T0, rng(q)); s.coins = 1e7;
+    for (let i = 0; i < 60; i++) { const had = { ...s.own }, g = E.draw(s, m, 1).got[0], rank = D.rankOf(g.r), left = D.MACHINES[m].slots.some((k) => D.SLOTS[k].names.some((_, r) => D.rankOf(r) === rank && had[k + r] === undefined)); assert.equal(g.fresh, left); }
+  }
+  const s = E.newState(T0, rng(1)); assert.equal(E.setsDone(s), 1); assert.equal(E.wearSet(s, 7).ok, false); assert.equal(E.wearSet(s, 'x').ok, false); s.own.hat7 = 0; assert.equal(E.wearSet(s, 7).ok, false); s.own.shirt7 = 0; assert.ok(E.wearSet(s, 7).ok); assert.deepEqual([s.on.hat, s.on.shirt], [8, 8]); assert.ok(E.suited(s));
+  assert.equal(D.SETS.length, D.countOf('hat')); assert.equal(D.SETS.length, D.countOf('shirt'));
+});

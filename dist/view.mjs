@@ -301,7 +301,16 @@ export function dress(s, ui) {
   return `<section class="screen dress" aria-label="แต่งตัว">${head(s, 'แต่งตัว', 'violet').replace(/<div class="pill money">.*?<\/div>/, '<button type="button" class="pill best" data-act="best">ใส่ชุดดีสุด</button>')}<div class="stage">${img('scene-room', 'bg')}${aura(heroAura(s), 'a1')}${farmer(s.on)}${aura(petAura(s), 'a2')}${pet(s.on.pet, s.on.neck)}<button type="button" class="goegg" data-act="open:draw">${img('item-egg')}<span>สุ่มของ</span>${E.freeDraw(s) ? '<i class="dot">ฟรี</i>' : ''}</button></div>
 <p class="tip" role="status">${esc(ui.tip || (E.freeDraw(s) ? 'วันนี้สุ่มฟรีได้ 1 ครั้ง แตะ “สุ่มของ” เลย' : bare.length ? `มี${bare.join(' ')} รออยู่ แตะรูปเพื่อใส่` : 'แตะรูปเพื่อใส่ แตะซ้ำเพื่อถอด'))}</p>
 <div class="stats">${['grow', 'sell', 'luck', 'seed'].map((k) => `<button type="button" data-act="stat:${k}" aria-label="${D.STATS[k].name} +${p[k]}% ${D.STATS[k].does}"><span>${img('stat-' + k)}+${p[k]}%</span><small>${D.STATS[k].name}</small></button>`).join('')}</div>
-<div class="ranks" aria-hidden="true">${D.RANKS.map((r) => img('rank-' + r)).join('')}</div><div class="cells">${cells}</div></section>`;
+${btn('open:sets', `<span>ชุดสะสม</span><small>ครบ ${E.setsDone(s)}/${D.SETS.length} ชุด</small>`, 'white setbtn')}<div class="ranks" aria-hidden="true">${D.RANKS.map((r) => img('rank-' + r)).join('')}</div><div class="cells">${cells}</div></section>`;
+}
+// ชุดสะสม: ชุดใหม่ขึ้นก่อน เห็นว่าขาดหมวกหรือเสื้อ ครบแล้วใส่ทั้งชุดได้
+export function sets(s) {
+  const cell = (r) => { const h = E.setHas(s, r), all = h.hat && h.shirt, on = s.on.hat === r + 1 && s.on.shirt === r + 1, pic = (slot) => `<span class="${h[slot] ? '' : 'miss'}">${gear(slot, r)}</span>`;
+    return `<div class="set1 r-${D.RANKS[D.rankOf(r)]} ${all ? 'all' : ''}">${img('rank-' + D.RANKS[D.rankOf(r)], 'rk')}<div class="two">${pic('hat')}${pic('shirt')}</div><b>${D.SETS[r]}</b>${all ? btn('wearset:' + r, on ? 'ใส่อยู่' : 'ใส่ทั้งชุด', on ? 'white' : 'gold', on ? 'disabled' : '') : `<small>${h.hat ? 'ขาดเสื้อ' : h.shirt ? 'ขาดหมวก' : 'ยังไม่มี'}</small>`}</div>`; };
+  const list = (from) => D.RANKS.map((_, q) => cell(from + q)).join('');
+  return `<section class="sheet sets" aria-label="ชุดสะสม"><header><h1>ชุดสะสม <small>ครบ ${E.setsDone(s)}/${D.SETS.length} ชุด</small></h1>${X}</header>
+<h2>ชุดสายแสบ</h2><p>ใส่ครบคู่ ขโมยผักสำเร็จเพิ่ม ${D.STEAL.suit}%</p><div class="setgrid">${list(D.SLY)}</div><h2>ชุดสายฟาร์ม</h2><div class="setgrid">${list(0)}</div>
+${btn('godraw:box', 'ไปสุ่มกล่องแต่งตัว', 'gold wide')}</section>`;
 }
 const card = (s, g, big) => {
   const st = E.statOf(g.slot, g.r), rank = D.RANKS[D.rankOf(g.r)], isPet = g.slot === 'pet';
@@ -315,10 +324,11 @@ const card = (s, g, big) => {
 export function gacha(s, ui) {
   const m = ui.machine, pity = s.pity[m], got = ui.got || [], one = got.length === 1, best = got.length > 1 ? got.reduce((a, b) => (D.rankOf(b.r) > D.rankOf(a.r) ? b : a)) : null;
   const shown = ui.phase === 'show' && got.length;
-  const cost = E.drawCost(s, 1);
+  const cost = E.drawCost(s, 1), lack = E.lacksOf(s, m);
+  const hunt = m === 'box' ? `<button type="button" class="hunt" data-act="open:sets" aria-label="ดูชุดสะสม">${D.RANKS.map((_, q) => `<span class="${s.own['shirt' + (D.SLY + q)] === undefined ? 'miss' : ''}">${gear('shirt', D.SLY + q)}</span>`).join('')}<u>ดูชุดสะสม</u></button>` : '';
   return `<section class="screen draw" aria-label="สุ่มของ">${head(s, 'สุ่มของ', 'dark').replace('aria-label="กลับฟาร์ม"', 'aria-label="กลับไปแต่งตัว"').replace('data-act="close"', 'data-act="open:dress"')}
 ${tabs([['egg', 'ไข่สัตว์เลี้ยง', 'item-egg'], ['box', 'กล่องแต่งตัว', 'item-box']], m)}
-<div class="arena" id="arena" aria-live="polite">${!shown ? `${aura('A', 'mid')}<span class="prize" id="prize">${img('item-' + m)}</span><p>${ui.phase === 'shake' ? '<b>กำลังเปิด…</b>' : D.MACHINES[m].about + (cost ? '<br>พรุ่งนี้สุ่มฟรีได้อีก 1 ครั้ง' : '')}</p>` : one ? `${D.rankOf(got[0].r) >= 2 ? aura(D.RANKS[D.rankOf(got[0].r)], 'mid') : ''}<div class="pop" id="pop">${card(s, got[0], true)}</div>` : `<div class="pop many" id="pop"><div class="ten">${got.map((g) => card(s, g)).join('')}</div><p>ดีที่สุดรอบนี้ ${D.SLOTS[best.slot].names[best.r]} ระดับ ${D.RANKS[D.rankOf(best.r)]}</p>${btn('open:dress', 'ไปลองใส่', 'green')}</div>`}</div>
+<div class="arena" id="arena" aria-live="polite">${!shown ? `${aura('A', 'mid')}<span class="prize" id="prize">${img('item-' + m)}</span><p>${ui.phase === 'shake' ? '<b>กำลังเปิด…</b>' : `${m === 'box' ? '' : D.MACHINES[m].about + '<br>'}<b>${lack ? `ยังขาด ${lack} ชิ้น สุ่มได้ก่อนชิ้นซ้ำ` : 'มีครบทุกชิ้นแล้ว สุ่มซ้ำได้ดาวเพิ่ม'}</b>`}</p>${ui.phase === 'shake' ? '' : hunt}` : one ? `${D.rankOf(got[0].r) >= 2 ? aura(D.RANKS[D.rankOf(got[0].r)], 'mid') : ''}<div class="pop" id="pop">${card(s, got[0], true)}</div>` : `<div class="pop many" id="pop"><div class="ten">${got.map((g) => card(s, g)).join('')}</div><p>ดีที่สุดรอบนี้ ${D.SLOTS[best.slot].names[best.r]} ระดับ ${D.RANKS[D.rankOf(best.r)]}</p>${btn('open:dress', 'ไปลองใส่', 'green')}</div>`}</div>
 <div class="odds"><div class="or">${D.RANKS.map((r, i) => `<div>${img('rank-' + r)}<b>${D.RATE[i]}%</b></div>`).join('')}</div>${[[D.SURE_A - pity.a, pity.a / D.SURE_A, 'A ขึ้นไป', 'a'], [D.SURE_SS - pity.ss, pity.ss / D.SURE_SS, 'SS', 'ss']].map(([l, w, t, c]) => `<div class="sure"><span class="bar ${c}"><span style="width:${w * 100}%"></span></span><span>อีก ${l} ครั้ง ได้ ${t} แน่นอน</span></div>`).join('')}</div>
 <div class="pulls">${btn('draw:1', `<span>สุ่ม 1 ครั้ง</span>${cost ? coin(cost) : '<b>ฟรีวันนี้</b>'}`, 'white', ui.phase === 'shake' ? 'disabled' : s.coins < cost ? 'data-poor' : '')}${btn('draw:10', `<span>สุ่ม 10 ครั้ง</span>${coin(E.drawCost(s, 10))}`, 'gold', ui.phase === 'shake' ? 'disabled' : s.coins < E.drawCost(s, 10) ? 'data-poor' : '')}</div></section>`;
 }
