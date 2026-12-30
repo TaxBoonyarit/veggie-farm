@@ -1,4 +1,5 @@
 // ตัวควบคุม: รับการแตะ เรียกกติกาใน engine แล้ววาดหน้าจอใหม่
+import * as M from './meadow.mjs';
 import * as D from './data.mjs';
 import * as E from './engine.mjs';
 import * as V from './view.mjs';
@@ -84,8 +85,11 @@ let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, combo
 // ---------- วาดหน้าจอแบบแก้เฉพาะจุดที่เปลี่ยน ----------
 function sync(a, b) {
   const list = [...b.childNodes];
+  const ids = new Set(list.map((n) => n.dataset && n.dataset.uid).filter(Boolean)); // สัตว์ในทุ่ง: ปุ่มเดิมต้องเป็นตัวเดิม ไม่งั้นตัวอื่นพุ่งข้ามทุ่งตอนมีตัวหายไป
   list.forEach((n, i) => {
-    const o = a.childNodes[i];
+    let o = a.childNodes[i];
+    if (ids.size) while (o && o.dataset && o.dataset.uid && !ids.has(o.dataset.uid)) { o.remove(); o = a.childNodes[i]; }
+    if (o && n.dataset && n.dataset.uid && (!o.dataset || o.dataset.uid !== n.dataset.uid)) { const same = [...a.children].find((q) => q.dataset.uid === n.dataset.uid); if (!same) return a.insertBefore(n, o); a.insertBefore(same, o); o = same; }
     if (!o) return a.append(n);
     if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (n.nodeName === 'SECTION' && o.className !== n.className)) return o.replaceWith(n);
     if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
@@ -100,7 +104,7 @@ function paint(el, html) { const t = document.createElement('template'); t.inner
 
 const VEIL = '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>';
 function overHtml() {
-  if (modal) return '<div class="veil"></div>' + modal;
+  if (modal && ui.screen !== 'barn') return '<div class="veil"></div>' + modal;
   const x = ui.screen, page = (html) => (ui.fit === 'phone' ? '' : VEIL) + html; // จอกว้าง หน้าเต็มจอกลายเป็นหน้าต่างกลางจอ แตะข้างนอกเพื่อปิด
   if (x === 'shop') return page(V.shop(s, ui));
   if (x === 'order') return page(V.orders(s, ui));
@@ -109,7 +113,7 @@ function overHtml() {
   if (x === 'deco') return page(V.deco(s));
   if (x === 'suits') return page(V.suits(s));
   if (x === 'up') return page(V.upgrade(s));
-  if (x === 'barn') return page(V.barn(s));
+  if (x === 'barn') return page(V.barn(s, clockSky(), performance.now()).replace('<section', modal ? '<section inert' : '<section')) + (modal ? '<div class="veil"></div>' + modal : ''); // ทุ่งยังอยู่ข้างหลังกล่อง
   if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return page(V.visit(ui.visit, s, clockSky())); } // ผักของเขาโตต่อให้เห็นด้วย
   const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'people' ? V.people(s) : x === 'sets' ? V.sets(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && VEIL + sheet;
@@ -158,7 +162,7 @@ function render() {
   farm.classList.toggle('aiming', !!ui.aim);
   paint(over, overHtml());
   over.classList.toggle('on', !!(modal || ui.screen));
-  if (ui.top && !modal && ui.screen === 'barn') { $('.barn .scroll').scrollTop = ui.top; ui.top = 0; } // กล่องซื้อมาแทนหน้าคอก ปิดแล้วกลับไปที่เดิม
+  if (ui.screen === 'barn') { const l = $('.lawn'), u = ui.fit === 'low' ? 0.9 : $('.hills').clientHeight / 84; if (l && u && M.fit(l.clientWidth / u, l.clientHeight / u)) { M.arrange(s); return render(); } }
   if (!step && (modal || ui.screen)) { step = true; try { history.pushState({ farm: 1 }, ''); } catch { /* เบราว์เซอร์ไม่ให้เพิ่มประวัติ */ } }
   placeTutor();
   if (!modal && !ui.screen) showSeed();
@@ -232,9 +236,9 @@ function hint() {
 const lacks = (r) => (r.held ? 'ผักที่เหลือลูกค้าสั่งไว้ แตะทีละตัวถ้าจะให้' : `ขาด${Object.entries(r.more).map(([k, q]) => `${D.CROPS[k].name} ${q}`).join(' ')}`); // ตัวที่ยังหิวเพราะอะไร
 const WHY = {
   coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
-  none: () => 'ไม่มีของชิ้นนี้', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
+  none: () => 'ไม่มีของชิ้นนี้', name: () => 'ใช้ตัวอักษรไทย อังกฤษ หรือตัวเลข', plenty: () => 'มีเยอะแล้ว ใช้ก่อนค่อยซื้อเพิ่ม', petted: () => 'วันนี้ลูบไปแล้ว พรุ่งนี้มาใหม่', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
   food: (r) => (r.more ? lacks(r) : `${D.CROPS[r.k].name}ไม่พอ ขาดอีก ${r.need}`), pen: () => 'คอกเต็มแล้ว', widest: () => 'คอกใหญ่สุดแล้ว', sick: () => 'ป่วยอยู่ ให้ยาก่อน', well: () => 'ตัวนี้ไม่ได้ป่วย', baby: () => 'ยังเป็นลูกอยู่ รอโตก่อน', first: () => 'เก็บของก่อนแล้วค่อยขาย', quest: () => 'ภารกิจยังไม่ครบ', gone: () => 'ตัวนี้ไม่อยู่ในคอกแล้ว', noherd: () => 'ยังไม่มีสัตว์ในคอก', vita: () => 'วิตามินยังออกฤทธิ์อยู่', med: () => 'ไม่มียา', pellet: () => 'ไม่มีอาหารเม็ด', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
-  hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', onduty: () => 'จ้างไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ผักยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
+  hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', onduty: () => 'จ้างไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ของยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
 };
 function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
 function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = t; fx.replaceChildren(...[...fx.children].filter((c) => !c.classList.contains('toast')), el); setTimeout(() => el.remove(), 1900); }
@@ -528,13 +532,22 @@ function lift() { g = null; if (queue.length) { news(); render(); } }
 
 // ---------- ปุ่มทั้งหมด ----------
 function pickBox(m) { ui.machine = m; try { localStorage.setItem('veggie-farm:box', m); } catch { /* จำไม่ได้ก็ไม่เป็นไร */ } }
-function popup(html) { const el = $('.barn .scroll'); if (el) ui.top = el.scrollTop; modal = html; A.play('tap'); }
+function popup(html) { modal = html; A.play('tap'); }
+const beastEl = (k, i) => $(`[data-beast="${k}:${i}"]`);
 const act = (r, sound, text) => { modal = null; if (!r.ok) { fail(r); if (!g) news(); return; } A.play(sound); buzz(12); toast(text()); done(); };
-let held = null; // สัตว์ตัวที่เปิดกล่องไว้ ระหว่างนั้นตัวอื่นอาจตายหรือถูกขายจากอีกแท็บ ลำดับจึงเชื่อไม่ได้
-const still = (k) => (s.barn[k] || []).indexOf(held);
+let held = null, mark = {}; // สัตว์ตัวที่เปิดกล่องไว้ ระหว่างนั้นตัวอื่นอาจตายหรือถูกขายจากอีกแท็บ ลำดับจึงเชื่อไม่ได้
+const face = (k, i) => { const p = E.palOf(s, k, i); return [s.barn[k].length, p.n, p.c, E.peek(s, k, i).born, E.peek(s, k, i).baby > 0].join('|'); };
+const still = (k) => { // แท็บอื่นเพิ่งเขียนเซฟ ทั้งก้อนเป็นชิ้นใหม่: ตำแหน่งเดิมที่หน้าตาเหมือนเดิมและจำนวนเท่าเดิมถือเป็นตัวเดิม
+  const i = (s.barn[k] || []).indexOf(held);
+  if (i < 0 && mark.s !== s && mark.k === k && s.barn[k] && s.barn[k][mark.i] && face(k, mark.i) === mark.face) { held = s.barn[k][mark.i]; mark.s = s; return mark.i; }
+  return i;
+};
+const grab = (k, i) => { held = s.barn[k][i]; mark = { s, k, i, face: face(k, i) }; };
 const gone = { ok: false, why: 'gone' };
-function stocked(k, go) { // ไม่มีของในมือ ซื้อให้ก่อน 1 ชิ้น ใช้ไม่ได้ก็ไม่เสียเงินเปล่า ของยังอยู่
-  if (!s.ranch.bag[k]) { const r = E.buyCare(s, k); if (!r.ok) return r; }
+function stocked(k, go, need = 1) { // ของในมือไม่พอ ซื้อส่วนที่ขาดให้ก่อน ใช้ไม่ได้ก็ไม่เสียเงินเปล่า ของยังอยู่
+  const lack = need - (s.ranch.bag[k] || 0);
+  if (lack > 0 && s.coins < lack * D.CARE[k].cost) return { ok: false, why: 'coins', need: lack * D.CARE[k].cost };
+  for (let i = 0; i < lack; i++) { const r = E.buyCare(s, k); if (!r.ok) return r; }
   return go();
 }
 const ACTS = {
@@ -645,16 +658,34 @@ const ACTS = {
   sellgood(k, q) { const r = E.sellGood(s, k, +q); if (!r.ok) return fail(r); A.play('coin'); toast(`ขายได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
   animal(k, i) {
     const m = E.mood(s, k, +i), q = D.ANIMALS[k];
-    if (m === 'none') { ui.top = $('.barn .scroll').scrollTop; modal = V.askAnimal(s, k); A.play('tap'); return; }
+    if (m === 'none') return;
+    grab(k, +i);
+    if ((m === 'grow' || m === 'baby') && !E.petted(s, k, +i)) return ACTS.petit(k);
     const lack = m === 'hungry' && (s.basket[q.eat] || 0) < q.n;
-    if (m === 'grow' || m === 'sick' || m === 'baby' || lack) { held = s.barn[k][+i]; return popup(V.animalBox(s, k, +i)); }
+    if (m === 'grow' || m === 'sick' || m === 'baby' || lack) { return popup(V.animalBox(s, k, +i)); }
     const r = m === 'ready' ? E.take(s, k, +i) : E.feed(s, k, +i);
     if (!r.ok) return fail(r);
-    A.play(m === 'ready' ? 'pick' : 'plant'); buzz(12);
-    toast(m === 'ready' ? `ได้${q.good} 1 ${q.unit}` : `${q.name}กิน${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}`);
+    A.play(r.gold ? 'win1' : m === 'ready' ? 'pick' : 'plant'); buzz(12);
+    if (m === 'ready') floatText(beastEl(k, i), V.img((r.gold ? 'gold-' : 'good-') + k), 'got');
+    toast(m === 'ready' ? (r.gold ? `ได้${q.good}ทอง ขายได้ 2 เท่า` : `ได้${q.good} 1 ${q.unit}`) : `${q.name}กิน${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}`);
     levels(r.ups); done();
   },
   adopt(k) { const r = E.adopt(s, k); if (!r.ok) { modal = null; return fail(r); } modal = null; A.play('up'); toast(`ได้${D.ANIMALS[k].name}แล้ว ให้อาหารเลย`); done(); },
+  seek() { const el = $('.beast.sick') || $('.beast.ready') || $('.beast.hungry'); if (el) el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); A.play('tap'); }, // พาไปหาตัวที่รออยู่นอกจอ
+  market() { popup(V.market(s)); },
+  coats() { popup(V.coats(s)); },
+  cares() { popup(V.cares(s)); },
+  askbeast(k) { popup(V.askAnimal(s, k)); },
+  petit(k) { // ลูบจากในทุ่งหรือจากกล่อง
+    const i = still(k), r = i < 0 ? gone : E.petIt(s, k, i);
+    modal = null;
+    if (!r.ok) return fail(r);
+    A.play(r.up ? 'win1' : 'tap'); buzz(12); floatText(beastEl(k, i), V.HEART, 'love');
+    toast(r.up ? `${E.callOf(s, k, i)}รักคุณเพิ่มเป็น ${r.hearts} หัวใจ` : `${E.callOf(s, k, i)}ชอบมาก`); done();
+  },
+  nameask(k) { const i = still(k); if (i < 0) return act(gone); popup(V.nameBox(s, k, i)); },
+  namesave(k) { const i = still(k), el = $('#pname'), r = i < 0 ? gone : E.nameIt(s, k, i, el ? el.value.normalize('NFC') : ''); act(r, 'up', () => (r.n ? `ชื่อ${r.n}แล้ว` : 'ลบชื่อแล้ว')); },
+  sellgold(k, q) { const r = E.sellGold(s, k, +q); if (!r.ok) return fail(r); A.play('coin'); toast(`ขายได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
   room(k) { popup(V.askRoom(s, k)); },
   care(k) { popup(V.askCare(s, k)); },
   staff(w) { popup(V.askStaff(s, w)); },
@@ -665,8 +696,8 @@ const ACTS = {
     act(r, 'coin', () => `ได้${D.CARE[k].name} ${c} ชิ้น`);
   },
   vita() { act(stocked('vita', () => E.vitamin(s)), 'up', () => 'ให้วิตามินแล้ว ทั้งคอกแข็งแรงขึ้น 3 วัน'); },
-  cure(k) { const i = still(k); act(i < 0 ? gone : stocked('med', () => E.cure(s, k, i)), 'up', () => `${D.ANIMALS[k].name}หายแล้ว ให้อาหารต่อได้เลย`); },
-  pellet(k) { const i = still(k); act(i < 0 ? gone : stocked('pellet', () => E.feedPellet(s, k, i)), 'plant', () => `${D.ANIMALS[k].name}กินอาหารเม็ดแล้ว`); },
+  cure(k) { const i = still(k); act(i < 0 ? gone : stocked('med', () => E.cure(s, k, i)), 'up', () => `${D.ANIMALS[k].name}หายแล้ว${i >= 0 && E.mood(s, k, i) === 'ready' ? ' มีของให้เก็บด้วย' : E.mood(s, k, i) === 'hungry' ? ' ให้อาหารต่อได้เลย' : ''}`); },
+  pellet(k) { const i = still(k); act(i < 0 ? gone : stocked('pellet', () => E.feedPellet(s, k, i), D.ANIMALS[k].pellet), 'plant', () => `${D.ANIMALS[k].name}กินอาหารเม็ดแล้ว`); },
   sellbeast(k) { const i = still(k); if (i < 0) return act(gone); modal = V.sureSell(s, k, i); A.play('tap'); },
   sold(k) { const i = still(k), r = i < 0 ? gone : E.sellAnimal(s, k, i); act(r, 'coin', () => `ขาย${D.ANIMALS[k].name}ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); },
   hirevet() { const r = E.hireVet(s); act(r, 'level', () => (r.n ? `รักษาให้แล้ว ${r.n} ตัว` : `${D.VET.name}เริ่มเฝ้าคอกแล้ว`)); },
@@ -675,7 +706,7 @@ const ACTS = {
     const r = E.feedAll(s); if (!r.ok) return fail(r);
     A.play('plant'); buzz(12); toast(`ให้อาหาร ${r.n} ตัวแล้ว${r.more ? ' ' + lacks(r) : ''}`); done();
   },
-  takeall() { const r = E.takeAll(s); if (!r.ok) return fail(r); A.play('pick'); buzz(16); toast('ได้' + Object.entries(r.got).map(([k, q]) => `${D.ANIMALS[k].good} ${q}`).join(' ')); levels(r.ups); done(); },
+  takeall() { const r = E.takeAll(s); if (!r.ok) return fail(r); A.play(r.gold ? 'win1' : 'pick'); buzz(16); toast('ได้' + Object.entries(r.got).map(([k, q]) => `${D.ANIMALS[k].good} ${q}`).join(' ') + (r.gold ? ` เป็นของทอง ${r.gold}` : '')); levels(r.ups); done(); },
   sellall() { modal = V.askSpare(s); A.play('tap'); },
   soldall() { modal = null; const r = E.sellSpare(s); if (!r.ok) return fail(r); A.play('coin'); toast(`ขาย ${r.n} ชิ้น ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
   item(k) { const r = E.buyItem(s, k); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้${D.ITEMS[k].name} 1 ชิ้น`); done(); },
@@ -823,7 +854,7 @@ document.addEventListener('click', (e) => {
   if (t && t.i === i) onPlot(t.kind, i, true);
   else if (e.detail === 0) onPlot(intent(i), i, true); // กดจากแป้นพิมพ์หรือโปรแกรมอ่านจอ
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fname' && !e.isComposing) { e.target.blur(); ACTS.join(); render(); return; } if (e.key === 'Escape' && (modal || ui.screen || ui.aim)) { if (!modal && !ui.screen) ACTS.unaim(); else ACTS.close(); render(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'pname' && !e.isComposing) { e.preventDefault(); const b = $('[data-act^="namesave"]'); if (b) b.click(); return; } if (e.key === 'Enter' && e.target.id === 'fname' && !e.isComposing) { e.target.blur(); ACTS.join(); render(); return; } if (e.key === 'Escape' && (modal || ui.screen || ui.aim)) { if (!modal && !ui.screen) ACTS.unaim(); else ACTS.close(); render(); } });
 addEventListener('pointerdown', () => { if (!asking && time() - s.at < 90000 && E.recall(s)) keep(1); }); // เครื่องเพิ่งตื่น เวลาที่หายไปยังไม่ได้เดิน ต้องรอเดินก่อน ไม่งั้นลุงได้โควตาเกิน 1 รอบ
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('#app') && e.target.nodeName !== 'TEXTAREA') e.preventDefault(); });
 
@@ -875,6 +906,8 @@ setInterval(() => {
   if (ui.phase !== 'shake' && (modal || ui.screen !== 'set')) render();
 }, 1000);
 setInterval(flush, 15000);
+over.addEventListener('wheel', (e) => { const r = e.target.closest('.range'); if (r && Math.abs(e.deltaY) > Math.abs(e.deltaX)) r.scrollLeft += e.deltaY; }, { passive: true }); // เมาส์เลื่อนทุ่งด้วยล้อ
+setInterval(() => { if (ui.screen !== 'barn' || modal || document.hidden || calm.matches) return; if (clockSky() === 'night' && Math.random() < 0.7) return; M.stroll(s, performance.now()); render(); }, 2800); // สัตว์เดินเล่น กลางคืนเดินน้อย
 setInterval(() => { if (!document.hidden) lookNew(600000); }, 60000);
 setInterval(() => { if (!document.hidden && !asking) cloud(); }, 60000);
 cloud(true);

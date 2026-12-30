@@ -662,3 +662,43 @@ test('โบนัสโตเร็วที่บอกคนเล่น ต�
   const s = fresh(); s.at = WEEKS(0); s.tut = 99; s.own = { hat4: 0 }; s.on.hat = 5;
   for (const k of ['pumpkin', 'corn']) for (const lv of [1, 2, 4]) { const p = Object.assign(s.plots[0], { k, lv, wet: true, bug: false }), b = E.boostOf(s, p); assert.ok(Math.abs(1 + b.all / 100 - E.speedOf(s, p)) < 0.0051, `${k} ${lv}`); assert.equal(b.season, k === 'pumpkin' ? 15 : 0); }
 });
+
+// ---------- ทุ่งหญ้า 0.19 ----------
+const field = (seed = 9) => never(ranch({ level: 30, coins: 1e7, basket: Object.fromEntries(D.CROP_KEYS.map((k) => [k, 9e5])) }, seed));
+test('ทุ่ง: ลูบหัวได้วันละครั้งต่อตัว ครบแต้มได้หัวใจ ป่วยแล้วแต้มลด ขายแล้วชื่อไม่เลื่อนไปติดตัวอื่น', () => {
+  const s = field(); for (let i = 0; i < 3; i++) E.adopt(s, 'cow');
+  assert.ok(E.petIt(s, 'cow', 1).ok); assert.equal(E.petIt(s, 'cow', 1).why, 'petted'); assert.ok(E.petIt(s, 'cow', 0).ok); assert.equal(E.petIt(s, 'cow', 9).why, 'none');
+  E.nameIt(s, 'cow', 1, ' <i>ดำ"ขลับ  มาก '); assert.equal(E.callOf(s, 'cow', 1), 'iดำขลับ มาก'); assert.equal(E.nameIt(s, 'cow', 1, '🐔🐔').why, 'name'); assert.equal(E.nameIt(s, 'cow', 1, '่้').why, 'name'); assert.equal(E.callOf(s, 'cow', 1), 'iดำขลับ มาก'); const w = structuredClone(s); assert.equal(E.nameIt(w, 'cow', 1, ' ').n, ''); assert.equal(E.callOf(w, 'cow', 1), 'วัว');
+  E.feedAll(s); for (let d = 1; d <= 60; d++) { E.advance(s, T0 + d * DAY); E.takeAll(s); E.feedAll(s); E.petIt(s, 'cow', 1); }
+  assert.equal(E.loveOf(E.palOf(s, 'cow', 1)), 5); const name = E.callOf(s, 'cow', 1);
+  E.advance(s, s.at + 9 * H); E.takeAll(s); assert.deepEqual(E.sellAnimal(s, 'cow', 0), { ok: true, got: 9000 }); assert.equal(E.callOf(s, 'cow', 0), name); assert.equal(s.meadow.pals.cow.length, s.barn.cow.length);
+  const l = E.palOf(s, 'cow', 0).l; s.ranch.calm = 0; E.advance(s, s.at + 26 * H); assert.equal(E.mood(s, 'cow', 0), 'sick'); assert.equal(E.palOf(s, 'cow', 0).l, l - D.LOVE.ill);
+});
+test('ทุ่ง: ของทองออกตามหัวใจ ขายได้ 2 เท่า ย้อนเซฟได้ผลเดิม และตัวตรวจบัญชีไม่ดึงกลับ', async () => {
+  const { audit } = await import('../dist/ledger.mjs');
+  let gold = 0, all = 0, none = 0;
+  for (let q = 1; q <= 30; q++) {
+    const s = field(q); E.adopt(s, 'hen'); E.adopt(s, 'hen'); s.meadow.pals.hen[0].l = 90;
+    for (let i = 1; i <= 40; i++) { E.feedAll(s); E.advance(s, s.at + 4 * H); const twin = structuredClone(s), a = E.take(s, 'hen', 0), b = E.take(twin, 'hen', 0); assert.equal(a.gold, b.gold); all++; if (a.gold) gold++; const o = s.meadow.pals.hen[1]; o.l = 0; if (E.take(s, 'hen', 1).gold) none++; }
+  }
+  assert.ok(gold / all > 0.11 && gold / all < 0.19, String(gold / all)); assert.equal(none, 0);
+  const s = field(); s.meadow.gold.cow = s.meadow.shine.cow = s.made.cow = 2; const c = s.coins; assert.equal(E.sellGold(s, 'cow', 3).why, 'none'); assert.equal(E.sellGold(s, 'cow', 2).got, 2800); assert.equal(s.coins, c + 2800);
+  const t = E.newState(T0, rng(3)); t.level = 1; t.made = { hen: 20 }; t.meadow.shine = { hen: 400 }; t.meadow.gold = { hen: 300 }; audit(t, T0 + 30 * DAY, true); assert.deepEqual([t.meadow.shine.hen, t.meadow.gold.hen], [13, 13]);
+});
+test('ทุ่ง: ลูกมีโอกาสเป็นสีหายาก พ่อแม่มีสีโอกาสเพิ่ม และจดลงสมุดสี', () => {
+  const run = (c) => { let born = 0, tint = 0; for (let q = 1; q <= 500; q++) { const s = field(q); s.ranch.size.hen = 3; for (let i = 0; i < 2; i++) E.adopt(s, 'hen'); E.feedAll(s); s.meadow.pals.hen[0].c = c; const r = E.advance(s, T0 + DAY); born += r.pen.born.length; tint += r.pen.coats.length; for (const k of r.pen.coats) assert.ok(s.meadow.seen[k]); } return tint / born; };
+  const a = run(0), b = run(1); assert.ok(a > 0.08 && a < 0.23, String(a)); assert.ok(b > 0.2 && b < 0.42, String(b));
+});
+test('ทุ่ง: ลูกค้าสั่งของจากคอกเฉพาะที่เลี้ยงอยู่ ทีละใบ มีผักนำหน้าเสมอ ส่งแล้วตัดจากของในคอก', () => {
+  const none = field(); for (let i = 0; i < 200; i++) assert.ok(E.makeOrder(none, rng(i)).need.every((q) => D.CROPS[q.k]));
+  const s = field(); E.adopt(s, 'cow'); E.adopt(s, 'cow'); let seen = 0;
+  for (let i = 0; i < 300; i++) { const o = E.makeOrder(s, rng(i)), g = o.need.filter((q) => !D.CROPS[q.k]); assert.ok(D.CROPS[o.need[0].k]); if (g.length) { seen++; assert.deepEqual([g.length, g[0].k], [1, 'cow']); assert.ok(g[0].n <= 2); } }
+  assert.ok(seen > 30 && seen < 95, String(seen));
+  s.orders = [{ id: 5, who: 'a', say: 0, need: [{ k: 'bung', n: 1 }, { k: 'cow', n: 2 }], pay: 2000, xp: 40 }]; assert.equal(E.send(s, 5).why, 'short'); s.goods.cow = 3; assert.equal(E.spare(s, 'cow'), 1); assert.equal(E.sellSpare(structuredClone(s)).ok, true); assert.ok(E.send(s, 5, rng(1)).ok); assert.equal(s.goods.cow, 1);
+  for (let i = 0; i < 100; i++) { s.orders = [{ id: 1, who: 'a', say: 0, need: [{ k: 'bung', n: 1 }, { k: 'cow', n: 1 }], pay: 1, xp: 1 }]; assert.ok(E.makeOrder(s, rng(i)).need.every((q) => D.CROPS[q.k])); }
+});
+test('ทุ่ง: ขายตัวสุดท้ายหรือตายหมด ใบที่รอของชนิดนั้นถูกเปลี่ยน แต่ใบที่ของครบแล้วยังอยู่', () => {
+  const need = [{ k: 'bung', n: 1 }, { k: 'cow', n: 2 }], mk = () => { const s = field(); E.adopt(s, 'cow'); s.orders = [1, 2, 3].map((id) => ({ id, who: 'abc'[id - 1], say: 0, need: id === 2 ? need.map((q) => ({ ...q })) : [{ k: 'bung', n: 1 }], pay: 9, xp: 1 })); s.orderId = 3; return s; };
+  const a = mk(); E.sellAnimal(a, 'cow', 0); assert.equal(a.orders.length, 3); assert.ok(a.orders.every((o) => o.need.every((q) => D.CROPS[q.k])));
+  const b = mk(); b.goods.cow = 2; E.sellAnimal(b, 'cow', 0); assert.equal(b.orders[1].id, 2);
+});

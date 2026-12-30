@@ -59,7 +59,8 @@ test('สัตว์ในฐานข้อมูลตรงกับใน�
   const homes = [...sql.slice(sql.lastIndexOf('function farm.homes()')).split('$$;')[0].matchAll(/\('(\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]]);
   assert.deepEqual(homes, D.HOME_KEYS.map((k) => [k, D.HOME[k].cost]));
   const up = sql.slice(sql.lastIndexOf('function farm.home_cost')).match(/array\[0, (\d+), (\d+)\]/); assert.deepEqual([+up[1], +up[2]], [D.HOUSES[4].cost, D.HOUSES[4].cost + D.HOUSES[5].cost]);
-  assert.ok(sql.includes(`d * ${D.HERD.reduce((a, k) => a + D.ANIMALS[k].cost * D.RANCH.saleBorn, 0)}`), 'เพดานเงินจากขายลูกสัตว์');
+  const lv = [...sql.slice(sql.lastIndexOf('function farm.bred(')).split('$$;')[0].matchAll(/\('(\w+)', (\d+)\)/g)].map((m) => [m[1], +m[2]]);
+  assert.deepEqual(lv, D.HERD.map((k) => [k, D.ANIMALS[k].lv]), 'เพดานเงินจากขายลูกสัตว์'); assert.equal(D.RANCH.saleBorn, 1 / 4);
 });
 
 test('ชื่อสุ่ม: ขึ้นอันดับได้ มีปุ่มชวนตั้งชื่อเอง ตั้งแล้วปุ่มหาย', () => {

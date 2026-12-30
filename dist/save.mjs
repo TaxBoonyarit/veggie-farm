@@ -1,6 +1,6 @@
 // เซฟในเครื่อง + รหัสสำรองเซฟ ชื่อคีย์ขึ้นต้นด้วยชื่อเกม เพราะเกมอื่นบนโดเมนเดียวกันใช้พื้นที่ร่วมกัน
 import * as D from './data.mjs';
-import { newState, makeOrder } from './engine.mjs';
+import { newState, makeOrder, newPal, fitPals, cleanName } from './engine.mjs';
 
 export const KEY = 'veggie-farm:save';
 const BAK = KEY + ':bak', BROKEN = KEY + ':broken', SIDE = KEY + ':side';
@@ -13,10 +13,26 @@ const counts = (o, keys, hi = 1e6) => Object.fromEntries(keys.map((k) => [k, int
 // แมลงจากฟาร์มอื่น ชื่อมาจากเครื่องคนอื่น รับเฉพาะตัวอักษรที่ตั้งชื่อฟาร์มได้
 const bug = (q) => (q && has(D.PRANKS, q.k) && D.PRANKS[q.k].bugs ? { k: q.k, from: (typeof q.from === 'string' ? q.from : '').replace(/[^A-Za-z0-9\u0E00-\u0E7F ]/g, '').slice(0, 20) } : null);
 
+// ควายเพิ่งมีใน 0.19 เกมรุ่นเก่ากว่านั้นตัดทิ้งจาก barn กับ made จึงจดสำเนาไว้ใน meadow.buf (ช่องที่รุ่นเก่าพกต่อให้) แล้วเติมคืนที่นี่
+const BUF = ['barn', 'goods', 'made'], own = (o, k) => o && typeof o === 'object' && o[k] !== undefined;
+function whole(raw) {
+  const b = raw.meadow && typeof raw.meadow === 'object' ? raw.meadow.buf : null, w = raw.ranch && typeof raw.ranch === 'object' ? raw.ranch : {};
+  if (!b || typeof b !== 'object' || BUF.some((q) => own(raw[q], 'buffalo')) || own(w, 'buffalo') || own(w.size, 'buffalo')) return raw;
+  const put = (o, v) => (v === undefined ? o : { ...(o && typeof o === 'object' ? o : {}), buffalo: v });
+  return { ...raw, barn: put(raw.barn, b.barn), goods: put(raw.goods, b.goods), made: put(raw.made, b.made), ranch: { ...put(w, b.ranch), size: put(w.size, b.size) } };
+}
+function pack(s) { // เรียกก่อนเขียนเซฟทุกครั้ง
+  if (!s.meadow || !s.ranch) return s;
+  const of = (o) => (o || {}).buffalo, b = { barn: of(s.barn), goods: of(s.goods), made: of(s.made), ranch: of(s.ranch), size: of(s.ranch.size) };
+  s.meadow.buf = Object.values(b).some((v) => v !== undefined) ? JSON.parse(JSON.stringify(b)) : null;
+  return s;
+}
+
 // อ่านเซฟแบบไม่ไว้ใจ: ค่าที่หายหรือเพี้ยนจะกลับเป็นค่าเริ่มต้น ไม่ทำให้เกมพัง
 export function revive(raw, now, rnd) {
   const s = newState(now, rnd);
   if (!raw || typeof raw !== 'object' || raw.v !== 1) return null;
+  raw = whole(raw);
   s.at = int(raw.at, 0, now, now);
   s.born = int(raw.born, Math.min(D.BIRTH, now), now, Math.min(D.BIRTH, now));
   s.run = num(raw.run, 0, 1e12, 0);
@@ -70,6 +86,16 @@ export function revive(raw, now, rnd) {
   }
   s.goods = counts(raw.goods, D.ANIMAL_KEYS);
   s.made = counts(raw.made, D.ANIMAL_KEYS);
+  const md = raw.meadow && typeof raw.meadow === 'object' ? raw.meadow : {}, M = s.meadow;
+  M.gold = counts(md.gold, D.ANIMAL_KEYS); M.shine = counts(md.shine, D.ANIMAL_KEYS);
+  M.seen = counts(md.seen, D.ANIMAL_KEYS.flatMap((k) => [k + 1, k + 2]), 1);
+  for (const k of D.ANIMAL_KEYS) if (s.barn[k]) {
+    const list = md.pals && Array.isArray(md.pals[k]) ? md.pals[k] : [];
+    M.pals[k] = s.barn[k].map((_, i) => { const p = list[i] || {}; return newPal({ n: typeof p.n === 'string' ? cleanName(p.n) : '', l: int(p.l, 0, D.LOVE.steps.at(-1), 0), d: int(p.d, 0, 1e6, 0), c: int(p.c, 0, 2, 0) }); });
+    for (const p of M.pals[k]) if (p.c) M.seen[k + p.c] = 1;
+  }
+  fitPals(s);
+  pack(s);
   const qu = raw.quest && typeof raw.quest === 'object' ? raw.quest : null;
   s.quest = qu ? { n: int(qu.n, 0, D.QUESTS.length, 0), on: qu.on === true, from: int(qu.from, 0, 1e12, 0), took: date(qu.took) } : { n: s.level < D.QUEST_LV ? 0 : D.QUESTS.length, on: false, from: 0, took: '' };
   s.pals = counts(raw.pals, Object.keys(D.PEOPLE));
@@ -79,7 +105,7 @@ export function revive(raw, now, rnd) {
   s.items = counts(raw.items, D.ITEM_KEYS, 2000);
   s.bought = counts(raw.bought, D.ITEM_KEYS, 2000);
   if (Array.isArray(raw.orders)) {
-    const list = raw.orders.filter((o) => o && has(D.PEOPLE, o.who) && Array.isArray(o.need) && o.need.length && o.need.every((q) => q && has(D.CROPS, q.k)));
+    const list = raw.orders.filter((o) => o && has(D.PEOPLE, o.who) && Array.isArray(o.need) && o.need.length && o.need.every((q) => q && has(D.STUFF, q.k)) && has(D.CROPS, o.need[0].k));
     s.orders = list.slice(0, 3).map((o) => ({ id: int(o.id, 1, 1e9, 1), who: o.who, say: int(o.say, 0, D.PEOPLE[o.who].say.length - 1, 0), need: o.need.filter((q, i) => o.need.findIndex((z) => z.k === q.k) === i).slice(0, 3).map((q) => ({ k: q.k, n: int(q.n, 1, 99, 1) })), pay: int(o.pay, 0, 1e7, 0), xp: int(o.xp, 0, 1e5, 0) }));
     if (new Set(s.orders.map((o) => o.id)).size < s.orders.length) s.orders.forEach((o, i) => { o.id = i + 1; });
   }
@@ -109,7 +135,7 @@ export function guest(q, now) {
   try {
     const on = q.on || {}, own = {};
     for (const k of D.SLOT_KEYS) if (on[k] >= 1 && on[k] <= D.countOf(k)) own[k + (Math.floor(on[k]) - 1)] = 0;
-    const g = revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, barn: q.barn, ranch: q.ranch, level: q.level, house: q.house, home: q.home, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
+    const g = revive({ v: 1, at: now - num(q.age, 0, 1e9, 0) * 1000, tut: 99, seed: 0, barn: q.barn, ranch: q.ranch, meadow: { pals: q.pals }, level: q.level, house: q.house, home: q.home, plots: q.plots, on, own, total: { harvest: q.harvest, orders: q.orders } }, now);
     g.still = true; g.ranch.calm = Infinity;
     return g;
   } catch { return null; }
@@ -126,7 +152,7 @@ function sign(t) { // cyrb53
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 const tagged = (json, body) => 'VF2.' + sign(json) + '.' + body;
-export const toCode = (s) => { const j = JSON.stringify(s); return tagged(j, btoa(unescape(encodeURIComponent(j)))); };
+export const toCode = (s) => { const j = JSON.stringify(pack(s)); return tagged(j, btoa(unescape(encodeURIComponent(j)))); };
 export function fromCode(code, now) { // ทิ้งช่องว่าง ขึ้นบรรทัด อักขระที่มองไม่เห็น และข้อความรอบรหัสที่ติดมาจากแอปแชต
   const [, tag, h, b] = /(VF[12])\.(\w+)\.([\w+/]+=*)/.exec(String(code).replace(/[^\w.+/=]/g, '')) || [];
   try {
@@ -145,7 +171,7 @@ function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อ
   try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
 }
 // เกม 0.12.0 ลงไปทิ้งช่องที่ไม่รู้จัก แท็บหรือเครื่องที่ยังเป็นรุ่นเก่าจึงเคยลบหัวใจลูกค้า จดไว้อีกที่ แล้วเติมคืนเมื่อเซฟของฟาร์มเดียวกันกลับมาโดยไม่มีช่องนั้น
-const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'home', 'event', 'season'], HERD = ['barn', 'goods', 'made', 'ranch', 'home'];
+const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'meadow', 'home', 'event', 'season'], HERD = ['barn', 'goods', 'made', 'ranch', 'meadow', 'home'];
 function mend(raw, code) { // code = มาจากรหัสหรือเซฟออนไลน์ ไม่เติมสัตว์ให้ เพราะอาจเป็นเซฟของอีกเครื่องที่ยังไม่ได้จ่ายค่าสัตว์
   if (!raw || typeof raw !== 'object' || raw.made !== undefined) return raw;
   const c = read(get(SIDE)), q = c && c.ok && c.raw;
@@ -160,7 +186,7 @@ const older = (raw, bak) => !!raw && raw.seed === undefined && (!bak || (!!raw.t
 let known = null, sound = false; // ข้อความเซฟล่าสุดที่แท็บนี้อ่านหรือเขียน และลายเซ็นถูกไหม
 export let trouble = ''; // หลัง load(): 'bak' = ตัวหลักเสีย ใช้ชุดสำรอง, 'lost' = อ่านไม่ออกทั้งคู่
 export function save(s) {
-  const j = JSON.stringify(s), t = tagged(j, j);
+  const j = JSON.stringify(pack(s)), t = tagged(j, j);
   if (!put(KEY, t)) return false;
   put(BAK, sound ? known : t); // ชุดสำรองคือเซฟที่ถูกต้องก่อนหน้านี้ 1 ครั้ง
   const x = JSON.stringify(Object.fromEntries(['seed', 'run', ...EXTRA].map((k) => [k, s[k]])));

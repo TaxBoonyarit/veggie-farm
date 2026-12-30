@@ -146,7 +146,8 @@ import ranch as RC
 put('baby-hen', AB, AS + RC.chick()); put('baby-sheep', AB, AS + RC.lamb()); put('sick-hen', AB, AS + RC.sick_hen()); put('sick-sheep', AB, AS + RC.sick_sheep())
 put('care-pellet', '-2 0 104 104', RC.feed()); put('care-med', '-2 0 104 104', RC.med()); put('care-vita', '-2 0 104 104', RC.vita())
 put('face-vet', '20 8 120 124', RC.vet()); put('face-keeper', '20 8 120 124', RC.keeper()); put('pen-grave', '10 24 100 90', RC.grave())
-put('scene-barn', '0 24 360 126', AN.barn()); put('item-tpen', '-2 0 104 96', AN.pen())
+AN.barn();  # วาดทิ้ง เลข id ของภาพถัดไปจะได้ไม่ขยับ
+put('item-tpen', '-2 0 104 96', AN.pen())
 # บ้านขั้น 5-6 สีหลังคา ลานบ้าน และชุดแฟชั่น
 import manor as MN, season as SSN
 HS = '<ellipse cx="100" cy="132" rx="94" ry="7" fill="#17402B" opacity="0.22"/>'
@@ -159,4 +160,16 @@ for i, (h, s) in enumerate(MN.SUIT, 1): put(f'f-suit{i}', FB, s()); put(f'f-suit
 # ชิ้นที่ขยับในเกม: เปลือกตา เมฆลอย ผีเสื้อ
 SK, LID = F.SK, '#2A140D'
 put('f-blink', FB, ''.join(P(ell(x, 73.500, 8.800, 9.600), SK) + P(brush([(x - 7, 73), (x - 3, 76.500), (x + 3, 76.500), (x + 7, 73)], 2.800, .6, .6), LID) for x in (66, 94)))
+# ทุ่งหญ้าและสัตว์ 0.19 (ท้ายสุด เลข id ในไฟล์ก่อนหน้าจะได้ไม่ขยับ)
+import herd as HD
+for k in HD.GROWN:
+    for c in range(3):
+        n = f'-c{c}' if c else ''
+        for name, f in ((f'pet-{k}', HD.GROWN[k]), (f'baby-{k}', HD.YOUNG[k])) + (((f'pet-{k}-0', lambda: AN.sheep(False)),) if k == 'sheep' else ()):
+            if not os.path.exists(f'{OUT}/{name}{n}.svg'): put(name + n, AB, AS + HD.coat(k, c, f))
+            put(name + n + '-z', AB, AS + HD.coat(k, c, f, True))
+    put(f'gold-{k}', '0 0 62 62', HD.golden(k))
+for k in ('duck', 'cow', 'buffalo'): put(f'sick-{k}', AB, AS + HD.ill(k))
+put('good-duck', '4 2 52 58', AN.PROD['duck']()); put('good-cow', '6 0 48 60', AN.PROD['cow']()); put('good-buffalo', '6 0 48 60', HD.bufmilk())
+for k, (vb, f) in HD.MEADOW.items(): put(k, vb, f())
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')
