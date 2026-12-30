@@ -925,6 +925,6 @@ addEventListener('resize', () => render());
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 // ภาพทั้งหมดถูกเก็บไว้ในเครื่องโดย sw.js อยู่แล้ว ที่นี่แค่ดาวน์โหลดเผื่อเครื่องที่ใช้ sw ไม่ได้ ไม่ถอดภาพล่วงหน้า เพราะทำให้เกมกระตุกช่วงแรก
 if (!('serviceWorker' in navigator)) setTimeout(async () => {
-  try { for (const f of await (await fetch('files.json')).json()) if (f.startsWith('art/')) await fetch(f, { priority: 'low' }).then((r) => r.blob()); } catch { /* ออฟไลน์ ไม่ต้องโหลดล่วงหน้า */ }
+  try { for (const f of Object.keys(await (await fetch('files.json')).json())) if (f.startsWith('art/')) await fetch(f, { priority: 'low' }).then((r) => r.blob()); } catch { /* ออฟไลน์ ไม่ต้องโหลดล่วงหน้า */ }
 }, 4000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

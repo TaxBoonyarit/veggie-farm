@@ -75,7 +75,7 @@ test('หน้าแรกไม่วาดซ้ำเมื่อ state เ�
 });
 
 test('ไฟล์สำหรับเล่นออฟไลน์ครบ และทุกไฟล์ในรายการมีจริง', () => {
-  const list = JSON.parse(readFileSync(new URL('files.json', dist), 'utf8'));
+  const list = Object.keys(JSON.parse(readFileSync(new URL('files.json', dist), 'utf8')));
   for (const f of ['index.html', 'style.css', 'game.mjs', 'engine.mjs', 'view.mjs', 'data.mjs', 'save.mjs', 'cloud.mjs', 'audio.mjs', 'manifest.webmanifest', 'icon/icon-192.png']) assert.ok(list.includes(f), f);
   for (const f of list) assert.ok(existsSync(new URL(f, dist)), f);
   const m = JSON.parse(readFileSync(new URL('manifest.webmanifest', dist), 'utf8'));

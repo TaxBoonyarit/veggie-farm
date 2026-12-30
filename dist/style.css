@@ -643,7 +643,8 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .shed2{position:absolute;left:calc(var(--u)*12);top:calc(var(--u)*2);width:calc(var(--u)*136)}
 .lawn{position:absolute;inset:calc(var(--u)*96) 0 calc(var(--u)*34)}
 .prop{position:absolute;width:calc(var(--u)*var(--s));transform:translateX(-50%);pointer-events:none}
-.beast{position:absolute;width:calc(var(--u)*var(--s)*1.24);padding:0;border:0;background:none;color:var(--ink);transform:translateX(-50%);transition-property:left,bottom;transition-timing-function:linear}
+.beast{position:absolute;left:calc(var(--x)*1%);bottom:calc(var(--y)*1%);width:calc(var(--u)*var(--s)*1.24);padding:0;border:0;background:none;color:var(--ink);transform:translateX(-50%);transition-property:left,bottom,translate;transition-timing-function:linear}
+@supports (width:1cqw){.lawn{container-type:size}.beast{left:0;bottom:0;translate:calc(var(--x)*1cqw) calc(var(--y)*-1cqh)}} /* เดินด้วย translate ให้การ์ดจอทำ ไม่ต้องจัดหน้าใหม่ทุกเฟรม */
 .beast>img{display:block;width:100%;pointer-events:none;transform-origin:50% 92%}.beast.right>img{scale:-1 1}.beast .pale{filter:saturate(.45) brightness(1.08)}
 .beast::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,46px);height:max(100%,46px);transform:translate(-50%,-50%)}
 .ask{position:absolute;left:50%;bottom:86%;z-index:1;display:grid;place-items:center;width:calc(var(--u)*30);height:calc(var(--u)*30);margin-left:calc(var(--u)*-15);border:2px solid var(--line);border-radius:50%;background:#fff;pointer-events:none}.ask img{width:72%;height:72%;object-fit:contain}
