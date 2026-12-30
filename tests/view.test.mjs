@@ -36,6 +36,7 @@ function pages(s) {
   for (const k of D.CROP_KEYS) out.push(V.levelUp({ level: 3, coins: 50, item: 'can', crop: k }), V.mastered(k, 2));
   for (const k of D.ITEM_KEYS) out.push(V.giftBox(k));
   for (const level of [8, 13]) out.push(V.levelUp({ level, coins: 50, item: 'can', crop: null }));
+  out.push(V.askSpare(s));
   for (const k of D.HERD) { out.push(V.askRoom(s, k)); (s.barn[k] || []).forEach((_, i) => out.push(V.animalBox(s, k, i), V.sureSell(s, k, i))); }
   for (const k of D.CARE_KEYS) out.push(V.askCare(s, k));
   for (const w of ['vet', 'keep']) out.push(V.askStaff(s, w), V.askStaff({ ...s, ranch: D.emptyRanch() }, w));

@@ -652,3 +652,9 @@ test('ฤดูหนาวสัตว์ไม่ป่วยเอง ฤด�
   const s = fresh(); s.tut = 99; const sum = () => Object.values(s.items).reduce((a, b) => a + b, 0);
   for (const [w, n] of [[3, 1], [4, 2]]) { s.at = WEEKS(w); s.sent = 2; s.gift = false; s.orders[0] = { id: 900 + w, who: 'a', say: 0, need: [{ k: 'bung', n: 1 }], pay: 10, xp: 0 }; s.basket.bung = 1; const was = sum(); assert.ok(E.send(s, 900 + w).gift); assert.equal(sum() - was, n); }
 });
+test('กล่องยืนยันขายส่วนที่เหลือ ยอดตรงกับเงินที่ได้จริง', async () => {
+  const V = await import('../dist/view.mjs'), s = fresh(); s.level = 20; s.on.neck = 5; s.own.neck5 = 2;
+  D.CROP_KEYS.forEach((k, i) => { s.basket[k] = 7 + i * 3; }); for (const k of D.HERD) s.goods[k] = 2;
+  const said = V.askSpare(s), r = E.sellSpare(s);
+  assert.ok(said.includes(`<b>${r.got.toLocaleString('en-US')}</b>`), 'ยอดในกล่องต้องเท่ากับที่ขายได้');
+});

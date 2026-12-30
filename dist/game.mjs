@@ -669,7 +669,8 @@ const ACTS = {
     A.play('plant'); buzz(12); toast(`ให้อาหาร ${r.n} ตัวแล้ว${r.more ? ' ' + lacks(r) : ''}`); done();
   },
   takeall() { const r = E.takeAll(s); if (!r.ok) return fail(r); A.play('pick'); buzz(16); toast('ได้' + Object.entries(r.got).map(([k, q]) => `${D.ANIMALS[k].good} ${q}`).join(' ')); levels(r.ups); done(); },
-  sellall() { const r = E.sellSpare(s); if (!r.ok) return fail(r); A.play('coin'); toast(`ขาย ${r.n} ชิ้น ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
+  sellall() { modal = V.askSpare(s); A.play('tap'); },
+  soldall() { modal = null; const r = E.sellSpare(s); if (!r.ok) return fail(r); A.play('coin'); toast(`ขาย ${r.n} ชิ้น ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
   item(k) { const r = E.buyItem(s, k); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้${D.ITEMS[k].name} 1 ชิ้น`); done(); },
   send(id) {
     const from = $(`[data-order="${id}"]`, farm), r = E.send(s, +id);
