@@ -70,7 +70,7 @@ export function tickets(s) {
   return `<div class="tickets" id="tickets">${s.orders.map((o) => {
     const ok = E.canSend(s, o), who = D.PEOPLE[o.who];
     const list = o.need.map((q) => `${D.CROPS[q.k].name} ${Math.min(s.basket[q.k] || 0, q.n)} จาก ${q.n}`).join(' ');
-    return `<button type="button" class="ticket ${ok ? 'ready' : ''}" data-order="${o.id}" data-act="${ok ? 'send:' + o.id : 'open:order'}" aria-label="${ok ? `ส่งผักให้${who.short} ได้ ${E.payOf(s, o)} เหรียญ` : `${who.short}อยากได้ ${list}`}"><span class="who">${img('face-' + o.who)}</span>${ok ? `<span class="go"><b>ส่งเลย</b>${coin(E.payOf(s, o))}</span>` : `<span class="needs n${o.need.length}">${o.need.map((q) => `<span class="${(s.basket[q.k] || 0) >= q.n ? 'full' : ''}">${img('icon-' + q.k)}<b>${Math.min(s.basket[q.k] || 0, q.n)}/${q.n}</b></span>`).join('')}</span>`}</button>`;
+    return `<button type="button" class="ticket ${ok ? 'ready' : ''}" data-order="${o.id}" data-act="${ok ? 'send:' + o.id : 'open:order'}" aria-label="${ok ? `ส่งผักให้${who.short} ได้ ${E.payOf(s, o)} เหรียญ` : `${who.short}อยากได้ ${list}`}"><span class="who">${img('face-' + o.who)}</span><em>${who.short}</em>${ok ? `<span class="go"><b>ส่งเลย</b>${coin(E.payOf(s, o))}</span>` : `<span class="needs n${o.need.length}">${o.need.map((q) => `<span class="${(s.basket[q.k] || 0) >= q.n ? 'full' : ''}">${img('icon-' + q.k)}<b>${Math.min(s.basket[q.k] || 0, q.n)}/${q.n}</b></span>`).join('')}</span>`}</button>`;
   }).join('')}</div>`;
 }
 // ภารกิจ 7 วันแรก: แถบบาง ๆ ใต้ลูกค้า ครบแล้วแตะรับ (div อยู่ตลอด ว่างแล้วซ่อนเอง การวาดซ้ำจะได้ไม่สลับช่อง)
@@ -109,7 +109,7 @@ export function plotView(s, i) {
   const wet = E.isWet(s, p), soil = img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil');
   if (!p.k) return { cls: 'empty', html: soil + (wet ? '' : '') + '<span class="tag idle">ว่าง</span>', label: `แปลง ${i + 1} ว่าง` };
   const c = D.CROPS[p.k], st = E.stageOf(p), ripe = st === 3;
-  const tag = ripe ? '<span class="tag ripe">เก็บได้</span>' : `<span class="tag">${clock(E.leftOf(s, p))}</span>`;
+  const tag = ripe ? '<span class="tag ripe">เก็บได้</span>' : `<span class="tag">${clock(E.leftOf(s, p)).replace(/(?<=ชม\.)( .+)$/, '<i>$1</i>')}</span>`;
   return {
     cls: (p.bug ? 'buggy ' : '') + (ripe ? 'ripe' : wet ? 'grow' : 'grow thirsty'),
     html: `${soil}${img(st === 1 ? 'veg-sprout' : `veg-${p.k}-${st}`, 'veg')}${!ripe && !wet ? img('ui-drop', 'drop') : ''}${p.x2 ? '<span class="x2">x2</span>' : ''}${p.fed && !ripe ? img('item-fert', 'fed') : ''}${p.bug ? img('prank-' + p.bug.k, 'bug') : ''}${tag}`,
@@ -118,7 +118,8 @@ export function plotView(s, i) {
 }
 // โชว์เฉพาะแปลงที่มีกับช่องเปิดแปลงถัดไป 1 ช่อง แปลงจะได้ใหญ่เต็มจอ
 export function field(s, page, ui) {
-  const to = Math.min(page * 12 + 12, s.plots.length + (s.plots.length < 24 ? 1 : 0));
+  if (ui.all) page = 0; // จอใหญ่เห็นครบทุกแปลง ไม่ต้องสลับสวน
+  const to = Math.min(ui.all ? 24 : page * 12 + 12, s.plots.length + (s.plots.length < 24 ? 1 : 0));
   let h = '';
   for (let i = page * 12; i < to; i++) { const v = plotView(s, i); h += `<button type="button" class="plot ${v.cls}" data-plot="${i}" aria-label="${v.label}"${!s.plots[i] && s.tut < TUTOR.length ? ' style="visibility:hidden"' : ''}>${v.html}</button>`; } // ระหว่างสอนเล่นซ่อนช่องเปิดแปลงไว้ก่อน ป้ายสอนทับอยู่
   return `<div class="field"><div class="ground"></div><div class="grid" id="grid">${h}</div><div class="say ${ui.sayOn ? '' : 'off'} ${s.tut < TUTOR.length ? 'high' : ''}" id="say" role="status" aria-live="polite">${esc(ui.msg)}</div></div>`;
@@ -195,7 +196,7 @@ export function dock(s, ui) {
   const row = ui.aim
     ? `<div class="aimbar">${img('item-' + ui.aim)}<span><b>${D.ITEMS[ui.aim].name} เหลือ ${s.items[ui.aim] || 0}</b><small>${ui.aim === 'fert' ? 'แตะแปลงที่กำลังโต' : 'แตะแปลงที่มีผัก'}</small></span>${btn('unaim', 'เลิกใช้', 'white')}</div>`
     : `<div class="seeds" id="seeds" role="group" aria-label="เลือกเมล็ดที่จะปลูก">${open.map((k) => `<button type="button" class="seed ${ui.seed === k ? 'on' : ''}" data-act="seed:${k}" aria-pressed="${ui.seed === k}" style="position:relative" aria-label="ปลูก${D.CROPS[k].name} โตใน ${longClock(D.CROPS[k].time)} ${s.seeds[k] ? `มีเมล็ด ${s.seeds[k]}` : `เมล็ดละ ${D.CROPS[k].cost} เหรียญ`}${waiting(k) ? ` ${D.PEOPLE[waiting(k)].short}รออยู่` : ''}${inn.includes(k) ? ' ผักประจำฤดู' : ''}">${img('icon-' + k)}${inn.includes(k) ? UP : ''}${waiting(k) ? `<img src="art/face-${waiting(k)}.svg" alt="" draggable="false" style="position:absolute;left:3px;top:3px;width:calc(var(--u)*20);border:1.5px solid var(--line);border-radius:7px">` : ''}<span>${s.seeds[k] ? `<span class="have">${img('item-tseed')}<b>${s.seeds[k]}</b></span>` : coin(D.CROPS[k].cost, 'cs')}<small>${seedTime(D.CROPS[k].time)}</small></span></button>`).join('')}${nextCrop ? `<div class="seed off" aria-label="ปลดล็อก${D.CROPS[nextCrop].name}ที่เลเวล ${D.CROPS[nextCrop].lv}">${img('icon-' + nextCrop)}<span><small>เลเวล</small><b>${D.CROPS[nextCrop].lv}</b></span></div>` : ''}</div>`;
-  const two = D.HOUSES[s.house - 1].plots > 12, other = s.plots.some((p, i) => Math.floor(i / 12) !== ui.page && E.isRipe(p));
+  const two = !ui.all && D.HOUSES[s.house - 1].plots > 12, other = s.plots.some((p, i) => Math.floor(i / 12) !== ui.page && E.isRipe(p));
   return `<div class="dock">${ui.fresh ? '<button type="button" class="newver" data-act="update">มีรุ่นใหม่ แตะเพื่ออัปเดต</button>' : ''}
 ${ui.aim || !two ? row : `<div class="row">${row}<button type="button" class="flip" data-act="page" aria-label="ไปสวน ${2 - ui.page}${other ? ' มีผักพร้อมเก็บ' : ''}">สวน<b>${ui.page + 1}/2</b>${other ? '<i class="dot soft">!</i>' : ''}</button></div>`}
 <nav class="nav ${nav.length > 5 ? 'six' : ''}">${nav.map(([k, ic, t, b]) => `<button type="button" data-act="open:${k}${k === 'shop' && sellable ? ':sell' : ''}" id="nav-${k}">${img(ic)}<span>${t}</span>${b}</button>`).join('')}</nav></div>`;

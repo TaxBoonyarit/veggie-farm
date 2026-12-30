@@ -98,20 +98,21 @@ function sync(a, b) {
 }
 function paint(el, html) { const t = document.createElement('template'); t.innerHTML = html; sync(el, t.content); }
 
+const VEIL = '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>';
 function overHtml() {
   if (modal) return '<div class="veil"></div>' + modal;
-  const x = ui.screen;
-  if (x === 'shop') return V.shop(s, ui);
-  if (x === 'order') return V.orders(s, ui);
-  if (x === 'dress') return V.dress(s, ui);
-  if (x === 'draw') return V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui);
-  if (x === 'deco') return V.deco(s);
-  if (x === 'suits') return V.suits(s);
-  if (x === 'up') return V.upgrade(s);
-  if (x === 'barn') return V.barn(s);
-  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s, clockSky()); } // ผักของเขาโตต่อให้เห็นด้วย
+  const x = ui.screen, page = (html) => (ui.fit === 'phone' ? '' : VEIL) + html; // จอกว้าง หน้าเต็มจอกลายเป็นหน้าต่างกลางจอ แตะข้างนอกเพื่อปิด
+  if (x === 'shop') return page(V.shop(s, ui));
+  if (x === 'order') return page(V.orders(s, ui));
+  if (x === 'dress') return page(V.dress(s, ui));
+  if (x === 'draw') return page(V.gacha(ui.hold ? { ...s, coins: s.coins - ui.hold } : s, ui));
+  if (x === 'deco') return page(V.deco(s));
+  if (x === 'suits') return page(V.suits(s));
+  if (x === 'up') return page(V.upgrade(s));
+  if (x === 'barn') return page(V.barn(s));
+  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return page(V.visit(ui.visit, s, clockSky())); } // ผักของเขาโตต่อให้เห็นด้วย
   const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'people' ? V.people(s) : x === 'sets' ? V.sets(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
-  return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
+  return sheet && VEIL + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
 let fitted = '';
@@ -119,16 +120,25 @@ function fit() {
   const grid = $('#grid'), w = grid.clientWidth, h = grid.clientHeight, n = grid.childElementCount, key = [w, h, n].join();
   if (key === fitted || !w || !h) return;
   fitted = key;
-  const u = Math.min(innerWidth, 460) / 390, gap = 8 * u;
+  const gap = parseFloat(getComputedStyle(grid).rowGap), u = gap / 8, most = ui.fit === 'phone' ? 126 * u : 420;
   let best = { pw: 0 };
-  for (const cols of n > 4 ? [3, 4] : [2, 3, 1]) {
-    const rows = Math.ceil(n / cols), pw = Math.min((w - 16 * u - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows / 0.875, 126 * u);
+  for (const cols of n > 4 ? (ui.fit === 'phone' ? [3, 4] : [3, 4, 5, 6, 7, 8]) : [2, 3, 1]) {
+    const rows = Math.ceil(n / cols), pw = Math.min((w - 16 * u - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows / 0.875, most);
     if (pw > best.pw + 2) best = { pw, cols };
   }
   farm.style.setProperty('--cols', Math.min(best.cols, Math.max(n, 1)));
   farm.style.setProperty('--pw', Math.floor(best.pw) + 'px');
+  farm.classList.toggle('tiny', best.pw < 76); // แปลงเล็ก ป้ายเวลาเหลือแค่ชั่วโมง
+}
+// รูปร่างจอ: phone = แนวตั้ง, tab = แท็บเล็ตแนวตั้ง, wide = แนวนอนและคอม, low = มือถือแนวนอน (จอเตี้ย)
+function shape() {
+  const w = innerWidth, h = innerHeight, side = w >= 560 && w > h * 1.12, fit = side ? (h < 500 ? 'low' : 'wide') : w >= 600 && h >= 700 ? 'tab' : 'phone';
+  document.documentElement.style.setProperty('--z', fit === 'phone' || fit === 'low' ? 1 : Math.min(2.2, Math.max(1, h / 780, fit === 'tab' ? w / 700 : 1)).toFixed(3)); // หน้าต่างโตตามจอ ปุ่มกับตัวหนังสือโตเท่ากัน
+  if (ui.fit === fit) return;
+  ui.fit = document.documentElement.dataset.fit = fit; ui.all = fit === 'tab' || fit === 'wide'; fitted = '';
 }
 function render() {
+  shape();
   const full = !modal && ['shop', 'order', 'dress', 'draw', 'up', 'visit', 'barn'].includes(ui.screen);
   const t = clockSky(), root = document.documentElement.dataset;
   if (root.time !== t) root.time = t;
@@ -205,7 +215,7 @@ function hint() {
   if (s.tut < V.TUTOR.length && !ui.aim) return '';
   if (ui.aim) return D.ITEMS[ui.aim].does;
   if (s.plots.some((p) => p.bug)) return 'มีแมลงกินผัก แตะที่แปลงเพื่อไล่';
-  if (s.orders.some((o) => E.canSend(s, o))) return 'ผักครบแล้ว แตะลูกค้าด้านบนเพื่อส่งและรับเงิน';
+  if (s.orders.some((o) => E.canSend(s, o))) return 'ผักครบแล้ว แตะลูกค้าเพื่อส่ง';
   if (s.plots.some(E.isRipe)) return 'มีผักพร้อมเก็บ แตะหรือลากนิ้วผ่านได้เลย';
   if (s.plots.some((p) => p.k && !E.isWet(s, p))) return 'ดินแห้งโตช้าครึ่งหนึ่ง แตะเพื่อรดน้ำ';
   if (s.plots.some((p) => !p.k)) return `แตะแปลงว่างเพื่อปลูก${D.CROPS[ui.seed].name}`;

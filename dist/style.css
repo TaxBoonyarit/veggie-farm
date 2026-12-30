@@ -462,8 +462,6 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 @media (max-height:600px){.items{gap:7px}.it{padding:6px 2px 5px}.it .ic{width:calc(var(--u)*50)}.it .aura{top:calc(6px - var(--u)*10);width:calc(var(--u)*70);margin-left:calc(var(--u)*-35)}.it small{margin-top:4px}.big{margin-top:12px}}
 @media (max-height:500px){.arena:has(.pop) + .odds{display:none}}
 @media (max-width:340px){.tag{letter-spacing:-.25px}}
-.turn{display:none}
-@media (orientation:landscape) and (max-height:480px){.turn{position:absolute;inset:0;z-index:30;display:grid;place-items:center;align-content:center;gap:10px;background:#a5d964;font-size:calc(20px*var(--k));font-weight:700;text-align:center}.turn img{width:90px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .barn{background:#a5d964}.barn .scroll{padding:0 calc(var(--u)*10) 14px;--fade:none;gap:9px}.shed{flex:none;margin:0 calc(var(--u)*-10)}.shed img{display:block;width:100%}
@@ -555,3 +553,84 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .aim2{display:flex;align-items:center;gap:12px;margin:11px 0 13px;padding:8px 13px;border:2px solid var(--line);border-radius:16px;background:#fff8dc;text-align:left}.aim2 img{flex:none;width:calc(var(--u)*66)}.aim2 div{flex:1;min-width:0}.aim2 b,.aim2 small{display:block}.aim2 small{font-size:var(--t14);margin-bottom:5px}
 .patch li img[src*=sky-]{width:calc(var(--u)*46);height:calc(var(--u)*46);object-fit:cover;object-position:66% 50%;border-radius:9px}
 [data-time=night] .plot.shut:not(.next){background-color:rgba(255,255,255,.52)}
+
+/* ---------- จอทุกขนาด: data-fit ตั้งใน game.mjs (phone tab wide low) ---------- */
+.tag i{font-style:normal}.tiny .tag i{display:none}.tiny .tag{padding:0 6px;border-width:1.5px}
+.ticket em{display:none}
+/* มือถือแนวตั้งที่เตี้ยมาก */
+@media (max-height:500px){[data-fit=phone] .strip{height:calc(88px + var(--st))}[data-fit=phone] .ticket{height:44px}[data-fit=phone] .nav button{height:46px}[data-fit=phone] .nav img{height:22px}[data-fit=phone] .grid{inset:9px 0 6px}[data-fit=phone] .dock{padding-bottom:calc(4px + var(--sb))}}
+/* แท็บเล็ตขึ้นไป: เต็มจอ ไม่เป็นแถบกลาง */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+[data-fit]:not([data-fit=phone]) #app{width:100%;height:100dvh;max-height:none;margin:0;border-radius:0;box-shadow:none}
+:root[data-fit=tab]{--u:calc(min(100vw,900px)/390*.7)}
+[data-fit=tab] #farm .strip{height:calc(var(--u)*150 + var(--st))}[data-fit=tab] #farm .hero{left:calc(50% - var(--u)*72)}[data-fit=tab] #farm .home{right:calc(var(--u)*14)}[data-fit=tab] #farm .hero .one{max-height:none}[data-fit=tab] #farm .home>img{max-height:calc(var(--u)*96)}[data-fit=tab] #farm .home .lot{max-height:calc(var(--u)*84)}
+[data-fit=tab] .ticket{height:calc(var(--u)*56)}[data-fit=tab] .nav button{height:calc(var(--u)*56)}[data-fit=tab] .seed{height:calc(var(--u)*50)}
+/* แนวนอน: ซ้ายฉากบ้านกับลูกค้า ขวาแปลงผัก ล่างเมล็ดกับเมนูแถวเดียว */
+:root[data-fit=wide]{--u:clamp(1px,min(100dvh/560,100vw/860),2.8px)}:root[data-fit=low]{--u:clamp(.86px,calc(100dvh/430),1px)}
+:is([data-fit=wide],[data-fit=low]) #farm{left:var(--sl);right:var(--sr);display:grid;--col:max(298px,min(32vw,var(--u)*280));grid-template:minmax(0,1fr) auto auto auto/var(--col) minmax(0,1fr)}
+:is([data-fit=wide],[data-fit=low]) #farm .strip{grid-area:1/1;height:auto;border:0;background:var(--air)}
+:is([data-fit=wide],[data-fit=low]) .tickets{grid-area:2/1;margin-top:0}
+:is([data-fit=wide],[data-fit=low]) .quest{grid-area:3/1;margin-bottom:8px;display:block}
+:is([data-fit=wide],[data-fit=low]) .field{grid-area:1/2/4/3;border-left:3px solid var(--line)}
+:is([data-fit=wide],[data-fit=low]) .grid{inset:10px 12px}
+:is([data-fit=wide],[data-fit=low]) .dock{grid-area:4/1/5/3;display:flex;align-items:center;gap:12px;padding:6px 12px calc(6px + var(--sb));border-radius:0}
+:is([data-fit=wide],[data-fit=low]) .dock>:is(.row,.seeds,.aimbar){flex:1;min-width:0;margin:0}:is([data-fit=wide],[data-fit=low]) .row .seeds{margin-left:0}
+:is([data-fit=wide],[data-fit=low]) .nav{flex:none;width:min(47%,max(560px,var(--u)*430))}
+:root{--air:#bde8f7}[data-time=morn]{--air:#ffe3c2}[data-time=dusk]{--air:#ffb98a}[data-time=night]{--air:#33457f}
+[data-fit=low] .nav{gap:4px}[data-fit=low] .nav button{height:48px}[data-fit=low] .seed{height:46px}[data-fit=low] .flip{height:46px}[data-fit=low] .nav img{height:24px}
+[data-fit=low] #farm .hero{left:5%}[data-fit=low] #farm .home img{max-height:calc(var(--u)*72)}[data-fit=low] .ticket{height:46px}[data-fit=low] .tickets{margin:0 6px;gap:4px}[data-fit=low] .ticket{padding:0 2px 0 3px;gap:2px}[data-fit=low] .ticket .who{width:26px;border-width:1.5px;border-radius:8px}[data-fit=low] .ticket .needs.n3 img{width:15px}[data-fit=low] .ticket .needs span{gap:0}[data-fit=low] .ticket .coin img{width:15px}[data-fit=low] .ticket .go,[data-fit=low] .ticket .go b{font-size:12px;white-space:nowrap}
+/* ฉากฝั่งซ้ายบนจอสูงพอ: บ้านหลังใหญ่บนเนิน ตัวละครยืนหน้าบ้าน ลูกค้าเรียงเป็นแถวมีชื่อ */
+[data-fit=wide] #farm .strip::before{content:"";position:absolute;inset:auto 0 0;height:31%;background:linear-gradient(var(--tint),var(--tint)),var(--field) center top/460px auto,var(--grass);background-blend-mode:multiply,normal}
+[data-fit=wide] #farm .sky{bottom:calc(31% - 6px)}
+[data-fit=wide] #farm .home{right:1%;bottom:24%;height:auto;justify-content:flex-end}[data-fit=wide] #farm .home>img,[data-fit=wide] #farm .home .lot,[data-fit=wide] #farm .home .lot img{max-height:none}[data-fit=wide] #farm .home>img{width:auto}[data-fit=wide] #farm .home>img{height:min(24dvh,calc(var(--col)*.46))}[data-fit=wide] #farm .home .lot{height:min(28dvh,calc(var(--col)*.53))}
+[data-fit=wide] #farm .hero{z-index:1;left:4%;bottom:2%;height:auto}[data-fit=wide] #farm .hero .one{height:min(21dvh,calc(var(--col)*.45));max-height:none}[data-fit=wide] #farm .hero .one+.one{height:min(12dvh,calc(var(--col)*.25));max-height:none}
+[data-fit=wide] #farm .hand{height:min(16dvh,calc(var(--u)*100));right:8%;bottom:3%}
+[data-fit=wide] .tickets{grid-template-columns:none;gap:6px;margin:8px 10px 0}
+[data-fit=wide] .ticket{height:clamp(44px,7.4dvh,96px);padding:0 12px 0 5px;gap:10px}[data-fit=wide] .ticket .who{width:clamp(34px,5.8dvh,76px)}[data-fit=wide] .ticket em{display:block;flex:1;min-width:0;font-size:var(--t15);font-style:normal;font-weight:700;text-align:left;white-space:nowrap}
+[data-fit=wide] .ticket .needs{flex:none;flex-direction:row;gap:9px}[data-fit=wide] .ticket .needs span,[data-fit=wide] .ticket .needs.n3 span{flex-direction:column;font-size:var(--t13)}[data-fit=wide] .ticket .needs img,[data-fit=wide] .ticket .needs.n2 img,[data-fit=wide] .ticket .needs.n3 img{width:auto;height:clamp(22px,3.8dvh,50px);margin:0}
+[data-fit=wide] .ticket .go{flex:none;flex-direction:row;gap:9px;font-size:var(--t15)}
+[data-fit=wide] .quest{margin:8px 10px 10px}
+[data-fit=wide] .nav button{height:calc(var(--u)*54)}[data-fit=wide] .seed{height:calc(var(--u)*50)}[data-fit=wide] .seed .have img{width:calc(var(--u)*19)}[data-fit=wide] .nav img{width:auto;height:calc(var(--u)*28)}
+/* ข้อความบอกใบ้ลอยบนฟ้าฝั่งซ้าย ไม่ทับแปลง */
+:is([data-fit=wide],[data-fit=low]) .field{overflow:visible}:is([data-fit=wide],[data-fit=low]) .say{left:calc(var(--col)/-2);top:calc(var(--u)*100);bottom:auto;max-width:calc(var(--col) - 24px)}[data-fit=low] .say{top:88px}
+/* หน้าต่าง: กว้างเท่ามือถือจอใหญ่ อยู่กลางจอ ตัวหนังสือและภาพข้างในย่อขยายตามหน้าต่าง ไม่ตามจอ */
+[data-fit]:not([data-fit=phone]) #over{--w:520px;zoom:var(--z,1);--u:calc(var(--w)/390);--t13:calc(max(12px,var(--u)*13)*var(--k));--t14:calc(max(13px,var(--u)*14)*var(--k));--t15:calc(max(13.5px,var(--u)*15)*var(--k));--t16:calc(max(14px,var(--u)*16)*var(--k));--t18:calc(var(--u)*18*var(--k));--st:0px;font-size:var(--t14)}
+[data-fit]:not([data-fit=phone]) #over .screen{inset:0 auto auto 50%;width:var(--w);height:100%;margin-left:calc(var(--w)/-2);box-shadow:0 0 0 3px var(--ink);overflow:hidden}
+[data-fit]:not([data-fit=phone]) #over .sheet{left:50%;right:auto;width:var(--w);margin-left:calc(var(--w)/-2)}
+@media (min-height:860px){[data-fit]:not([data-fit=phone]) #over .screen{height:calc(100% - 32px);inset:16px auto auto 50%;border-radius:26px}[data-fit]:not([data-fit=phone]) #over .sheet{bottom:16px;border:3px solid var(--line);border-radius:26px}}
+[data-fit=low] .quest{margin:5px 6px 6px}[data-fit=low] .quest button,[data-fit=low] .quest button:not(.ok){display:flex;min-height:40px}
+:is([data-fit=wide],[data-fit=low]) .quest button{gap:7px;font-size:var(--t14)}:is([data-fit=wide],[data-fit=low]) .quest button b{white-space:nowrap}:is([data-fit=wide],[data-fit=low]) .quest .prize2{gap:2px}
+[data-fit=tab] .ticket .needs.n3{flex-direction:row;justify-content:space-around}[data-fit=tab] .ticket .needs.n3 span{flex-direction:column;font-size:var(--t14)}[data-fit=tab] .ticket .needs.n3 img{width:calc(var(--u)*24);margin:0}
+/* มือถือแนวนอน: หน้าต่างเตี้ย แบ่งสองฝั่งแทนการเลื่อนยาว */
+[data-fit=low] #over{--w:min(calc(100vw - var(--sl) - var(--sr)),720px)!important;zoom:1;--u:1px!important}
+[data-fit=low] #over .top{padding-top:6px;padding-bottom:6px}
+[data-fit=low] :is(.shop,.orders) .scroll{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-content:start}[data-fit=low] .shop .awn{display:none}[data-fit=low] :is(.shop,.orders) .scroll>:is(.qty,.note,.foot,.sec,.daily,.blank,.wide){grid-column:1/-1}[data-fit=low] .shop .tabs{margin-top:7px}[data-fit=low] .shop .pic{width:66px;height:66px}[data-fit=low] .shop .two .btn{min-height:44px}
+[data-fit=low] .barn{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 236px}[data-fit=low] .barn .top{grid-column:1/-1}[data-fit=low] .shed{display:none}[data-fit=low] .barn .scroll{padding-top:4px}[data-fit=low] .feeder{display:flex;flex-direction:column;justify-content:space-between;border-radius:18px 0 0 0}[data-fit=low] .feeder .pair{grid-template-columns:1fr}[data-fit=low] .cows{grid-template-columns:repeat(4,1fr)}
+[data-fit=low] .up{display:grid;grid-template:auto minmax(0,1fr)/42% minmax(0,1fr)}[data-fit=low] .up .top{grid-area:1/1/2/3;margin:0}[data-fit=low] .up .view{grid-area:1/1/3/2;height:100%}[data-fit=low] .up .scroll{grid-area:2/2}[data-fit=low] .view .bg{height:100%;object-fit:cover}[data-fit=low] .view .hs{height:46%;bottom:9%}
+[data-fit=low] .dress{display:grid;grid-template:auto auto auto auto minmax(0,1fr)/38% minmax(0,1fr)}[data-fit=low] .dress .top{grid-column:1/-1}[data-fit=low] .dress .stage{grid-area:2/1/6/2;height:100%;border:0;border-right:3px solid #3b2163}[data-fit=low] .dress .stage .bg{height:100%;object-fit:cover}[data-fit=low] .dress .tip{grid-area:2/1;z-index:2;margin:6px 8px;padding:3px 8px;border-radius:12px;background:rgba(255,255,255,.88)}[data-fit=low] .dress :is(.stats,.setrow,.ranks,.cells){grid-column:2}
+[data-fit=low] .screen:has(>.arena){display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) 318px}[data-fit=low] .screen:has(>.arena) .top{grid-column:1/-1}[data-fit=low] .arena{grid-area:2/1/5/2}[data-fit=low] .screen:has(>.arena)>:is(.tabs,.odds,.pulls){grid-column:2}[data-fit=low] .screen:has(>.arena) .tabs{margin-top:8px}[data-fit=low] .odds{align-self:center}
+[data-fit=low] .visit{display:grid;grid-template:auto minmax(0,1fr) auto auto/46% minmax(0,1fr)}[data-fit=low] .visit .top{grid-area:1/1/2/3}[data-fit=low] .visit .strip{grid-area:2/1;height:auto;min-height:0}[data-fit=low] .visit .scroll{grid-area:2/2/5/3}[data-fit=low] .visit .facts{grid-area:3/1}[data-fit=low] .visit .prank{grid-area:4/1}
+[data-fit=low] .items{grid-template-columns:repeat(3,1fr)}[data-fit=low] .crops{grid-template-columns:repeat(3,1fr)}[data-fit=low] #over .sheet{max-height:97%}
+[data-fit=low] #over .modal{width:min(440px,88%);max-height:96%;padding:12px 18px 14px}[data-fit=low] .modal .pc{height:92px}[data-fit=low] .modal .pc.suit{height:150px}
+[data-fit=low] .stage .man{left:6%;height:66%;bottom:9%}[data-fit=low] .stage .pet{right:3%;height:33%;bottom:8%}[data-fit=low] .stage .a1{left:-4%;bottom:6%;height:74%}[data-fit=low] .stage .a2{right:-5%;bottom:3%;height:46%}[data-fit=low] .goegg{left:auto;right:8px;bottom:auto;top:62px;width:74px}
+[data-fit=low] .orders .pair{grid-column:1/-1}[data-fit=low] .orders .order.card{gap:6px}
+[data-fit=low] .pulls{align-self:end}[data-fit=low] .screen:has(.pop){grid-template-rows:auto auto minmax(0,1fr) auto}[data-fit=low] .screen:has(.pop) .pulls{grid-row:4}
+[data-fit=low] .prize img{width:min(24vw,40dvh)}[data-fit=low] .arena .mid{width:min(100%,72dvh)}
+[data-fit=low] .set{column-gap:26px}[data-fit=low] .set:not([hidden]){display:grid;grid-template-columns:1fr 1fr;align-content:start}[data-fit=low] .set>:not(.opt){grid-column:1/-1}
+[data-fit=low] .modal .aim2{margin:6px 0 9px;padding:5px 12px}[data-fit=low] .modal .aim2 img{width:50px}[data-fit=low] .modal .veggies{margin:4px 0}[data-fit=low] .modal .veggies img{height:44px}
+[data-fit=low] .mini{height:min(29dvh,130px)}[data-fit=low] .many p{margin:7px 0 5px}
+[data-fit=wide] #farm .sky .bg:first-child{width:160%;max-width:none;margin-left:-30%;transform:scaleX(-1)}
+@media (max-width:740px){[data-fit=low] .nav{width:53%}[data-fit=low] .nav button{font-size:12px;letter-spacing:-.3px}[data-fit=low] .dock{gap:7px;padding-left:7px;padding-right:7px}}
+:is([data-fit=wide],[data-fit=low]) .tutor{left:10px;right:auto;width:calc(var(--col) - 20px);top:calc(var(--u)*96);bottom:auto!important;transform:none}
+[data-fit=low] .tutor{top:84px}
+[data-fit=low] .modal>.btn:last-child{position:sticky;z-index:1;bottom:-4px}
+@media (max-width:660px){[data-fit=low] .barn{grid-template-columns:minmax(0,1fr) 190px}[data-fit=low] .cows{grid-template-columns:repeat(3,1fr)}[data-fit=low] .staffs b,[data-fit=low] .cares b{font-size:12.5px}}
+:root[data-fit=wide]{--t12:calc(max(12px,var(--u)*12)*var(--k))}[data-fit=wide] .nav.six button,[data-fit=wide] .nav button{font-size:calc(max(13px,var(--u)*13)*var(--k));border-radius:calc(var(--u)*14)}
+[data-fit=wide] .dot{min-width:calc(var(--u)*20);height:calc(var(--u)*20);border-radius:calc(var(--u)*11);font-size:calc(max(12px,var(--u)*12)*var(--k));line-height:1}[data-fit=wide] .dot{display:grid;place-items:center}
+[data-fit=wide] .chip{width:calc(var(--u)*36);height:calc(var(--u)*34)}[data-fit=wide] .chip b{line-height:1.45}[data-fit=wide] .seed>img{width:calc(var(--u)*34)}[data-fit=wide] .seed,[data-fit=wide] .ticket{border-radius:calc(var(--u)*14)}[data-fit=wide] .plot .x2,[data-fit=wide] .drop{zoom:1.2}[data-fit=wide] .drop{max-width:none}
+[data-fit=wide] .quest button{min-height:max(40px,calc(var(--u)*34));border-radius:calc(var(--u)*20)}[data-fit=wide] .prize2 img{width:calc(var(--u)*22);height:calc(var(--u)*22)}
+[data-fit=wide] #over{--t12:calc(12px*var(--k))}[data-fit=wide] #over .dot{min-width:22px;height:22px;border-radius:12px}[data-fit=wide] #over .plot .x2,[data-fit=wide] #over .drop{zoom:1}
+/* ในหน้าต่างที่ถูก zoom หน่วย dvh จะโตซ้ำ ใช้ขนาดคงที่แทน */
+:is([data-fit=wide],[data-fit=tab]) #over .mini{height:100px}:is([data-fit=wide],[data-fit=tab]) #over .prize img{width:180px}:is([data-fit=wide],[data-fit=tab]) #over .arena .mid{width:320px}:is([data-fit=wide],[data-fit=tab]) #over .arena .mid:has(+ .pop){width:380px}:is([data-fit=wide],[data-fit=tab]) #over .won .gp{height:122px}
+:is([data-fit=wide],[data-fit=tab]) #over .stage{height:196px}:is([data-fit=wide],[data-fit=tab]) #over .view{height:218px}:is([data-fit=wide],[data-fit=tab]) #over .many p{margin:7px 0 6px}
+@media (max-height:700px){[data-fit=wide] #over .mini{height:82px}[data-fit=wide] #over .prize img{width:120px}[data-fit=wide] #over .arena .mid{width:240px}[data-fit=wide] #over .stage{height:160px}[data-fit=wide] #over .view{height:170px}}
