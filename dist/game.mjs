@@ -117,14 +117,15 @@ function overHtml() {
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
 let fitted = '';
 function fit() {
-  const grid = $('#grid'), w = grid.clientWidth, h = grid.clientHeight, n = grid.childElementCount, key = [w, h, n].join();
+  const grid = $('#grid'), w = grid.clientWidth, h = grid.clientHeight, n = grid.childElementCount, key = [w, h, n, ui.most].join();
   if (key === fitted || !w || !h) return;
   fitted = key;
-  const gap = parseFloat(getComputedStyle(grid).rowGap), u = gap / 8, most = ui.fit === 'phone' ? 126 * u : 420;
-  let best = { pw: 0 };
-  for (const cols of n > 4 ? (ui.fit === 'phone' ? [3, 4] : [3, 4, 5, 6, 7, 8]) : [2, 3, 1]) {
+  const gap = parseFloat(getComputedStyle(grid).rowGap), u = gap / 8, most = ui.fit === 'phone' ? 126 * u : n > 12 ? ui.most : ui.few;
+  let best = { pw: 0, sc: 0 };
+  for (const cols of n > 4 ? (ui.fit === 'phone' ? [3, 4] : ui.fit === 'wide' ? [4, 6, 5, 3, 7, 8] : [3, 4, 5, 6, 7, 8]) : [2, 3, 1]) {
     const rows = Math.ceil(n / cols), pw = Math.min((w - 16 * u - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows / 0.875, most);
-    if (pw > best.pw + 2) best = { pw, cols };
+    const sc = ui.fit === 'wide' && n % cols ? pw * 0.88 : pw; // จอกว้าง ชอบแบบที่ทุกแถวเต็ม
+    if (sc > best.sc + 2) best = { pw, cols, sc };
   }
   farm.style.setProperty('--cols', Math.min(best.cols, Math.max(n, 1)));
   farm.style.setProperty('--pw', Math.floor(best.pw) + 'px');
@@ -133,7 +134,13 @@ function fit() {
 // รูปร่างจอ: phone = แนวตั้ง, tab = แท็บเล็ตแนวตั้ง, wide = แนวนอนและคอม, low = มือถือแนวนอน (จอเตี้ย)
 function shape() {
   const w = innerWidth, h = innerHeight, side = w >= 560 && w > h * 1.12, fit = side ? (h < 500 ? 'low' : 'wide') : w >= 600 && h >= 700 ? 'tab' : 'phone';
-  document.documentElement.style.setProperty('--z', fit === 'phone' || fit === 'low' ? 1 : Math.min(2.2, Math.max(1, h / 780, fit === 'tab' ? w / 700 : 1)).toFixed(3)); // หน้าต่างโตตามจอ ปุ่มกับตัวหนังสือโตเท่ากัน
+  const pc = fit === 'wide' && matchMedia('(hover:hover) and (pointer:fine)').matches, root = document.documentElement; // คอมใช้เมาส์และนั่งห่างจอ ไม่ต้องขยายเต็มจอแบบแท็บเล็ต
+  const cut = (all, want) => (all - want < 150 ? all : Math.round(want)), W = pc ? cut(w, Math.max(1200, w * 0.76)) : w, H = pc ? cut(h, Math.max(740, h * 0.84)) : h;
+  const u = pc ? Math.min(1.45, Math.max(1, Math.min(H / 700, W / 1100))) : Math.min(2.8, Math.max(1, Math.min(h / 560, w / 860)));
+  ui.most = pc ? 122 * u : 420; ui.few = pc ? 156 * u : 420; // แปลงน้อย ให้ใหญ่ขึ้นหน่อยจะได้ไม่โล่ง
+  const z = pc ? Math.max(0.76, u * 0.74) : fit === 'phone' || fit === 'low' ? 1 : Math.min(2.2, Math.max(1, h / 780, fit === 'tab' ? w / 700 : 1)); // หน้าต่างโตตามจอ ปุ่มกับตัวหนังสือโตเท่ากัน
+  for (const [k, v] of [['--W', W + 'px'], ['--H', H + 'px'], ['--wu', u.toFixed(3) + 'px'], ['--z', z.toFixed(3)], ['--fr', H < h ? '22px' : '0px']]) root.style.setProperty(k, v);
+  root.classList.toggle('framed', W < w || H < h); root.classList.toggle('mouse', pc);
   if (ui.fit === fit) return;
   ui.fit = document.documentElement.dataset.fit = fit; ui.all = fit === 'tab' || fit === 'wide'; fitted = '';
 }

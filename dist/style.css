@@ -566,8 +566,8 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 [data-fit=tab] #farm .strip{height:calc(var(--u)*150 + var(--st))}[data-fit=tab] #farm .hero{left:calc(50% - var(--u)*72)}[data-fit=tab] #farm .home{right:calc(var(--u)*14)}[data-fit=tab] #farm .hero .one{max-height:none}[data-fit=tab] #farm .home>img{max-height:calc(var(--u)*96)}[data-fit=tab] #farm .home .lot{max-height:calc(var(--u)*84)}
 [data-fit=tab] .ticket{height:calc(var(--u)*56)}[data-fit=tab] .nav button{height:calc(var(--u)*56)}[data-fit=tab] .seed{height:calc(var(--u)*50)}
 /* แนวนอน: ซ้ายฉากบ้านกับลูกค้า ขวาแปลงผัก ล่างเมล็ดกับเมนูแถวเดียว */
-:root[data-fit=wide]{--u:clamp(1px,min(100dvh/560,100vw/860),2.8px)}:root[data-fit=low]{--u:clamp(.86px,calc(100dvh/430),1px)}
-:is([data-fit=wide],[data-fit=low]) #farm{left:var(--sl);right:var(--sr);display:grid;--col:max(298px,min(32vw,var(--u)*280));grid-template:minmax(0,1fr) auto auto auto/var(--col) minmax(0,1fr)}
+:root[data-fit=wide]{--u:clamp(1px,min(var(--H)*1.000/560,100vw/860),2.8px)}:root[data-fit=low]{--u:clamp(.86px,calc(100dvh/430),1px)}
+:is([data-fit=wide],[data-fit=low]) #farm{left:var(--sl);right:var(--sr);display:grid;--col:max(298px,min(var(--W)*.32,var(--u)*280));grid-template:minmax(0,1fr) auto auto auto/var(--col) minmax(0,1fr)}
 :is([data-fit=wide],[data-fit=low]) #farm .strip{grid-area:1/1;height:auto;border:0;background:var(--air)}
 :is([data-fit=wide],[data-fit=low]) .tickets{grid-area:2/1;margin-top:0}
 :is([data-fit=wide],[data-fit=low]) .quest{grid-area:3/1;margin-bottom:8px;display:block}
@@ -582,12 +582,12 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 /* ฉากฝั่งซ้ายบนจอสูงพอ: บ้านหลังใหญ่บนเนิน ตัวละครยืนหน้าบ้าน ลูกค้าเรียงเป็นแถวมีชื่อ */
 [data-fit=wide] #farm .strip::before{content:"";position:absolute;inset:auto 0 0;height:31%;background:linear-gradient(var(--tint),var(--tint)),var(--field) center top/460px auto,var(--grass);background-blend-mode:multiply,normal}
 [data-fit=wide] #farm .sky{bottom:calc(31% - 6px)}
-[data-fit=wide] #farm .home{right:1%;bottom:24%;height:auto;justify-content:flex-end}[data-fit=wide] #farm .home>img,[data-fit=wide] #farm .home .lot,[data-fit=wide] #farm .home .lot img{max-height:none}[data-fit=wide] #farm .home>img{width:auto}[data-fit=wide] #farm .home>img{height:min(24dvh,calc(var(--col)*.46))}[data-fit=wide] #farm .home .lot{height:min(28dvh,calc(var(--col)*.53))}
-[data-fit=wide] #farm .hero{z-index:1;left:4%;bottom:2%;height:auto}[data-fit=wide] #farm .hero .one{height:min(21dvh,calc(var(--col)*.45));max-height:none}[data-fit=wide] #farm .hero .one+.one{height:min(12dvh,calc(var(--col)*.25));max-height:none}
-[data-fit=wide] #farm .hand{height:min(16dvh,calc(var(--u)*100));right:8%;bottom:3%}
+[data-fit=wide] #farm .home{right:1%;bottom:24%;height:auto;justify-content:flex-end}[data-fit=wide] #farm .home>img,[data-fit=wide] #farm .home .lot,[data-fit=wide] #farm .home .lot img{max-height:none}[data-fit=wide] #farm .home>img{width:auto}[data-fit=wide] #farm .home>img{height:min(var(--H)*0.240,calc(var(--col)*.46))}[data-fit=wide] #farm .home .lot{height:min(var(--H)*0.280,calc(var(--col)*.53))}
+[data-fit=wide] #farm .hero{z-index:1;left:4%;bottom:2%;height:auto}[data-fit=wide] #farm .hero .one{height:min(var(--H)*0.210,calc(var(--col)*.45));max-height:none}[data-fit=wide] #farm .hero .one+.one{height:min(var(--H)*0.120,calc(var(--col)*.25));max-height:none}
+[data-fit=wide] #farm .hand{height:min(var(--H)*0.160,calc(var(--u)*100));right:8%;bottom:3%}
 [data-fit=wide] .tickets{grid-template-columns:none;gap:6px;margin:8px 10px 0}
-[data-fit=wide] .ticket{height:clamp(44px,7.4dvh,96px);padding:0 12px 0 5px;gap:10px}[data-fit=wide] .ticket .who{width:clamp(34px,5.8dvh,76px)}[data-fit=wide] .ticket em{display:block;flex:1;min-width:0;font-size:var(--t15);font-style:normal;font-weight:700;text-align:left;white-space:nowrap}
-[data-fit=wide] .ticket .needs{flex:none;flex-direction:row;gap:9px}[data-fit=wide] .ticket .needs span,[data-fit=wide] .ticket .needs.n3 span{flex-direction:column;font-size:var(--t13)}[data-fit=wide] .ticket .needs img,[data-fit=wide] .ticket .needs.n2 img,[data-fit=wide] .ticket .needs.n3 img{width:auto;height:clamp(22px,3.8dvh,50px);margin:0}
+[data-fit=wide] .ticket{height:clamp(44px,var(--H)*0.074,96px);padding:0 12px 0 5px;gap:10px}[data-fit=wide] .ticket .who{width:clamp(34px,var(--H)*0.058,76px)}[data-fit=wide] .ticket em{display:block;flex:1;min-width:0;font-size:var(--t15);font-style:normal;font-weight:700;text-align:left;white-space:nowrap}
+[data-fit=wide] .ticket .needs{flex:none;flex-direction:row;gap:9px}[data-fit=wide] .ticket .needs span,[data-fit=wide] .ticket .needs.n3 span{flex-direction:column;font-size:var(--t13)}[data-fit=wide] .ticket .needs img,[data-fit=wide] .ticket .needs.n2 img,[data-fit=wide] .ticket .needs.n3 img{width:auto;height:clamp(22px,var(--H)*0.038,50px);margin:0}
 [data-fit=wide] .ticket .go{flex:none;flex-direction:row;gap:9px;font-size:var(--t15)}
 [data-fit=wide] .quest{margin:8px 10px 10px}
 [data-fit=wide] .nav button{height:calc(var(--u)*54)}[data-fit=wide] .seed{height:calc(var(--u)*50)}[data-fit=wide] .seed .have img{width:calc(var(--u)*19)}[data-fit=wide] .nav img{width:auto;height:calc(var(--u)*28)}
@@ -638,3 +638,8 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 [data-fit=low] .spares{gap:5px;margin:5px 0}[data-fit=low] .spares span{width:44px}[data-fit=low] .spares img{height:26px}
 .plotinfo .fast b{color:#2f7a3e}.plotinfo .slow{color:#a8441b;font-weight:700}
 .plotinfo .fast span{font-size:var(--t13);white-space:nowrap}
+/* คอม: เกมอยู่กลางจอ ไม่ยืดเต็มจอ */
+.framed[data-fit=wide] #app{width:var(--W);height:var(--H);margin:calc((100dvh - var(--H))/2) auto 0;border-radius:var(--fr);box-shadow:0 0 0 3px var(--ink),0 10px 50px rgba(12,42,27,.35)}
+.framed[data-fit=wide],.framed[data-fit=wide] body{background:linear-gradient(rgba(18,62,43,.42),rgba(18,62,43,.42)),var(--grass)}
+.mouse[data-fit=wide] #over .screen{height:calc(100% - 32px);inset:16px auto auto 50%;border-radius:26px}.mouse[data-fit=wide] #over .sheet{top:16px;bottom:16px;margin-top:auto;margin-bottom:auto;height:fit-content;max-height:calc(100% - 32px);border:3px solid var(--line);border-radius:26px}
+.mouse[data-fit=wide] #over{--t12:calc(max(12px,11.5px/var(--z))*var(--k))}
