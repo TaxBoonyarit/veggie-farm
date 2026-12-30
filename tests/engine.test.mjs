@@ -591,7 +591,7 @@ test('ของแต่งบ้านและชุดแฟชั่น: ซ
   const s = fresh(); s.coins = 10; const p = E.power(s);
   assert.equal(E.buyHome(s, 'fence').why, 'coins'); assert.equal(E.buyHome(s, 'constructor').why, 'none'); assert.equal(E.useHome(s, 'pond').why, 'none');
   s.coins = 1e6;
-  for (const k of D.HOME_KEYS) { const was = s.coins; assert.ok(E.buyHome(s, k).ok, k); assert.equal(was - s.coins, D.HOME[k].cost); assert.equal(E.buyHome(s, k).why, 'max'); assert.equal(was - s.coins, D.HOME[k].cost); }
+  for (const k of D.HOME_KEYS.filter((k) => !D.HOME[k].event)) { const was = s.coins; assert.ok(E.buyHome(s, k).ok, k); assert.equal(was - s.coins, D.HOME[k].cost); assert.equal(E.buyHome(s, k).why, 'max'); assert.equal(was - s.coins, D.HOME[k].cost); }
   assert.deepEqual(E.power(s), p); assert.equal(s.home.suit, 3); assert.equal(E.lookOf(s).suit, 3); assert.deepEqual(E.yardOf(s), D.YARD);
   assert.equal(E.roofOf(s), 0, 'กระท่อมทาสีไม่ได้'); s.house = 2; assert.equal(E.roofOf(s), 3);
   assert.equal(E.useHome(s, 'pond').on, false); assert.ok(!E.yardOf(s).includes('pond')); assert.equal(E.useHome(s, 'roof1').on, true); assert.equal(s.home.roof, 1); assert.equal(E.useHome(s, 'roof1').on, false);
@@ -604,4 +604,14 @@ test('คนสวน: เล่นอยู่ทำงานจนครบ 1 
   assert.equal(E.advance(s, s.at + 3600e3).picked.length, cap, 'ไม่แตะเลย 1 ชั่วโมง ได้เท่าโควตา'); assert.equal(E.advance(s, s.at + 3600e3).picked.length, 0);
   while (s.at + 60e3 < end) { assert.ok(E.helperOn(s)); E.recall(s); n += E.advance(s, s.at + 60e3).picked.length; }
   assert.ok(n > cap * 100, String(n)); E.advance(s, end); assert.equal(E.helperOn(s), false); assert.equal(E.recall(s), false); assert.equal(E.hire(s).ok, true);
+});
+
+test('ชุดปีใหม่: รับได้เฉพาะช่วงแจก ฟรี ครั้งเดียว ได้แล้วอยู่ตลอด', () => {
+  const s = fresh(), { from, to } = D.EVENTS.ny27, was = s.coins;
+  assert.equal(new Date(from + 7 * 3600e3).toISOString().slice(0, 16), '2026-12-31T00:00'); assert.equal(new Date(to + 7 * 3600e3).toISOString().slice(0, 16), '2027-01-08T00:00');
+  s.at = from - 1; assert.equal(E.buyHome(s, 'suit4').why, 'none');
+  s.at = to; assert.equal(E.buyHome(s, 'suit4').why, 'none');
+  s.at = from; assert.ok(E.giving(s, 'ny27')); assert.ok(E.buyHome(s, 'suit4').ok); assert.equal(s.coins, was); assert.equal(E.lookOf(s).suit, 4);
+  assert.equal(E.buyHome(s, 'suit4').why, 'max'); assert.equal(E.giving(s, 'ny27'), false);
+  s.at = to + 1e9; assert.equal(E.useHome(s, 'suit4').on, false); assert.equal(E.useHome(s, 'suit4').on, true);
 });

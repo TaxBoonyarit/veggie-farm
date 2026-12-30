@@ -279,8 +279,16 @@ function enlist() {
   ui.cloud = C.info(); ui.cloudState = 'wait'; queue.push({ html: V.enlisted(), sound: 'win1' });
   if (!g) { news(); render(); } // วาดทันที ไม่รอเน็ตตอบ
 }
+// ของขวัญเทศกาล: ถามครั้งเดียวต่อเครื่อง ปิดไปก่อนก็ยังกดรับได้ที่ชุดแฟชั่น
+function present() {
+  const k = 'veggie-farm:event', e = 'ny27';
+  if (s.tut < V.TUTOR.length || rival || ui.screen || ui.phase === 'shake' || !E.giving(s, e)) return;
+  try { if (localStorage.getItem(k) === e) return; localStorage.setItem(k, e); } catch { return; }
+  queue.push({ html: V.newYear(s), sound: 'win2' });
+  if (!g) { news(); render(); }
+}
 async function cloud(hello) {
-  enlist();
+  enlist(); present();
   if (hello) { met = Date.now(); later = false; }
   if (!C.info() || rival || later || ui.phase === 'shake') return;
   const r = await C.sync(() => { adopt(); return S.toCode(s); }, hello);
@@ -673,12 +681,14 @@ const ACTS = {
   soil(i) { const r = E.upgradePlot(s, +i); if (!r.ok) return fail(r); A.play('up'); toast(`แปลงที่ ${+i + 1} เป็น${D.SOILS[r.lv - 1].name}แล้ว`); done(); },
   plot() { const r = E.openPlot(s); if (!r.ok) { modal = null; toast(WHY[r.why](r)); return fail(r); } modal = null; ui.page = Math.floor((s.plots.length - 1) / 12); A.play('up'); toast(`เปิดแปลงที่ ${s.plots.length} แล้ว`); done(); },
   house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[E.houseLv(s) - 1].name}แล้ว`); done(); bump($('.view .hs')); party(); },
-  home(k) { // ยังไม่มีถามก่อนซื้อ มีแล้วแตะเพื่อใช้หรือเก็บ
+  home(k) {
+    if (D.HOME[k] && D.HOME[k].event && !E.hasHome(s, k)) return ACTS.buyhome(k); // ของแจก รับได้เลยไม่ต้องถาม
+    // ยังไม่มีถามก่อนซื้อ มีแล้วแตะเพื่อใช้หรือเก็บ
     if (!E.hasHome(s, k)) { modal = V.askHome(s, k); A.play('tap'); return; }
     const r = E.useHome(s, k); if (!r.ok) return fail(r);
-    A.play('wear'); toast(`${r.on ? 'ใช้' : 'เก็บ'}${D.HOME[k].name}แล้ว`); keep();
+    A.play('wear'); toast(D.HOME[k].kind === 'suit' ? `${r.on ? 'ใส่' : 'ถอด'}ชุด${D.HOME[k].name} แล้ว` : `${r.on ? 'ใช้' : 'เก็บ'}${D.HOME[k].name}แล้ว`); keep();
   },
-  buyhome(k) { const r = E.buyHome(s, k); if (r.ok) { act(r, 'level', () => `ได้${D.HOME[k].name}แล้ว`); bump($('.view .hs')); party(); } else act(r); },
+  buyhome(k) { const r = E.buyHome(s, k); if (r.ok) { act(r, 'level', () => (D.HOME[k].kind === 'suit' ? `ได้ชุด${D.HOME[k].name} แล้ว` : `ได้${D.HOME[k].name}แล้ว`)); bump($('.view .hs')); party(); } else act(r); },
   wear(slot, r) {
     const k = E.wear(s, slot, +r), nm = D.SLOTS[slot].names[r];
     if (!k.ok && k.why === 'locked' && D.SLOTS[slot] && D.SLOTS[slot].names[r]) { modal = V.askPiece(s, slot, +r); A.play('tap'); return; }

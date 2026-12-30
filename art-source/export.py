@@ -158,4 +158,5 @@ for i, (h, s) in enumerate(MN.SUIT, 1): put(f'f-suit{i}', FB, s()); put(f'f-suit
 # ชิ้นที่ขยับในเกม: เปลือกตา เมฆลอย ผีเสื้อ
 SK, LID = F.SK, '#2A140D'
 put('f-blink', FB, ''.join(P(ell(x, 73.500, 8.800, 9.600), SK) + P(brush([(x - 7, 73), (x - 3, 76.500), (x + 3, 76.500), (x + 7, 73)], 2.800, .6, .6), LID) for x in (66, 94)))
+put('item-tny', '8 -20 144 90', MN.h_goat())
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')

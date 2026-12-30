@@ -37,6 +37,7 @@ export function revive(raw, now, rnd) {
   const hm = raw.home && typeof raw.home === 'object' ? raw.home : {}, H = s.home, mine = (kind, v, hi) => { const i = int(v, 0, hi, 0); return i && H.own[kind + i] !== undefined ? i : 0; };
   H.up = s.house === D.BASE_HOUSE ? int(hm.up, 0, D.HOUSES.length - D.BASE_HOUSE, 0) : 0;
   for (const k of D.HOME_KEYS) if (hm.own && has(hm.own, k)) H.own[k] = D.HOME[k].kind === 'yard' && !hm.own[k] ? 0 : 1;
+  for (const e in D.EVENTS) if (raw.event && typeof raw.event === 'object' && has(raw.event, e) || H.own[D.EVENTS[e].item]) { s.event[e] = 1; H.own[D.EVENTS[e].item] = 1; }
   H.roof = mine('roof', hm.roof, D.ROOFS); H.suit = mine('suit', hm.suit, D.SUITS); H.free = date(hm.free);
   s.seeds = counts(raw.seeds, D.CROP_KEYS);
   s.basket = counts(raw.basket, D.CROP_KEYS);
@@ -141,7 +142,7 @@ function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อ
   try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
 }
 // เกม 0.12.0 ลงไปทิ้งช่องที่ไม่รู้จัก แท็บหรือเครื่องที่ยังเป็นรุ่นเก่าจึงเคยลบหัวใจลูกค้า จดไว้อีกที่ แล้วเติมคืนเมื่อเซฟของฟาร์มเดียวกันกลับมาโดยไม่มีช่องนั้น
-const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'home'], HERD = ['barn', 'goods', 'made', 'ranch', 'home'];
+const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'home', 'event'], HERD = ['barn', 'goods', 'made', 'ranch', 'home'];
 function mend(raw, code) { // code = มาจากรหัสหรือเซฟออนไลน์ ไม่เติมสัตว์ให้ เพราะอาจเป็นเซฟของอีกเครื่องที่ยังไม่ได้จ่ายค่าสัตว์
   if (!raw || typeof raw !== 'object' || raw.made !== undefined) return raw;
   const c = read(get(SIDE)), q = c && c.ok && c.raw;

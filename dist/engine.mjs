@@ -12,7 +12,7 @@ export function newState(now, rnd = Math.random) {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), home: D.emptyHome(), quest: { n: 0, on: true, from: 0, took: '' }, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), home: D.emptyHome(), event: {}, quest: { n: 0, on: true, from: 0, took: '' }, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
@@ -233,6 +233,7 @@ export function upgradeHouse(s) {
 }
 export const houseLv = (s) => s.house + s.home.up; // ขั้นบ้านจริง 1-6
 export const hasHome = (s, k) => s.home.own[k] !== undefined;
+export const giving = (s, e) => s.at >= D.EVENTS[e].from && s.at < D.EVENTS[e].to && !hasHome(s, D.EVENTS[e].item); // อยู่ในช่วงแจกและยังไม่ได้รับ
 export const roofOf = (s) => (houseLv(s) > 1 ? s.home.roof : 0); // กระท่อมมุงจาก ทาสีไม่ได้
 export const yardOf = (s) => D.YARD.filter((k) => s.home.own[k]);
 export const lookOf = (s) => ({ ...s.on, suit: s.home.suit }); // ชุดที่คนอื่นเห็น: ชุดแฟชั่นสวมทับหมวกกับเสื้อ ค่าพลังยังมาจากชุดข้างใน
@@ -241,9 +242,11 @@ export function buyHome(s, k) {
   const q = D.HOME_KEYS.includes(k) && D.HOME[k];
   if (!q) return no('none');
   if (hasHome(s, k)) return no('max');
+  if (q.event && !giving(s, q.event)) return no('none');
   if (s.coins < q.cost) return no('coins', { need: q.cost });
   s.coins -= q.cost;
   s.home.own[k] = 1;
+  if (q.event) s.event[q.event] = 1;
   if (q.kind !== 'yard') s.home[q.kind] = +k.slice(-1);
   return yes({ cost: q.cost });
 }

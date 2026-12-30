@@ -55,7 +55,7 @@ export function audit(s, now, sure) {
   return JSON.stringify(s) !== before;
 }
 function repossess(s, now) { // คืนของที่ซื้อด้วยเงินที่ไม่มีอยู่จริง ของสวยงามก่อน แล้วชิ้นแพงก่อน หยุดทันทีที่บัญชีลงตัว
-  for (const k of Object.keys(s.home.own).sort((a, b) => D.HOME[b].cost - D.HOME[a].cost)) if (maxCoins(s, now) < 0) { delete s.home.own[k]; const { kind } = D.HOME[k]; if (kind !== 'yard' && s.home[kind] === +k.slice(-1)) s.home[kind] = 0; }
+  for (const k of Object.keys(s.home.own).filter((k) => D.HOME[k].cost).sort((a, b) => D.HOME[b].cost - D.HOME[a].cost)) if (maxCoins(s, now) < 0) { delete s.home.own[k]; const { kind } = D.HOME[k]; if (kind !== 'yard' && s.home[kind] === +k.slice(-1)) s.home[kind] = 0; }
   while (maxCoins(s, now) < 0 && s.home.up) s.home.up--;
   for (const g of gear(s).filter((q) => q.id !== 'hat0' && q.id !== 'shirt0').sort((a, b) => D.rankOf(b.r) - D.rankOf(a.r))) {
     if (maxCoins(s, now) >= 0) return;

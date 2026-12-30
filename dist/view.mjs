@@ -313,11 +313,14 @@ ${s.level >= D.PEN_LV ? `<div class="card"><div class="ln"><h2>คอกสั�
 const homePic = (s, k) => (D.HOME[k].kind === 'yard' ? img('deco-' + k) : D.HOME[k].kind === 'suit' ? farmer({ ...s.on, suit: +k.slice(-1) }) : img(`house-${Math.max(2, E.houseLv(s))}-r${k.slice(-1)}`));
 const homeOn = (s, k) => (D.HOME[k].kind === 'yard' ? !!s.home.own[k] : E.hasHome(s, k) && s.home[D.HOME[k].kind] === +k.slice(-1));
 function homeCell(s, k) {
-  const q = D.HOME[k], have = E.hasHome(s, k), on = homeOn(s, k), word = on ? 'ใช้อยู่' : have ? 'แตะเพื่อใช้' : `ราคา ${n(q.cost)} เหรียญ`;
-  return `<button type="button" class="piece ${on ? 'on' : ''}" data-act="home:${k}" aria-pressed="${on}" aria-label="${q.name} ${word}"><span class="pc">${homePic(s, k)}</span><b>${q.name}</b>${have ? `<small>${on ? 'ใช้อยู่' : 'เก็บไว้'}</small>` : coin(q.cost)}</button>`;
+  const q = D.HOME[k], have = E.hasHome(s, k), on = homeOn(s, k), word = on ? 'ใช้อยู่' : have ? 'แตะเพื่อใช้' : q.event ? 'รับฟรี' : `ราคา ${n(q.cost)} เหรียญ`;
+  return `<button type="button" class="piece ${on ? 'on' : ''}" data-act="home:${k}" aria-pressed="${on}" aria-label="${q.name} ${word}"><span class="pc">${homePic(s, k)}</span><b>${q.name}</b>${have ? `<small>${on ? 'ใช้อยู่' : 'เก็บไว้'}</small>` : q.event ? '<small class="free">รับฟรี</small>' : coin(q.cost)}</button>`;
 }
-const pieces = (s, kind) => `<div class="pieces">${D.HOME_KEYS.filter((k) => D.HOME[k].kind === kind).map((k) => homeCell(s, k)).join('')}</div>`;
+const onSale = (s, k) => !D.HOME[k].event || E.hasHome(s, k) || E.giving(s, D.HOME[k].event); // ของแจกหมดเขตแล้ว คนที่ไม่ได้รับไม่เห็น
+const pieces = (s, kind) => `<div class="pieces">${D.HOME_KEYS.filter((k) => D.HOME[k].kind === kind && onSale(s, k)).sort((a, b) => !!D.HOME[b].event - !!D.HOME[a].event).map((k) => homeCell(s, k)).join('')}</div>`;
 export const deco = (s) => `<section class="screen up deco" aria-label="แต่งบ้าน">${head(s, 'แต่งบ้าน').replace('aria-label="กลับฟาร์ม"', 'aria-label="กลับไปอัปเกรด"').replace('data-act="close"', 'data-act="open:up"')}<div class="view">${img('scene-hero', 'bg')}${homeView(s, 'hs')}</div><div class="scroll"><h2>ลานบ้าน</h2>${pieces(s, 'yard')}<h2>สีหลังคา</h2>${E.houseLv(s) > 1 ? pieces(s, 'roof') : '<p>อัปเป็นบ้านไม้ก่อน ถึงเปลี่ยนสีหลังคาได้</p>'}</div></section>`;
+const suitCount = (s) => { const all = D.HOME_KEYS.filter((k) => D.HOME[k].kind === 'suit' && onSale(s, k)); return `${all.filter((k) => E.hasHome(s, k)).length}/${all.length}`; };
+export const newYear = (s) => `<section class="modal" role="dialog" aria-label="ของขวัญปีใหม่"><h1>สวัสดีปีใหม่ 2570</h1><span class="gift wide pc suit">${homePic(s, 'suit4')}</span><p>รับชุดปีใหม่ฟรี ใส่ทับชุดเดิม ค่าพลังไม่หาย<br>รับได้ถึง ${D.EVENTS.ny27.until}</p>${btn('buyhome:suit4', 'รับชุดฟรี', 'gold wide')}${btn('close', 'ไว้ก่อน', 'plain wide')}</section>`;
 export const suits = (s) => `<section class="sheet sets suits" aria-label="ชุดแฟชั่น"><header><h1>ชุดแฟชั่น</h1>${X}</header><p>สวมทับชุดเดิม ค่าพลังยังอยู่ครบ</p>${pieces(s, 'suit')}</section>`;
 export function askHome(s, k) {
   const q = D.HOME[k];
@@ -344,7 +347,7 @@ export function dress(s, ui) {
   return `<section class="screen dress" aria-label="แต่งตัว">${head(s, 'แต่งตัว', 'violet').replace(/<div class="pill money">.*?<\/div>/, '<button type="button" class="pill best" data-act="best">ใส่ชุดดีสุด</button>')}<div class="stage">${img('scene-room', 'bg')}${aura(heroAura(s), 'a1')}${farmer(E.lookOf(s))}${aura(petAura(s), 'a2')}${pet(s.on.pet, s.on.neck)}<button type="button" class="goegg" data-act="open:draw">${img('item-' + boxFor(s, ui.machine))}<span>สุ่มของ</span>${E.freeDraw(s) ? '<i class="dot">ฟรี</i>' : ''}</button></div>
 <p class="tip" role="status">${esc(ui.tip || (E.freeDraw(s) ? `วันนี้สุ่มฟรีได้ ${E.freeLeft(s)} ครั้ง แตะ “สุ่มของ” เลย` : bare.length ? `มี${bare.join(' ')} รออยู่ แตะรูปเพื่อใส่` : 'แตะรูปเพื่อใส่ แตะซ้ำเพื่อถอด'))}</p>
 <div class="stats">${['grow', 'sell', 'luck', 'seed'].map((k) => `<button type="button" data-act="stat:${k}" aria-label="${D.STATS[k].name} +${p[k]}% ${D.STATS[k].does}"><span>${img('stat-' + k)}+${p[k]}%</span><small>${D.STATS[k].name}</small></button>`).join('')}</div>
-<div class="setrow">${btn('open:sets', `<span>ชุดสะสม</span><small>${E.setsDone(s)}/${D.SETS.length}</small>`, 'white setbtn')}${btn('open:suits', `<span>ชุดแฟชั่น</span><small>${[1, 2, 3].filter((i) => E.hasHome(s, 'suit' + i)).length}/${D.SUITS}</small>`, 'white setbtn')}</div><div class="ranks" aria-hidden="true">${D.RANKS.map((r) => img('rank-' + r)).join('')}</div><div class="cells">${cells}</div></section>`;
+<div class="setrow">${btn('open:sets', `<span>ชุดสะสม</span><small>${E.setsDone(s)}/${D.SETS.length}</small>`, 'white setbtn')}${btn('open:suits', `<span>ชุดแฟชั่น</span><small>${E.giving(s, 'ny27') ? 'รับฟรี' : suitCount(s)}</small>`, 'white setbtn')}</div><div class="ranks" aria-hidden="true">${D.RANKS.map((r) => img('rank-' + r)).join('')}</div><div class="cells">${cells}</div></section>`;
 }
 // ชุดสะสม: ชุดใหม่ขึ้นก่อน เห็นว่าขาดหมวกหรือเสื้อ ครบแล้วใส่ทั้งชุดได้
 export function sets(s) {

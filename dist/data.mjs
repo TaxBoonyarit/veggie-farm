@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.17.0';
+export const VERSION = '0.17.1';
 
 const MIN = 60, HOUR = 3600;
 
@@ -84,12 +84,15 @@ export const HOME = {
   roof3: { kind: 'roof', name: 'หลังคาทอง', cost: 50000, color: '#FFD84D' },
   suit1: { kind: 'suit', name: 'เชฟ', cost: 15000 },
   suit2: { kind: 'suit', name: 'คาวบอยบ้านทุ่ง', cost: 30000 },
-  suit3: { kind: 'suit', name: 'หมอลำ', cost: 60000 }
+  suit3: { kind: 'suit', name: 'หมอลำ', cost: 60000 },
+  suit4: { kind: 'suit', name: 'ปีใหม่ 2570', cost: 0, event: 'ny27' }
 };
+// ของแจกตามเทศกาล: รับได้เฉพาะช่วง from ถึง to (เวลาไทย) ได้แล้วเก็บไว้ตลอด จดไว้ใน event ของเซฟ เพราะเกมรุ่นเก่าตัด home.own ที่ไม่รู้จัก แต่พก event ให้
+export const EVENTS = { ny27: { item: 'suit4', from: Date.UTC(2026, 11, 30, 17), to: Date.UTC(2027, 0, 7, 17), until: '7 ม.ค.' } };
 export const HOME_KEYS = Object.keys(HOME);
 export const YARD = HOME_KEYS.filter((k) => HOME[k].kind === 'yard'); // เรียงจากหลังไปหน้า: รั้วอยู่หลังบ้าน ที่เหลืออยู่หน้าบ้าน
 export const ROOFS = 3;
-export const SUITS = 3;
+export const SUITS = 4;
 export const emptyHome = () => ({ up: 0, own: {}, roof: 0, suit: 0, free: '' }); // own: 1 = มีแล้ว ของแต่งลานเป็น 0 ได้ = มีแต่เก็บไว้ก่อน, free = วันที่ใช้สุ่มฟรีครั้งที่ 2
 export const SOILS = [
   { name: 'ดินธรรมดา', does: 'แปลงเริ่มต้น', cost: 0 },
@@ -200,6 +203,6 @@ export const CARE_KEYS = Object.keys(CARE);
 export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.17.0', title: 'ฟาร์มมีชีวิต', list: [
-  ['item-tdress', 'ตัวละครกะพริบตา ขยับได้'], ['item-helper', 'ลุงมีเดินทำงานให้เห็น'], ['pet-hen', 'สัตว์กระโดดเรียกเมื่อเก็บได้'], ['item-tset', 'ปิดได้ในหน้าตั้งค่า']
+export const NEWS = { v: '0.17.1', title: 'แจกชุดปีใหม่ฟรี', list: [
+  ['item-tny', 'รับชุดปีใหม่ 31 ธ.ค. - 7 ม.ค.'], ['item-tdress', 'เปิดเกมช่วงนั้นแล้วกดรับได้เลย']
 ] };
