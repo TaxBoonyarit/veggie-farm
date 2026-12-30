@@ -148,15 +148,15 @@ put('care-pellet', '-2 0 104 104', RC.feed()); put('care-med', '-2 0 104 104', R
 put('face-vet', '20 8 120 124', RC.vet()); put('face-keeper', '20 8 120 124', RC.keeper()); put('pen-grave', '10 24 100 90', RC.grave())
 put('scene-barn', '0 24 360 126', AN.barn()); put('item-tpen', '-2 0 104 96', AN.pen())
 # บ้านขั้น 5-6 สีหลังคา ลานบ้าน และชุดแฟชั่น
-import manor as MN
+import manor as MN, season as SSN
 HS = '<ellipse cx="100" cy="132" rx="94" ry="7" fill="#17402B" opacity="0.22"/>'
 for k in (5, 6): put(f'house-{k}', '0 -4 200 144', HS + f'<g transform="translate(1 4) scale(.99 .97)">{MN.HOUSE[k]()}</g>')
 for k in MN.TILE:
     for i in range(3): put(f'house-{k}-r{i + 1}', '0 -4 200 144', HS + (f'<g transform="translate(1 4) scale(.99 .97)">{MN.roofed(k, i)}</g>' if k > 4 else MN.roofed(k, i)))
+for k, (vb, f) in SSN.ART.items(): put(k, vb, f())
 for k in MN.YARD: put(f'yard-{k}', MN.LOT, MN.YARD[k]()); put(f'deco-{k}', '-4 -4 108 108', MN.ICON[k]())
 for i, (h, s) in enumerate(MN.SUIT, 1): put(f'f-suit{i}', FB, s()); put(f'f-suithat{i}', '0 -14 160 234', h())
 # ชิ้นที่ขยับในเกม: เปลือกตา เมฆลอย ผีเสื้อ
 SK, LID = F.SK, '#2A140D'
 put('f-blink', FB, ''.join(P(ell(x, 73.500, 8.800, 9.600), SK) + P(brush([(x - 7, 73), (x - 3, 76.500), (x + 3, 76.500), (x + 7, 73)], 2.800, .6, .6), LID) for x in (66, 94)))
-put('item-tny', '8 -20 144 90', MN.h_goat())
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')

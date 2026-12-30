@@ -5,6 +5,27 @@ const no = (why, more) => ({ ok: false, why, ...more });
 const yes = (more) => ({ ok: true, ...more });
 const pick = (list, rnd) => list[Math.floor(rnd() * list.length)];
 export const dayKey = (now) => { const d = new Date(now + 7 * 36e5); return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate(); }; // วันตามเวลาไทยเสมอ เปลี่ยนเขตเวลาในเครื่องแล้วไม่ได้ของรายวันซ้ำ
+// ---------- ฤดูกาลและช่วงเวลาของวัน ----------
+const WEEK = 7 * 864e5;
+export const seasonWeek = (at) => Math.max(0, Math.floor((at - D.SEASON.from) / WEEK));
+export const seasonEnd = (at) => D.SEASON.from + (seasonWeek(at) + 1) * WEEK;
+export const seasonAt = (at) => D.SEASONS[seasonWeek(at) % D.SEASONS.length];
+export const inSeason = (at, k) => seasonAt(at).crops.includes(k);
+export const timeOf = (at) => { const h = new Date(at + 7 * 36e5).getUTCHours(); return (D.TIMES.findLast(([from]) => h >= from) || D.TIMES.at(-1))[1]; };
+const rainy = (s) => s.tut >= 5 && seasonAt(s.at).k === 'rain'; // ช่วงสอนเล่นยังต้องสอนรดน้ำ
+export function seasonOf(s) { // เป้าประจำฤดู have = เก็บไปแล้วในสัปดาห์นี้, done = มีของชิ้นนี้แล้ว
+  const q = seasonAt(s.at), w = seasonWeek(s.at);
+  return { ...q, week: w, n: q.goal, have: s.season.w === w ? Math.min(q.goal, s.season.n) : 0, left: (seasonEnd(s.at) - s.at) / 1000, done: hasHome(s, q.item) };
+}
+export const seasonDue = (s) => D.SEASONS.map((q) => q.item).find((k) => s.season.due[k]) || ''; // ครบเป้าแล้วยังไม่ได้กดรับ เก็บไว้ให้ ข้ามสัปดาห์แล้วยังรับได้
+export function seasonTake(s) {
+  const k = seasonDue(s);
+  if (!k) return no('quest');
+  delete s.season.due[k];
+  s.season.got[k] = 1; s.home.own[k] = 1;
+  return yes({ item: k });
+}
+
 const emptyPlot = (lv = 1) => ({ lv, k: null, done: 0, wet: lv === 4, fed: false, x2: false, bug: null }); // bug = { k, from } แมลงที่เพื่อนปล่อยมา
 
 export function newState(now, rnd = Math.random) {
@@ -12,7 +33,7 @@ export function newState(now, rnd = Math.random) {
     v: 1, at: now, born: now, run: 0, coins: D.START.coins, level: 1, xp: 0, tut: 0,
     plots: Array.from({ length: D.START.plots }, () => emptyPlot()),
     seeds: { ...D.START.seeds }, basket: {}, grown: {}, today: {}, helper: null, items: { can: 1, fert: 1 }, bought: {}, house: 1,
-    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), home: D.emptyHome(), event: {}, quest: { n: 0, on: true, from: 0, took: '' }, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
+    bugs: [], met: false, pals: {}, boss: '', swapDay: '', guard: null, police: 0, loot: 0, barn: {}, goods: {}, made: {}, ranch: D.emptyRanch(), home: D.emptyHome(), event: {}, season: { w: 0, n: 0, got: {}, due: {} }, quest: { n: 0, on: true, from: 0, took: '' }, orders: [], orderId: 0, day: '', sent: 0, gift: false, rainUntil: 0,
     own: { hat0: 0, shirt0: 0 }, on: { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 },
     pity: { egg: { a: 0, ss: 0 }, box: { a: 0, ss: 0 } }, freeDay: '', seed: 0, pulls: { egg: 0, box: 0 },
     total: { harvest: 0, orders: 0, draws: 0, earned: 0 }, set: { sound: true, buzz: true, music: true }
@@ -41,10 +62,10 @@ export function power(s) {
 }
 
 // ---------- เวลาและการเติบโต ----------
-export const isWet = (s, p) => p.wet || p.lv === 4;
+export const isWet = (s, p) => p.wet || p.lv === 4 || rainy(s);
 export function speedOf(s, p) {
   const learn = s.tut < 3 && isWet(s, p) ? 4 : 1; // รอบสอนเล่นโตเร็วเป็นพิเศษ แต่ต้องรดน้ำก่อน จะได้เห็นว่ารดแล้วต่างกัน
-  return (isWet(s, p) ? 1 : 0.5) * (1 + power(s).grow / 100) * (p.lv >= 2 ? 1.15 : 1) * (p.bug ? D.PRANK.slow : 1) * learn;
+  return (isWet(s, p) ? 1 : 0.5) * (1 + power(s).grow / 100) * (p.lv >= 2 ? 1.15 : 1) * (p.bug ? D.PRANK.slow : 1) * (p.k && inSeason(s.at, p.k) ? 1 + D.SEASON.grow / 100 : 1) * learn;
 }
 export const isRipe = (p) => !!p.k && p.done >= D.CROPS[p.k].time;
 export const leftOf = (s, p) => (p.k ? Math.max(0, (D.CROPS[p.k].time - p.done) / speedOf(s, p)) : 0);
@@ -58,8 +79,13 @@ function grow(s, dt, job) {
 export function advance(s, now, rnd = Math.random) {
   const away = Math.max(0, now - s.at) / 1000, before = s.plots.filter(isRipe).length, had = readyOf(s), job = { picked: [], ups: [], wage: 0, bugs: 0, pen: penJob() };
   s.run += away; // เวลาในเกมสะสม ใช้เทียบกับเวลาเซิร์ฟเวอร์ตอนจัดอันดับ
-  if (away && helperBusy(s)) work(s, now, job, rnd);
-  grow(s, Math.max(0, now - s.at) / 1000, job);
+  while (s.at < now) { // ข้ามฤดูระหว่างปิดเกม: เดินทีละฤดู ผักโตตามฤดูที่เป็นอยู่จริง
+    const end = seasonEnd(s.at), wetSeason = seasonAt(s.at).k === 'rain', to = Math.min(now, end);
+    if (helperBusy(s)) work(s, to, job, rnd);
+    grow(s, Math.max(0, to - s.at) / 1000, job);
+    if (to === end && wetSeason) s.plots.forEach((p) => { if (p.k) p.wet = true; }); // หมดฝนแล้ว ผักที่ปลูกไว้ยังชุ่มจนกว่าจะเก็บ
+    s.at = to;
+  }
   s.at = now; // นาฬิกาถูกปรับถอยหลังก็แค่ไม่โตเพิ่ม
   settle(s);
   newDay(s, now, job);
@@ -106,7 +132,7 @@ export function plant(s, i, k) {
     paid = D.CROPS[k].cost;
     s.coins -= paid;
   } else s.seeds[k]--;
-  const wet = p.lv === 4 || s.at < s.rainUntil || p.wet;
+  const wet = isWet(s, p) || s.at < s.rainUntil;
   Object.assign(p, { k, done: 0, wet, fed: false, x2: false });
   return yes({ paid, wet });
 }
@@ -132,6 +158,7 @@ export function harvest(s, i, rnd = Math.random) {
   const star = masterOf(s, k) > was ? masterOf(s, k) : 0;
   if (back) s.seeds[k] = (s.seeds[k] || 0) + 1;
   s.total.harvest += n;
+  if (inSeason(s.at, k)) { const w = seasonWeek(s.at); if (s.season.w !== w) { s.season.w = w; s.season.n = 0; } s.season.n += n; const q = seasonAt(s.at); if (s.season.n >= q.goal && !hasHome(s, q.item)) s.season.due[q.item] = 1; }
   // แปลงยกขอบขายได้เพิ่ม: เก็บเป็นเหรียญโบนัสทันที
   const extra = p.lv >= 3 ? Math.round(c.sell * n * 0.2) : 0;
   s.coins += extra; s.total.earned += extra;
@@ -155,7 +182,7 @@ export function prank(s, k, from, rnd = Math.random) {
   if (!q) return no('none');
   if (q.bugs) { for (let i = 0; i < q.bugs && s.bugs.length < 18; i++) s.bugs.push({ k, from }); landBugs(s, rnd); return yes(); }
   if (k === 'drought') {
-    if (s.at < s.rainUntil) return yes({ safe: true }); // สปริงเกลอร์ที่เปิดอยู่กันภัยแล้งได้
+    if (s.at < s.rainUntil || rainy(s)) return yes({ safe: true }); // สปริงเกลอร์ที่เปิดอยู่และฤดูฝนกันภัยแล้งได้
     s.plots.forEach((p) => { p.wet = p.lv === 4; });
     return yes();
   }
@@ -242,7 +269,7 @@ export function buyHome(s, k) {
   const q = D.HOME_KEYS.includes(k) && D.HOME[k];
   if (!q) return no('none');
   if (hasHome(s, k)) return no('max');
-  if (q.event && !giving(s, q.event)) return no('none');
+  if (q.season !== undefined || (q.event && !giving(s, q.event))) return no('none');
   if (s.coins < q.cost) return no('coins', { need: q.cost });
   s.coins -= q.cost;
   s.home.own[k] = 1;
@@ -483,9 +510,9 @@ function overnight(s, job = { pen: penJob() }) {
   for (const k of D.HERD) {
     const n = (s.barn[k] || []).length, roll = pullRnd(s.seed, 'pen' + k, d), two = [];
     if (!n) continue;
-    const birth = roll() * 100;
+    const birth = roll() * 100, mild = seasonAt(night).k === 'cool'; // ฤดูหนาวสัตว์ไม่ป่วยเอง (อดอาหารยังป่วย)
     for (let i = 0; i < n; i++) {
-      const x = extra(s, k, i), ill = roll() * 100 < R.ill, m = mood(s, k, i);
+      const x = extra(s, k, i), ill = roll() * 100 < R.ill && !mild, m = mood(s, k, i);
       if (m === 'baby' || m === 'sick') continue;
       if (ill && night >= s.ranch.calm && night >= s.ranch.vita) { fallIll(x, k, night < s.ranch.vet || vetOn(s), job); if (x.sick) continue; }
       if (s.barn[k][i].fed || x.hung - since < R.full) two.push(i);
@@ -506,7 +533,8 @@ export function makeOrder(s, rnd = pullRnd(s.seed, 'order', s.orderId), not = ''
   const G = D.ORDER_GROW, big = growOf(s), slow = s.orders.filter((o) => o.need.some((q) => D.CROPS[q.k].time >= 3600)).length, busyLong = slow >= (big > G.two ? 2 : 1);
   let list = unlocked(s).filter((k) => !(busyLong && D.CROPS[k].time >= 3600));
   const weight = (k) => { const t = D.CROPS[k].time; return t <= 600 ? 4 : t <= 1800 ? 3 : (t <= 3600 ? 2 : 1) * (1 + (big - 1) * G.dear); }; // เลเวลสูงขึ้น ลูกค้าหันมาสั่งผักแพง
-  const bag = (ks) => ks.flatMap((k) => Array(Math.max(1, Math.round(weight(k)))).fill(k));
+  const bag = (ks) => ks.flatMap((k) => Array(Math.max(1, Math.round(weight(k) * bagOf(k)))).fill(k));
+  const inn = seasonAt(s.at).crops, bagOf = (k) => (inn.includes(k) ? D.SEASON.want : 1);
   const need = [];
   const add = () => {
     const ks = list.filter((k) => !need.some((q) => q.k === k)), fond = p.likes ? ks.filter((k) => p.likes.includes(k)) : ks;
@@ -537,6 +565,7 @@ export function swapFree(s, id, rnd) {
 }
 export const canSend = (s, o) => o.need.every((q) => (s.basket[q.k] || 0) >= q.n);
 export const payOf = (s, o) => Math.round(o.pay * (1 + power(s).sell / 100));
+export const giftOf = (s) => (seasonAt(s.at).k === 'hot' ? 2 : 1); // ของขวัญส่งครบ 3 ใบ ฤดูร้อนได้ 2 ชิ้น
 export function send(s, id, rnd) {
   const i = s.orders.findIndex((o) => o.id === id);
   if (i < 0) return no('none');
@@ -549,7 +578,7 @@ export function send(s, id, rnd) {
   s.orders.splice(i, 1);
   s.orders.splice(i, 0, makeOrder(s, rnd));
   let gift = null;
-  if (s.sent >= D.DAILY_ORDERS && !s.gift) { s.gift = true; gift = randomItem(rnd); s.items[gift] = (s.items[gift] || 0) + 1; }
+  if (s.sent >= D.DAILY_ORDERS && !s.gift) { s.gift = true; gift = randomItem(rnd); s.items[gift] = (s.items[gift] || 0) + giftOf(s); }
   // ของแถมประจำตัวลูกค้า และหัวใจเมื่อส่งให้คนเดิมครบ
   const extra = D.PEOPLE[o.who].gift, thanks = !extra ? null : extra.item ? { item: extra.item, n: 1 } : { seed: o.need[0].k, n: extra.seed };
   if (thanks) { const box = thanks.item ? s.items : s.seeds, k = thanks.item || thanks.seed; box[k] = (box[k] || 0) + thanks.n; }

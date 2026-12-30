@@ -73,8 +73,10 @@ let s = S.load(time());
 const firstRun = !s;
 if (!s) s = E.newState(time());
 
-const ui = { motion: moving(), seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: lastBox(), phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, today: null, shot: null, sky: 'day', canShare: false };
+const ui = { motion: moving(), seed: '', page: 0, msg: '', screen: '', tab: '', qty: 1, machine: lastBox(), phase: 'idle', got: [], hold: 0, aim: '', swap: false, tip: '', note: '', sure: false, plot: -1, news: new Set(), canBuzz: 'vibrate' in navigator, cloud: C.info(), cloudState: '', board: null, naming: null, visit: null, today: null, shot: null, sky: 'day', always: allDay(), canShare: false };
 function moving() { let on = true; try { on = localStorage.getItem('veggie-farm:motion') !== '0'; } catch { /* จำไม่ได้ เปิดไว้ */ } document.documentElement.classList.toggle('still-all', !on); return on; }
+function allDay() { try { return localStorage.getItem('veggie-farm:day') === '1'; } catch { return false; } } // ปิดเช้า-กลางคืน สว่างตลอด
+const clockSky = () => (ui.always ? 'day' : E.timeOf(time()));
 function lastBox() { try { const m = localStorage.getItem('veggie-farm:box'); return D.MACHINES[m] ? m : ''; } catch { return ''; } } // ตู้ที่สุ่มล่าสุด
 const queue = [];
 let modal = null, quiet = 0, deaf = 0, g = null, tapped = null, combo = 0, comboAt = 0, saveT = 0, sayT = 0;
@@ -107,7 +109,7 @@ function overHtml() {
   if (x === 'suits') return V.suits(s);
   if (x === 'up') return V.upgrade(s);
   if (x === 'barn') return V.barn(s);
-  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s); } // ผักของเขาโตต่อให้เห็นด้วย
+  if (x === 'visit') { if (ui.visit && ui.visit.s) E.advance(ui.visit.s, time()); return V.visit(ui.visit, s, clockSky()); } // ผักของเขาโตต่อให้เห็นด้วย
   const sheet = x === 'bag' ? V.bag(s) : x === 'book' ? V.book(s) : x === 'helper' ? V.helper(s, ui) : x === 'me' ? V.me(s) : x === 'people' ? V.people(s) : x === 'sets' ? V.sets(s) : x === 'rank' ? V.rank(s, ui) : x === 'share' ? V.share(ui, P.SKIES) : x === 'set' ? V.settings(s, ui) : x === 'plot' && s.plots[ui.plot] ? V.plotSheet(s, ui.plot) : '';
   return sheet && '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>' + sheet;
 }
@@ -128,7 +130,10 @@ function fit() {
 }
 function render() {
   const full = !modal && ['shop', 'order', 'dress', 'draw', 'up', 'visit', 'barn'].includes(ui.screen);
-  if (!full) paint(farm, V.strip(s) + V.tickets(s) + V.questBar(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
+  const t = clockSky(), root = document.documentElement.dataset;
+  if (root.time !== t) root.time = t;
+  if (root.season !== E.seasonAt(s.at).k) root.season = E.seasonAt(s.at).k;
+  if (!full) paint(farm, V.strip(s, t) + V.tickets(s) + V.questBar(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
   if (!full) fit();
   farm.inert = !!(modal || ui.screen);
   farm.classList.toggle('hush', !!(modal || ui.screen)); // มีหน้าต่างทับอยู่ พักภาพเคลื่อนไหวข้างหลัง ประหยัดแบต
@@ -287,8 +292,14 @@ function present() {
   queue.push({ html: V.newYear(s), sound: 'win2' });
   if (!g) { news(); render(); }
 }
+// เปลี่ยนฤดู: บอกครั้งเดียวต่อฤดู
+const heard = (w) => { try { if (localStorage.getItem('veggie-farm:season') === String(w)) return true; localStorage.setItem('veggie-farm:season', w); return false; } catch { return true; } };
+function tellSeason() {
+  if (s.tut < V.TUTOR.length || s.level < D.SEASON.lv || rival || modal || ui.screen || g || queue.length || ui.phase === 'shake' || heard(E.seasonWeek(s.at))) return;
+  queue.push({ html: V.season(s), sound: 'win2' }); news(); render();
+}
 async function cloud(hello) {
-  enlist(); present();
+  enlist(); present(); tellSeason();
   if (hello) { met = Date.now(); later = false; }
   if (!C.info() || rival || later || ui.phase === 'shake') return;
   const r = await C.sync(() => { adopt(); return S.toCode(s); }, hello);
@@ -554,6 +565,8 @@ const ACTS = {
   },
   quests() { modal = V.quests(s); A.play('tap'); },
   quest() { const r = E.questTake(s); if (!r.ok) return fail(r); queue.push({ html: V.questWon(s, r), sound: 'win3', party: true }); buzz(20); done(); },
+  season() { modal = V.season(s); A.play('tap'); },
+  seasontake() { modal = null; const r = E.seasonTake(s); if (!r.ok) return fail(r); queue.push({ html: V.seasonWon(s, r.item), sound: 'win3', party: true }); buzz(20); done(); },
   rules() { ui.rules = !ui.rules; A.play('tap'); },
   rename() { const me = ui.board && ui.board.me; ui.naming = me ? V.nameOf(me) : ''; ui.note = ''; A.play('tap'); },
   unname() { ui.naming = null; ui.note = ''; A.play('tap'); },
@@ -655,7 +668,7 @@ const ACTS = {
     const plus = r.thanks ? `${r.thanks.item ? D.ITEMS[r.thanks.item].name : 'เมล็ด' + D.CROPS[r.thanks.seed].name} +${r.thanks.n}` : '';
     if (ui.screen) toast(`ได้ ${r.got.toLocaleString('en-US')} เหรียญ${plus ? ` แถม${plus}` : ` และ ${r.xp} XP`}`);
     else { paid(from, r); if (plus) setTimeout(() => toast(`ลูกค้าแถม${plus}`), 700); }
-    if (r.gift) queue.push({ html: V.giftBox(r.gift), sound: 'win' + D.RANKS.indexOf(D.ITEMS[r.gift].rank) });
+    if (r.gift) queue.push({ html: V.giftBox(r.gift, E.giftOf(s)), sound: 'win' + D.RANKS.indexOf(D.ITEMS[r.gift].rank) });
     if (r.heart) queue.push({ html: V.pal(r.heart), sound: 'win2' });
     levels(r.ups); done();
   },
@@ -683,6 +696,7 @@ const ACTS = {
   house() { const r = E.upgradeHouse(s); if (!r.ok) return fail(r); A.play('level'); toast(`ได้${D.HOUSES[E.houseLv(s) - 1].name}แล้ว`); done(); bump($('.view .hs')); party(); },
   home(k) {
     if (D.HOME[k] && D.HOME[k].event && !E.hasHome(s, k)) return ACTS.buyhome(k); // ของแจก รับได้เลยไม่ต้องถาม
+    if (D.HOME[k] && D.HOME[k].season !== undefined && !E.hasHome(s, k)) { if (s.season.due[k]) return ACTS.seasontake(); modal = E.seasonOf(s).item === k ? V.season(s) : V.seasonLater(k); A.play('tap'); return; }
     // ยังไม่มีถามก่อนซื้อ มีแล้วแตะเพื่อใช้หรือเก็บ
     if (!E.hasHome(s, k)) { modal = V.askHome(s, k); A.play('tap'); return; }
     const r = E.useHome(s, k); if (!r.ok) return fail(r);
@@ -725,6 +739,7 @@ const ACTS = {
     if (p) p.animate([0, -9, 9, -11, 11, -7, 7, 0].map((d) => ({ transform: `rotate(${d}deg)` })), { duration: 640, easing: 'ease-in-out' });
     setTimeout(show, 660);
   },
+  always() { ui.always = !ui.always; try { localStorage.setItem('veggie-farm:day', ui.always ? '1' : '0'); } catch { /* จำไม่ได้ก็ไม่เป็นไร */ } A.play('tap'); },
   motion() { try { localStorage.setItem('veggie-farm:motion', ui.motion ? '0' : '1'); } catch { /* จำไม่ได้ก็ไม่เป็นไร */ } ui.motion = !ui.motion; document.documentElement.classList.toggle('still-all', !ui.motion); A.play('tap'); },
   flip(k) { s.set[k] = !s.set[k]; A.setSound(s.set.sound, s.set.music); A.wake(); A.play('tap'); keep(); },
   async copy() {
@@ -812,7 +827,8 @@ ui.seed = E.unlocked(s).filter((k) => s.seeds[k]).at(-1) || E.unlocked(s).at(-1)
 greet(back);
 try { // ประกาศแพตช์: คนที่เพิ่งเล่นครั้งแรกไม่ต้องเห็น
   const k = 'veggie-farm:news';
-  if (!firstRun && s.tut >= 5 && localStorage.getItem(k) !== D.NEWS.v) { queue.unshift({ html: V.patch(), sound: 'win2' }); if (!modal) news(); }
+  if (!firstRun && s.tut >= 5 && localStorage.getItem(k) !== D.NEWS.v) { queue.unshift({ html: V.patch(), sound: 'win2' }); heard(E.seasonWeek(s.at)); // ประกาศแพตช์เล่าเรื่องฤดูแล้ว ไม่ต้องขึ้นซ้อนกัน
+    if (!modal) news(); }
   localStorage.setItem(k, D.NEWS.v);
 } catch { /* ไม่มีที่เก็บ ไม่ต้องประกาศ */ }
 tellRanch(); if (!modal) news();

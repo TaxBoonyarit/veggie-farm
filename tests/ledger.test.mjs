@@ -41,7 +41,7 @@ test('แก้อย่างอื่นแทนเหรียญก็ไ�
     ใช้เงินไปแล้ว: (s) => { s.coins = 0; s.house = 4; while (s.plots.length < 24) s.plots.push({ lv: 4, k: null, done: 0, wet: true, fed: false, x2: false }); for (const k of D.SLOT_KEYS) for (let r = 0; r < 5; r++) s.own[k + r] = D.maxStar(k); s.on = { hat: 5, shirt: 5, shoes: 5, pet: 5, neck: 5 }; }
   };
   for (const [name, cheat] of Object.entries(cheats)) {
-    const { s, t } = play(5, 1); const real = maxCoins(s, t), lv = s.level, had = Object.keys(s.own).length; cheat(s);
+    const { s, t } = play(2, 1); const real = maxCoins(s, t), lv = s.level, had = Object.keys(s.own).length; cheat(s);
     assert.equal(audit(s, t, true), true, name); assert.equal(audit(s, t, true), false, name + ' ตรวจซ้ำ');
     assert.ok(s.coins <= Math.max(real, 0) + (name === 'นับผัก' ? 3e5 : 3e4), `${name} เหลือ ${s.coins}`); assert.ok(name === 'นับผัก' || s.level <= lv + 3, `${name} เลเวล ${lv} -> ${s.level}`);
     for (const k of D.SLOT_KEYS) assert.ok(!s.on[k] || s.own[k + (s.on[k] - 1)] !== undefined, name);

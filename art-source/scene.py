@@ -56,15 +56,6 @@ def hills(w, y, far, near, h):
     o += P(' '.join(lens3(a, b, a + 14, b - 6, a + 30, b - 8, a + 46, b - 5, 1) for a, b in ((20, y - 14), (118, y - 9), (236, y - 18), (318, y - 13))), '#3F8A68', 'opacity="0.55"')
     return o + sh(near, '#A5D964', G, 1.600, None, None, 1, (0, 0))
 
-def farm():
-    o = '<rect width="390" height="142" fill="#BDE8F7"></rect>'
-    o += sun(246, 60, 11.500) + cloud(101, 68, .44) + cloud(289, 75, .36)
-    o += hills(390, 122, 'M-60 132C-34 128 -18 120 -4 112C40 80 92 84 140 104C196 78 270 74 394 104C412 109 432 118 450 128V176H-60Z', 'M-4 124C70 104 170 118 236 114C300 108 350 112 394 120V146H-4Z', 142)
-    for i in range(4):
-        o += P(lens3(150 + i * 8, 121 + i * 4, 210, 117 + i * 5, 268, 117 + i * 5, 316 + i * 6, 121 + i * 4, .900), G, 'opacity="0.35"')
-    o += palm(28, 129, .98) + bush(8, 130, .72) + banana(62, 130, .74) + tuft(35, 133, .70) + tuft(56, 133, .62) + tuft(68.500, 133, .66)
-    return o + tuft(98, 131, .72) + tuft(268, 130, .72) + bush(386, 130, .7)
-
 def hero():
     o = '<rect width="390" height="216" fill="#BDE8F7"></rect>'
     o += sun(80, 74, 17) + cloud(322, 76, .80) + cloud(146, 56, .42) + cloud(262, 54, .38)
@@ -129,4 +120,4 @@ def _flower(x, y, c):
     from ink import flower
     return flower(x, y, 4.400, c, '#FFB03C' if c != '#FFE07A' else '#E8741A', '#5B4636', 5, 10, 1, None)
 
-SCENE = dict(field=(field, '0 0 390 560'), farm=(farm, '0 0 390 142'), hero=(hero, '0 0 390 216'), room=(room, '0 0 390 236'), awning=(awning, '0 0 390 62'))
+SCENE = dict( hero=(hero, '0 0 390 216'), room=(room, '0 0 390 236'), awning=(awning, '0 0 390 62'))

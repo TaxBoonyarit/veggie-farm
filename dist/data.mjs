@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.17.1';
+export const VERSION = '0.18.0';
 
 const MIN = 60, HOUR = 3600;
 
@@ -85,10 +85,22 @@ export const HOME = {
   suit1: { kind: 'suit', name: 'เชฟ', cost: 15000 },
   suit2: { kind: 'suit', name: 'คาวบอยบ้านทุ่ง', cost: 30000 },
   suit3: { kind: 'suit', name: 'หมอลำ', cost: 60000 },
+  fire: { kind: 'yard', name: 'กองไฟ', cost: 0, season: 0 },
+  kite: { kind: 'yard', name: 'ว่าวจุฬา', cost: 0, season: 1 },
+  frog: { kind: 'yard', name: 'กบถือใบบัว', cost: 0, season: 2 },
   suit4: { kind: 'suit', name: 'ปีใหม่ 2570', cost: 0, event: 'ny27' }
 };
 // ของแจกตามเทศกาล: รับได้เฉพาะช่วง from ถึง to (เวลาไทย) ได้แล้วเก็บไว้ตลอด จดไว้ใน event ของเซฟ เพราะเกมรุ่นเก่าตัด home.own ที่ไม่รู้จัก แต่พก event ให้
 export const EVENTS = { ny27: { item: 'suit4', from: Date.UTC(2026, 11, 30, 17), to: Date.UTC(2027, 0, 7, 17), until: '7 ม.ค.' } };
+// ฤดูกาล: หมุนทุกวันจันทร์พร้อมรอบอันดับ นับจาก from (จันทร์ 4 ม.ค. 2570 เวลาไทย) ก่อนหน้านั้นเป็นฤดูแรก
+// ผักประจำฤดูโตไวขึ้น grow % และลูกค้าสั่งถี่ขึ้น want เท่า ราคาเท่าเดิม เก็บครบ goal ในสัปดาห์นั้นได้ item ฟรี (จดไว้ใน season.got ของเซฟด้วย เหตุผลเดียวกับ event)
+export const SEASON = { from: Date.UTC(2027, 0, 3, 17), grow: 15, want: 2, lv: 3 };
+export const SEASONS = [
+  { k: 'cool', name: 'ฤดูหนาว', crops: ['kad', 'tomato', 'pumpkin'], item: 'fire', goal: 200, does: 'สัตว์ไม่ป่วยเอง' },
+  { k: 'hot', name: 'ฤดูร้อน', crops: ['chili', 'corn', 'melon'], item: 'kite', goal: 200, does: 'ส่งครบ 3 ใบ ได้ไอเทม 2 ชิ้น' },
+  { k: 'rain', name: 'ฤดูฝน', crops: ['bung', 'eggplant'], item: 'frog', goal: 100, does: 'ไม่ต้องรดน้ำ' }
+];
+export const TIMES = [[5, 'morn'], [9, 'day'], [17, 'dusk'], [19, 'night']]; // เริ่มกี่โมง (เวลาไทย) เปลี่ยนแค่ภาพ
 export const HOME_KEYS = Object.keys(HOME);
 export const YARD = HOME_KEYS.filter((k) => HOME[k].kind === 'yard'); // เรียงจากหลังไปหน้า: รั้วอยู่หลังบ้าน ที่เหลืออยู่หน้าบ้าน
 export const ROOFS = 3;
@@ -203,6 +215,6 @@ export const CARE_KEYS = Object.keys(CARE);
 export const emptyRanch = () => ({ size: {}, bag: {}, vita: 0, vet: 0, calm: 0, sold: 0, keep: null }); // แล้วมีรายการต่อชนิด เรียงตรงกับ barn
 
 // ประกาศแพตช์ในเกม โชว์ครั้งเดียวต่อเครื่องเมื่อ v เปลี่ยน และเปิดดูซ้ำได้จากหน้าตั้งค่า
-export const NEWS = { v: '0.17.1', title: 'แจกชุดปีใหม่ฟรี', list: [
-  ['item-tny', 'รับชุดปีใหม่ 31 ธ.ค. - 7 ม.ค.'], ['item-tdress', 'เปิดเกมช่วงนั้นแล้วกดรับได้เลย']
+export const NEWS = { v: '0.18.0', title: 'ฤดูกาลมาแล้ว', list: [
+  ['sky-night', 'มีเช้า เย็น กลางคืน<br>ตามเวลาจริง'], ['deco-kite', 'ฤดูเปลี่ยนทุกวันจันทร์ ผักประจำฤดูโตไวขึ้น'], ['deco-fire', 'เก็บผักประจำฤดูครบ ได้ของแต่งบ้านฟรี']
 ] };

@@ -49,7 +49,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const k in s.total) s.total[k] = 77;
   s.bugs = [{ k: 'locust', from: 'สวน ข' }];
   s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
-  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.barn = { hen: [{ fed: true, done: 600 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 90 }] }; s.goods = { hen: 2 }; s.event = { ny27: 1 }; s.home = { up: 2, own: { fence: 1, pond: 0, roof3: 1, suit2: 1, suit4: 1 }, roof: 3, suit: 2, free: '2026-12-29' }; s.made = { hen: 5, sheep: 1 }; s.ranch = { size: { hen: 1 }, bag: { pellet: 3, med: 1 }, vita: T0 + 9e6, vet: T0 + 5e6, calm: T0 + 7e6, sold: 250, keep: { until: T0 + 4e6, got: { hen: 2 }, paid: 30, owe: 4 }, hen: [{ hung: 0, sick: false, left: 0, baby: 0, born: false }, { hung: 86400, sick: true, left: 500, baby: 0, born: true }], sheep: [{ hung: 0, sick: false, left: 0, baby: 900, born: true }] }; s.quest = { n: 3, on: false, from: 0, took: '2026-12-24' }; s.pals = { a: 6, j: 2 }; s.boss = '2026-12-24'; s.swapDay = '2026-12-24'; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
+  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.barn = { hen: [{ fed: true, done: 600 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 90 }] }; s.goods = { hen: 2 }; s.event = { ny27: 1 }; s.season = { w: 4, n: 120, got: { kite: 1 }, due: { frog: 1 } }; s.home = { up: 2, own: { fence: 1, pond: 0, roof3: 1, suit2: 1, suit4: 1, kite: 1 }, roof: 3, suit: 2, free: '2026-12-29' }; s.made = { hen: 5, sheep: 1 }; s.ranch = { size: { hen: 1 }, bag: { pellet: 3, med: 1 }, vita: T0 + 9e6, vet: T0 + 5e6, calm: T0 + 7e6, sold: 250, keep: { until: T0 + 4e6, got: { hen: 2 }, paid: 30, owe: 4 }, hen: [{ hung: 0, sick: false, left: 0, baby: 0, born: false }, { hung: 86400, sick: true, left: 500, baby: 0, born: true }], sheep: [{ hung: 0, sick: false, left: 0, baby: 900, born: true }] }; s.quest = { n: 3, on: false, from: 0, took: '2026-12-24' }; s.pals = { a: 6, j: 2 }; s.boss = '2026-12-24'; s.swapDay = '2026-12-24'; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
   return s;
 }
 test('ทุกฟิลด์ในเซฟอยู่ครบหลังบันทึก โหลด และย้ายเครื่อง', () => {
@@ -238,7 +238,7 @@ test('คอก 0.15: เซฟเก่าได้เวลาเตรีย�
 });
 
 test('บ้านเพี้ยน: ใช้สีหรือชุดที่ไม่มี ข้ามขั้นบ้าน หรือของแปลก ถูกปัดทิ้ง', () => {
-  const a = plain(rich()); a.event = {}; a.home = { up: 99, own: { constructor: 1, fence: 1, roof9: 1 }, roof: 2, suit: 7, free: 'x' };
+  const a = plain(rich()); a.event = {}; a.season = {}; a.home = { up: 99, own: { constructor: 1, fence: 1, roof9: 1 }, roof: 2, suit: 7, free: 'x' };
   assert.deepEqual(revive(a, T0).home, { up: 2, own: { fence: 1 }, roof: 0, suit: 0, free: '' });
   a.house = 2; a.plots.length = 10; assert.equal(revive(a, T0).home.up, 0);
   for (const bad of [null, 5, 'x', [], { own: null }, { own: 5 }]) { a.home = bad; assert.equal(revive(a, T0).home.suit, 0); }

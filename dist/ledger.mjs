@@ -5,7 +5,7 @@ import * as D from './data.mjs';
 import { powerOf, statOf, peek, penOf, houseLv } from './engine.mjs';
 
 const BORN_DAY = D.HERD.reduce((a, k) => a + D.ANIMALS[k].cost * D.RANCH.saleBorn, 0); // ชนิดละไม่เกินวันละตัว
-const RUSH = 5; // ชุดและดิน 1.6 x ปุ๋ย 2 x โชคดีเฉลี่ย 1.4 รวมไม่เกิน 5 เท่าของเวลาจริง
+const RUSH = 5.75; // ชุดและดิน 1.6 x ฤดู 1.15 x ปุ๋ย 2 x โชคดีเฉลี่ย 1.4 รวมไม่เกิน 5.75 เท่าของเวลาจริง ต้องตรงกับ farm.suspect และ farm.sane
 const sum = (list, f) => list.reduce((a, k) => a + f(k), 0);
 const gear = (s) => D.SLOT_KEYS.flatMap((slot) => D.SLOTS[slot].names.map((_, r) => ({ slot, r, id: slot + r }))).filter((g) => s.own[g.id] !== undefined);
 const pulls = (s) => gear(s).reduce((a, g) => a + s.own[g.id] + (g.id === 'hat0' || g.id === 'shirt0' ? 0 : 1), 0); // จำนวนครั้งที่ต้องสุ่มถึงจะมีของเท่านี้ หมวกฟางกับเสื้อม่อฮ่อมได้มาฟรี

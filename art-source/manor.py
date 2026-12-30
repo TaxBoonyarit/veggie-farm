@@ -1,6 +1,6 @@
 """บ้านขั้น 5-6 สีหลังคา ของแต่งบ้าน และชุดแฟชั่น 3 ชุด"""
 from ink import *
-import house as H, farmer as F
+import house as H, farmer as F, season as SSN
 from house import G,AU,BR,RD,BL,SL,post,planks,windowx,steps,tuft,pot,jar,tiles,gable
 t80=lambda d:(cl(d),mir(d,80))
 W='#FFFFFF'
@@ -151,7 +151,7 @@ def s_goat():
 
 SUIT = [(h_chef, s_chef), (h_cow, s_cow), (h_mor, s_mor), (h_goat, s_goat)]
 HOUSE = {**H.HOUSE, 5: h5, 6: h6}
-ICON = dict(fence=fence, bed=bed, scare=scare, lamp=lantern, pond=pond)
+ICON = dict(fence=fence, bed=bed, scare=scare, lamp=lantern, pond=pond, **SSN.YARD)
 # สีหลังคา: (สว่าง, เงา) แทนสีกระเบื้องของบ้านแต่ละขั้น กระท่อมมุงจากไม่มีกระเบื้อง
 ROOF = [('#5CC3F0', '#2F9AD6'), ('#FF9FC0', '#E0708C'), ('#FFD84D', '#E59A12')]
 TILE = {2: ('#E0523E', '#B4352A'), 3: ('#46A591 #5CB7A4', '#2C7C6C #3A8F7E'), 4: ('#D98650 #F07A3C', '#B5622F #C9501F'), 5: ('#4FB08C', '#2F8266'), 6: ('#3F7FC4', '#285A94')}
@@ -173,4 +173,7 @@ YARD = {
     'bed': lambda: at(bed(), 16, 97, .54) + at(bed(), 130, 97, .54),
     'scare': lambda: at(scare(), -38, 92, .54),
     'lamp': lambda: pole(-26) + pole(226),
-    'pond': lambda: at(pond(), 182, 105, .56)}
+    'pond': lambda: at(pond(), 182, 105, .56),
+    'fire': lambda: at(SSN.fire(), 74, 102, .5),
+    'kite': lambda: at(SSN.kite(), 192, -4, .5),
+    'frog': lambda: at(SSN.frog(), -44, 106, .46)}

@@ -551,8 +551,8 @@ test('มีลูกเองวันละไม่เกินตัว ต�
 });
 
 test('หมอและวิตามินคุ้มครองคืนที่จ้างไว้ แม้เปิดเกมหลังหมดเวลา และดูฟาร์มคนอื่นไม่แต่งเรื่องเพิ่ม', () => {
-  const night = Date.UTC(2026, 11, 24, 17); let a = 0, b = 0, c = 0;
-  for (let q = 1; q <= 400; q++) for (const w of ['vet', 'vita', '']) { const s = ranch({}, q); s.ranch.size.hen = 1; for (let i = 0; i < 4; i++) E.adopt(s, 'hen'); E.feedAll(s); if (w) s.ranch[w] = night + 36e5; const r = E.advance(s, night + 5 * 36e5); if (w === 'vet') a += E.sickOf(s); else if (w) b += E.sickOf(s); else c += E.sickOf(s); assert.ok(r); }
+  const night = D.SEASON.from + 9 * DAY; let a = 0, b = 0, c = 0;
+  for (let q = 1; q <= 400; q++) for (const w of ['vet', 'vita', '']) { const s = ranch({}, q); s.at = night - 12 * H; s.day = E.dayKey(s.at); s.ranch.size.hen = 1; for (let i = 0; i < 4; i++) E.adopt(s, 'hen'); E.feedAll(s); if (w) s.ranch[w] = night + 36e5; const r = E.advance(s, night + 5 * 36e5); if (w === 'vet') a += E.sickOf(s); else if (w) b += E.sickOf(s); else c += E.sickOf(s); assert.ok(r); }
   assert.deepEqual([a, b], [0, 0]); assert.ok(c > 0);
   for (let q = 1; q <= 100; q++) { const s = ranch({}, q); s.still = true; s.ranch.size.hen = 3; E.adopt(s, 'hen'); E.adopt(s, 'hen'); E.feedAll(s); E.advance(s, T0 + 3 * DAY); assert.equal(s.barn.hen.length, 2); assert.equal(E.sickOf(s), 0); }
 });
@@ -591,8 +591,8 @@ test('ของแต่งบ้านและชุดแฟชั่น: ซ
   const s = fresh(); s.coins = 10; const p = E.power(s);
   assert.equal(E.buyHome(s, 'fence').why, 'coins'); assert.equal(E.buyHome(s, 'constructor').why, 'none'); assert.equal(E.useHome(s, 'pond').why, 'none');
   s.coins = 1e6;
-  for (const k of D.HOME_KEYS.filter((k) => !D.HOME[k].event)) { const was = s.coins; assert.ok(E.buyHome(s, k).ok, k); assert.equal(was - s.coins, D.HOME[k].cost); assert.equal(E.buyHome(s, k).why, 'max'); assert.equal(was - s.coins, D.HOME[k].cost); }
-  assert.deepEqual(E.power(s), p); assert.equal(s.home.suit, 3); assert.equal(E.lookOf(s).suit, 3); assert.deepEqual(E.yardOf(s), D.YARD);
+  for (const k of D.HOME_KEYS.filter((k) => !D.HOME[k].event && D.HOME[k].season === undefined)) { const was = s.coins; assert.ok(E.buyHome(s, k).ok, k); assert.equal(was - s.coins, D.HOME[k].cost); assert.equal(E.buyHome(s, k).why, 'max'); assert.equal(was - s.coins, D.HOME[k].cost); }
+  assert.deepEqual(E.power(s), p); assert.equal(s.home.suit, 3); assert.equal(E.lookOf(s).suit, 3); assert.deepEqual(E.yardOf(s), D.YARD.filter((k) => D.HOME[k].cost));
   assert.equal(E.roofOf(s), 0, 'กระท่อมทาสีไม่ได้'); s.house = 2; assert.equal(E.roofOf(s), 3);
   assert.equal(E.useHome(s, 'pond').on, false); assert.ok(!E.yardOf(s).includes('pond')); assert.equal(E.useHome(s, 'roof1').on, true); assert.equal(s.home.roof, 1); assert.equal(E.useHome(s, 'roof1').on, false);
   E.wearBest(s); assert.equal(s.home.suit, 3, 'ใส่ชุดดีสุดไม่ถอดชุดแฟชั่น'); E.wear(s, 'hat', 0); assert.equal(s.home.suit, 0);
@@ -614,4 +614,41 @@ test('ชุดปีใหม่: รับได้เฉพาะช่วง
   s.at = from; assert.ok(E.giving(s, 'ny27')); assert.ok(E.buyHome(s, 'suit4').ok); assert.equal(s.coins, was); assert.equal(E.lookOf(s).suit, 4);
   assert.equal(E.buyHome(s, 'suit4').why, 'max'); assert.equal(E.giving(s, 'ny27'), false);
   s.at = to + 1e9; assert.equal(E.useHome(s, 'suit4').on, false); assert.equal(E.useHome(s, 'suit4').on, true);
+});
+
+// ---------- ฤดูกาล ----------
+const WEEKS = (n) => D.SEASON.from + n * 7 * DAY;
+test('ฤดูหมุนทุกวันจันทร์เวลาไทย ก่อนเริ่มนับเป็นฤดูหนาว ผักทุกชนิดอยู่ในฤดูเดียว', () => {
+  assert.equal(new Date(D.SEASON.from + 7 * H).getUTCDay(), 1);
+  assert.deepEqual([-3, 0, 1, 2, 3].map((n) => E.seasonAt(WEEKS(n)).k), ['cool', 'cool', 'hot', 'rain', 'cool']);
+  assert.equal(E.seasonAt(WEEKS(1) - 1).k, 'cool');
+  assert.deepEqual(D.SEASONS.flatMap((q) => q.crops).sort(), [...D.CROP_KEYS].sort());
+  assert.deepEqual([4, 5, 8, 9, 16, 17, 18, 19, 23].map((h) => E.timeOf(Date.UTC(2027, 0, 5, h) - 7 * H)), ['night', 'morn', 'morn', 'day', 'day', 'dusk', 'dusk', 'night', 'night']);
+});
+test('ผักประจำฤดูโตไวขึ้น ปิดเกมข้ามฤดูได้เท่ากับเปิดค้างไว้', () => {
+  const at = WEEKS(1) - H, mk = () => { const s = fresh(); s.at = at; s.day = E.dayKey(at); s.tut = 99; s.level = 20; s.seeds.pumpkin = s.seeds.melon = 9; return s; };
+  const a = mk(), b = mk(); for (const s of [a, b]) { s.on = { hat: 0, shirt: 0, shoes: 0, pet: 0, neck: 0 }; E.plant(s, 0, 'pumpkin'); E.plant(s, 1, 'melon'); E.water(s, 0); E.water(s, 1); }
+  assert.ok(Math.abs(E.speedOf(a, a.plots[0]) - 1.15) < 1e-9); assert.equal(E.speedOf(a, a.plots[1]), 1);
+  E.advance(a, at + 3 * H); for (let i = 1; i <= 36; i++) E.advance(b, at + i * 5 * 6e4);
+  a.plots.slice(0, 2).forEach((p, i) => assert.ok(Math.abs(p.done - b.plots[i].done) < 1e-3)); assert.ok(Math.abs(a.plots[1].done - (3600 + 7200 * 1.15)) < 1e-3);
+});
+test('ฤดูฝนไม่ต้องรดน้ำ กันภัยแล้ง พ้นฝนแล้วผักเดิมยังชุ่ม ช่วงสอนเล่นยังต้องรด', () => {
+  const s = fresh(); s.at = WEEKS(2); s.day = E.dayKey(s.at); s.tut = 0; assert.equal(E.isWet(s, s.plots[0]), false);
+  s.tut = 99; s.level = 20; s.seeds.melon = 2; assert.equal(E.isWet(s, s.plots[0]), true); assert.ok(E.prank(s, 'drought', 'ก').safe);
+  s.at = WEEKS(3) - H; s.day = E.dayKey(s.at); E.plant(s, 0, 'melon'); s.plots[0].wet = false; E.advance(s, WEEKS(3) + H); assert.equal(s.plots[0].wet, true); assert.equal(E.isWet(s, s.plots[1]), false);
+});
+test('เป้าประจำฤดู: นับเฉพาะผักของฤดูในสัปดาห์นั้น รับได้ครั้งเดียว ซื้อไม่ได้', () => {
+  const s = fresh(); s.at = WEEKS(0); s.day = E.dayKey(s.at); s.tut = 99; s.level = 20;
+  const pick = (k) => { Object.assign(s.plots[0], { k, done: D.CROPS[k].time, x2: false }); return E.harvest(s, 0, () => 0.99).n; };
+  pick('bung'); assert.equal(E.seasonOf(s).have, 0); pick('kad'); assert.equal(E.seasonOf(s).have, 1);
+  assert.equal(E.seasonTake(s).why, 'quest'); assert.equal(E.buyHome(s, 'fire').why, 'none');
+  for (let i = 1; i < D.SEASONS[0].goal; i++) pick('kad'); const p = E.power(s), c = s.coins;
+  s.at = WEEKS(1); assert.equal(E.seasonDue(s), 'fire', 'ข้ามสัปดาห์แล้วยังรับได้'); assert.ok(E.seasonTake(s).ok); assert.equal(E.seasonTake(s).ok, false); assert.ok(E.yardOf(s).includes('fire')); assert.deepEqual(E.power(s), p); assert.equal(s.coins, c);
+  s.at = WEEKS(1); assert.deepEqual([E.seasonOf(s).have, E.seasonOf(s).done], [0, false]); pick('chili'); assert.equal(E.seasonOf(s).have, 1);
+});
+test('ฤดูหนาวสัตว์ไม่ป่วยเอง ฤดูร้อนของขวัญส่งครบได้ 2 ชิ้น', () => {
+  const ill = (w) => { let n = 0; for (let q = 1; q <= 60; q++) { const s = ranch({}, q); s.at = WEEKS(w) + H; s.day = E.dayKey(s.at); for (let i = 0; i < 3; i++) E.adopt(s, 'hen'); s.basket.bung = 1e4; for (let d = 1; d <= 5; d++) { E.feedAll(s); const r = E.advance(s, WEEKS(w) + H + d * DAY); n += r.pen.ill.length; E.takeAll(s); } } return n; };
+  assert.equal(ill(3), 0); assert.ok(ill(4) > 0);
+  const s = fresh(); s.tut = 99; const sum = () => Object.values(s.items).reduce((a, b) => a + b, 0);
+  for (const [w, n] of [[3, 1], [4, 2]]) { s.at = WEEKS(w); s.sent = 2; s.gift = false; s.orders[0] = { id: 900 + w, who: 'a', say: 0, need: [{ k: 'bung', n: 1 }], pay: 10, xp: 0 }; s.basket.bung = 1; const was = sum(); assert.ok(E.send(s, 900 + w).gift); assert.equal(sum() - was, n); }
 });

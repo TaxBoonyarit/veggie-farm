@@ -26,7 +26,7 @@ h1{font-size:calc(var(--u)*23*var(--k));line-height:1.3;font-weight:700}
 h2{font-size:var(--t18);line-height:1.35;font-weight:700}
 textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:text;-webkit-user-select:text}
 #app{position:relative;width:min(100vw,460px);height:100dvh;max-height:960px;margin:0 auto;overflow:hidden;background:#a5d964;isolation:isolate}
-@media (min-width:500px){html,body{background:#a5d964 url(art/scene-field.svg) center top/460px auto}#app{margin-top:max(0px,calc((100dvh - 960px)/2));box-shadow:0 0 0 3px var(--ink),0 10px 50px rgba(12,42,27,.35)}}
+@media (min-width:500px){html,body{background:#a5d964}#app{margin-top:max(0px,calc((100dvh - 960px)/2));box-shadow:0 0 0 3px var(--ink),0 10px 50px rgba(12,42,27,.35)}}
 @media (min-width:500px) and (min-height:760px){#app{height:min(100dvh - 40px,960px);margin-top:calc((100dvh - min(100dvh - 40px,960px))/2);border-radius:26px}}
 #farm{position:absolute;inset:0;display:flex;flex-direction:column}
 #over{position:absolute;inset:0;z-index:5;visibility:hidden}
@@ -124,7 +124,7 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .chip.busy{background:#d9f3c0}.chip.wet{background:#d8f0ff}
 .hand{position:absolute;right:calc(var(--u)*60);bottom:calc(var(--u)*9);height:min(calc(100% - var(--st) - var(--u)*54),calc(var(--u)*62))}
 .field{position:relative;flex:1;min-height:0;overflow:hidden}
-.ground{position:absolute;inset:0;background:#a5d964 url(art/scene-field.svg) center top/100% auto}
+.ground{position:absolute;inset:0;background:#a5d964}
 /* ขนาดแปลง (--pw) และจำนวนคอลัมน์ (--cols) คำนวณใน game.mjs ให้ใหญ่ที่สุดเท่าที่จอนั้นวางได้ */
 .grid{position:absolute;inset:calc(var(--u)*13) 0 33px;display:grid;grid-template-columns:repeat(var(--cols,3),var(--pw,96px));grid-auto-rows:calc(var(--pw,96px)*.875);gap:calc(var(--u)*8);justify-content:center;align-content:center;touch-action:none}
 .plot{position:relative;border-radius:16px;touch-action:none}
@@ -537,3 +537,21 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .hush *{animation-play-state:paused!important}.still-all *,.still-all *::before,.still-all *::after{animation:none!important}.podium .stack img,.visit .stack img{animation:none}.still-all .lid,.podium .lid,.visit .lid{opacity:0}
 @media (prefers-reduced-motion:reduce){.lid{opacity:0}}
 .podium .step{justify-content:flex-start;min-height:calc(var(--t14)*9.2);padding-top:4px;padding-bottom:6px}.podium .p2 .step{min-height:calc(var(--t14)*9.9)}.podium .p1 .step{min-height:calc(var(--t14)*10.9)}.podium .step>*{flex:none}.podium .step>b{display:block;max-width:100%;padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ฤดูกาลและช่วงเวลา: พื้นคูณสีด้วย --tint ตามเวลา ผักกับปุ่มไม่ถูกย้อม */
+:root{--field:url(art/field-cool.svg);--grass:#c3dc84;--tint:#fff;--under:#c3dc84}
+:root[data-season=hot]{--field:url(art/field-hot.svg);--grass:#e3d26e;--under:#e3d26e}:root[data-season=rain]{--field:url(art/field-rain.svg);--grass:#86cb62;--under:#86cb62}
+:root[data-time=morn]{--tint:#fff0d8}:root[data-season=cool][data-time=morn]{--under:#c3cf6f}:root[data-season=hot][data-time=morn]{--under:#e3c55d}:root[data-season=rain][data-time=morn]{--under:#86bf53}
+:root[data-time=dusk]{--tint:#ffd9b8}:root[data-season=cool][data-time=dusk]{--under:#c3bb5f}:root[data-season=hot][data-time=dusk]{--under:#e3b24f}:root[data-season=rain][data-time=dusk]{--under:#86ac46}
+:root[data-time=night]{--tint:#7f8fcb}:root[data-season=cool][data-time=night]{--under:#617b69}:root[data-season=hot][data-time=night]{--tint:#6a8ce0;--under:#5e7360}:root[data-season=rain][data-time=night]{--under:#42714e}
+.ground{background:var(--grass) var(--field) center top/100% auto}
+@supports (background-blend-mode:multiply){.ground{background:linear-gradient(var(--tint),var(--tint)),var(--field) center top/100% auto,var(--grass);background-blend-mode:multiply,normal}}
+#app,.visit{background:var(--under)}
+@media (min-width:500px){html,body{background:linear-gradient(var(--tint),var(--tint)),var(--field) center top/460px auto,var(--grass);background-blend-mode:multiply,normal}}
+.sky .bg{display:block}.sky .land{position:absolute;inset:auto 0 0}
+[data-time=morn] .land{filter:sepia(.18)}[data-time=dusk] .land{filter:brightness(.95) sepia(.3) saturate(1.2)}[data-time=night] .land{filter:brightness(.62) saturate(.8) hue-rotate(22deg)}[data-time=night] .strip .home{filter:drop-shadow(0 0 6px #ffd97a)}
+.quest button i.cool{background:#2f7fa8}.quest button i.hot{background:#c2541b}.quest button i.rain{background:#2f7a3e}.quest .prize2{gap:4px}
+.seed .up1{position:absolute;left:3px;bottom:2px;width:calc(var(--u)*17);height:calc(var(--u)*17);fill:var(--gold);stroke:var(--deep);stroke-width:1.6;stroke-linejoin:round}
+.veggies{display:flex;justify-content:center;gap:16px;margin:8px 0}.veggies span{display:flex;flex-direction:column;align-items:center}.veggies img{width:calc(var(--u)*62);height:calc(var(--u)*58);object-fit:contain}.veggies b{font-size:var(--t14)}.veggies .shut{opacity:.45}
+.aim2{display:flex;align-items:center;gap:12px;margin:11px 0 13px;padding:8px 13px;border:2px solid var(--line);border-radius:16px;background:#fff8dc;text-align:left}.aim2 img{flex:none;width:calc(var(--u)*66)}.aim2 div{flex:1;min-width:0}.aim2 b,.aim2 small{display:block}.aim2 small{font-size:var(--t14);margin-bottom:5px}
+.patch li img[src*=sky-]{width:calc(var(--u)*46);height:calc(var(--u)*46);object-fit:cover;object-position:66% 50%;border-radius:9px}
+[data-time=night] .plot.shut:not(.next){background-color:rgba(255,255,255,.52)}
