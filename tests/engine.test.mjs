@@ -658,3 +658,7 @@ test('กล่องยืนยันขายส่วนที่เหล�
   const said = V.askSpare(s), r = E.sellSpare(s);
   assert.ok(said.includes(`<b>${r.got.toLocaleString('en-US')}</b>`), 'ยอดในกล่องต้องเท่ากับที่ขายได้');
 });
+test('โบนัสโตเร็วที่บอกคนเล่น ตรงกับความเร็วจริง', () => {
+  const s = fresh(); s.at = WEEKS(0); s.tut = 99; s.own = { hat4: 0 }; s.on.hat = 5;
+  for (const k of ['pumpkin', 'corn']) for (const lv of [1, 2, 4]) { const p = Object.assign(s.plots[0], { k, lv, wet: true, bug: false }), b = E.boostOf(s, p); assert.ok(Math.abs(1 + b.all / 100 - E.speedOf(s, p)) < 0.0051, `${k} ${lv}`); assert.equal(b.season, k === 'pumpkin' ? 15 : 0); }
+});

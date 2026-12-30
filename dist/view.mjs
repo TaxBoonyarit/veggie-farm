@@ -305,10 +305,12 @@ function guards(s, ui, bar) {
 
 export function plotSheet(s, i) {
   const p = s.plots[i], c = p.k ? D.CROPS[p.k] : null, ripe = E.isRipe(p), wet = E.isWet(s, p);
-  const next = D.SOILS[p.lv];
+  const next = D.SOILS[p.lv], up = E.boostOf(s, p), slow = !wet ? 'ดินแห้ง โตช้าลงครึ่งหนึ่ง' : p.bug ? 'มีแมลง โตช้าลงครึ่งหนึ่ง' : '';
+  const from = [['ดิน', up.soil], ['ชุด', up.gear], [E.seasonAt(s.at).name.slice(3), up.season]].filter((q) => q[1]).map(([t, q]) => `${t} ${q}`).join(' · ');
+  const perks = D.SOILS.slice(c && !ripe ? 2 : 1, p.lv).map((q) => q.does.replace('ผัก', '').replace('น้ำเอง', 'น้ำ')).join(' · '); // โตเร็วของดินรวมอยู่ในบรรทัดบนแล้ว
   const use = (k, off, why) => `<button type="button" class="mini-it r-${D.ITEMS[k].rank}" data-act="aim:${k}" ${s.items[k] && !off ? '' : 'disabled'}>${img('item-' + k)}<span><b>${D.ITEMS[k].name}</b><small>${off ? why : s.items[k] ? 'มี ' + s.items[k] : 'ยังไม่มี'}</small></span></button>`;
   return `<section class="sheet plotinfo" aria-label="ข้อมูลแปลง"><header><h1>${c ? c.name : 'แปลงว่าง'} <small>แปลงที่ ${i + 1}</small></h1>${X}</header>
-<div class="look"><span class="big">${img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil')}${c ? img(E.stageOf(p) === 1 ? 'veg-sprout' : `veg-${p.k}-${E.stageOf(p)}`, 'veg') : ''}</span><div>${c ? `<p class="left">${ripe ? 'เก็บได้แล้ว' : 'อีก ' + clock(E.leftOf(s, p)).replace(/:\d\d$/, '$& นาที')}</p><span class="bar"><span style="width:${(p.done / c.time) * 100}%"></span></span>${ripe ? '' : '<p>ปิดเกมไว้ ผักก็โตต่อ</p>'}` : ''}<p>${D.SOILS[p.lv - 1].name} ขั้น ${p.lv}/4</p><p>${p.lv > 1 ? D.SOILS.slice(1, p.lv).map((q) => q.does.replace('ผัก', '')).join(' · ') : 'ยังไม่มีโบนัส'}</p></div></div>
+<div class="look"><span class="big">${img(`plot-${p.lv}-${wet ? 'wet' : 'dry'}`, 'soil')}${c ? img(E.stageOf(p) === 1 ? 'veg-sprout' : `veg-${p.k}-${E.stageOf(p)}`, 'veg') : ''}</span><div>${c ? `<p class="left">${ripe ? 'เก็บได้แล้ว' : 'อีก ' + clock(E.leftOf(s, p)).replace(/:\d\d$/, '$& นาที')}</p><span class="bar"><span style="width:${(p.done / c.time) * 100}%"></span></span>${ripe ? '' : slow ? `<p class="slow">${slow}</p>` : up.all ? `<p class="fast"><b>โตเร็วขึ้นรวม ${up.all}%</b><br><span>${from}</span></p>` : '<p>ปิดเกมไว้ ผักก็โตต่อ</p>'}` : ''}<p>${D.SOILS[p.lv - 1].name} ขั้น ${p.lv}/4</p>${p.lv > 1 ? (perks ? `<p>${perks}</p>` : '') : c ? '' : '<p>ยังไม่มีโบนัส</p>'}</div></div>
 ${c && !ripe ? `<div class="pair">${use('fert', p.fed, 'ใส่แล้วรอบนี้')}${use('giant', p.x2, 'ใช้แล้วรอบนี้')}</div>` : ''}
 ${next ? btn('soil:' + i, `<span>อัปเป็น${next.name}<small>${next.does}</small></span>${coin(next.cost)}`, 'gold wide', s.coins < next.cost ? 'data-poor' : '') : '<p class="note">แปลงนี้ดีที่สุดแล้ว</p>'}</section>`;
 }

@@ -67,6 +67,11 @@ export function speedOf(s, p) {
   const learn = s.tut < 3 && isWet(s, p) ? 4 : 1; // รอบสอนเล่นโตเร็วเป็นพิเศษ แต่ต้องรดน้ำก่อน จะได้เห็นว่ารดแล้วต่างกัน
   return (isWet(s, p) ? 1 : 0.5) * (1 + power(s).grow / 100) * (p.lv >= 2 ? 1.15 : 1) * (p.bug ? D.PRANK.slow : 1) * (p.k && inSeason(s.at, p.k) ? 1 + D.SEASON.grow / 100 : 1) * learn;
 }
+// โตเร็วขึ้นจากอะไรบ้าง (%) ใช้บอกคนเล่น all = รวมทุกอย่างคูณกัน ไม่นับดินแห้งกับแมลง
+export function boostOf(s, p) {
+  const soil = p.lv >= 2 ? 15 : 0, gear = power(s).grow, season = p.k && inSeason(s.at, p.k) ? D.SEASON.grow : 0;
+  return { soil, gear, season, all: Math.round(((1 + soil / 100) * (1 + gear / 100) * (1 + season / 100) - 1) * 100) };
+}
 export const isRipe = (p) => !!p.k && p.done >= D.CROPS[p.k].time;
 export const leftOf = (s, p) => (p.k ? Math.max(0, (D.CROPS[p.k].time - p.done) / speedOf(s, p)) : 0);
 export const stageOf = (p) => { const t = p.done / D.CROPS[p.k].time; return t >= 1 ? 3 : t >= 0.4 ? 2 : 1; };
