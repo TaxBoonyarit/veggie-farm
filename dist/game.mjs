@@ -136,20 +136,27 @@ function overHtml() {
   return sheet && VEIL + sheet;
 }
 // เลือกจำนวนคอลัมน์ที่ทำให้แปลงใหญ่ที่สุดในที่ว่างของจอนี้
-let fitted = '';
+let fitted = '', spare = 0; // spare = ที่ว่างเหลือใต้แปลงที่ยกไปให้ท้องฟ้ากับการ์ดลูกค้าแล้ว
 function fit() {
-  const grid = $('#grid'), w = grid.clientWidth, h = grid.clientHeight, n = grid.childElementCount, key = [w, h, n, ui.most].join();
-  if (key === fitted || !w || !h) return;
+  const grid = $('#grid'), w = grid.clientWidth, h = grid.clientHeight + spare, n = grid.childElementCount, key = [w, h, n, ui.most, ui.fit, ui.page].join();
+  if (key === fitted || !w || h <= spare) return;
   fitted = key;
   const gap = parseFloat(getComputedStyle(grid).rowGap), u = gap / 8, most = ui.fit === 'phone' ? 126 * u : n > 12 ? ui.most : ui.few;
-  let best = { pw: 0, sc: 0 };
-  for (const cols of n > 4 ? (ui.fit === 'phone' ? [3, 4] : ui.fit === 'wide' ? [4, 6, 5, 3, 7, 8] : [3, 4, 5, 6, 7, 8]) : [2, 3, 1]) {
-    const rows = Math.ceil(n / cols), pw = Math.min((w - 16 * u - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows / 0.875, most);
-    const sc = ui.fit === 'wide' && n % cols ? pw * 0.88 : pw; // จอกว้าง ชอบแบบที่ทุกแถวเต็ม
-    if (sc > best.sc + 2) best = { pw, cols, sc };
-  }
+  const pick = (n, h) => {
+    let best = { pw: 0, sc: 0 };
+    for (const cols of n > 4 ? (ui.fit === 'phone' ? [3, 4] : ui.fit === 'wide' ? [4, 6, 5, 3, 7, 8] : [3, 4, 5, 6, 7, 8]) : [2, 3, 1]) {
+      const rows = Math.ceil(n / cols), pw = Math.min((w - 16 * u - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows / 0.875, most);
+      const sc = ui.fit === 'wide' && n % cols ? pw * 0.88 : pw; // จอกว้าง ชอบแบบที่ทุกแถวเต็ม
+      if (sc > best.sc + 2) best = { pw, cols, sc, used: rows * Math.floor(pw) * 0.875 + gap * (rows - 1) };
+    }
+    return best;
+  };
+  spare = ui.fit === 'phone' ? Math.round(Math.max(0, Math.min(52 * u, h - pick(ui.page ? 12 : n, h).used - 14 * u))) : 0; // มือถือจอสูง: ด้านบนโปร่งขึ้น แปลงเท่าเดิม ทุกหน้าสวนใช้ค่าของหน้าแรก แถบบนจะได้ไม่ขยับตอนเปลี่ยนหน้า
+  const best = pick(n, h - spare), card = Math.min(8, Math.floor(spare / 6));
+  farm.style.setProperty('--card', card + 'px'); farm.style.setProperty('--air2', spare - card + 'px');
   farm.style.setProperty('--cols', Math.min(best.cols, Math.max(n, 1)));
   farm.style.setProperty('--pw', Math.floor(best.pw) + 'px');
+  farm.classList.toggle('airy', spare > 38 * u);
   farm.classList.toggle('tiny', best.pw < 76); // แปลงเล็ก ป้ายเวลาเหลือแค่ชั่วโมง
 }
 // รูปร่างจอ: phone = แนวตั้ง, tab = แท็บเล็ตแนวตั้ง, wide = แนวนอนและคอม, low = มือถือแนวนอน (จอเตี้ย)

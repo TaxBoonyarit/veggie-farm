@@ -671,3 +671,17 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 .mouse .range{scrollbar-width:thin;scrollbar-color:rgba(18,56,38,.5) transparent}.mouse .range::-webkit-scrollbar{display:block;height:9px}
 @media (max-width:350px){.market .hits .btn{min-width:calc(var(--u)*72);padding:3px 5px}.market .hits li>img{width:42px}}
 .wetnote{margin:0;color:var(--ink);font-size:var(--t14);font-weight:600;text-align:center}
+/* ---------- แถบบนบนมือถือแนวตั้ง: ที่ว่างใต้แปลงยกมาให้ท้องฟ้า (--air2) และการ์ดลูกค้า (--card) ป้ายซ้ายเป็นแถวเดียวอ่านง่าย ---------- */
+[data-fit=phone] #farm .strip{height:calc(clamp(98px,15.5dvh,var(--u)*142) + var(--st) + var(--air2,0px))}
+[data-fit=phone] #farm .ticket{height:calc(clamp(50px,7.8dvh,58px) + var(--card,0px))}
+[data-fit=phone] #farm .hero .aura{width:126%;margin:-63% 0 0 -63%}
+[data-fit=phone] #farm .hero .one{max-height:calc(var(--u)*96)}[data-fit=phone] #farm .hero .one+.one{max-height:calc(var(--u)*58);margin-left:0}
+[data-fit=phone] #farm .chips{top:auto;bottom:calc(var(--u)*17);gap:calc(var(--u)*4)}
+[data-fit=phone] #farm.airy .chip.wet{position:absolute;left:0;bottom:calc(100% + var(--u)*5)}
+[data-fit=phone] #farm .hero{left:calc(var(--u)*162)}
+[data-fit=phone] #farm .chip{display:flex;align-items:center;gap:3px;width:auto;height:calc(var(--u)*28);padding:0 calc(var(--u)*6) 0 calc(var(--u)*2);border-radius:calc(var(--u)*15)}
+[data-fit=phone] #farm .chip::after{inset:-8px -2px}
+[data-fit=phone] #farm .chip img{width:auto;height:calc(var(--u)*20);margin:0}
+[data-fit=phone] #farm .chip b{position:static;padding:0;background:none;color:var(--ink);font-size:var(--t12);transform:none}
+[data-fit=phone] #farm:not(.airy) .chip.wet{position:absolute;left:calc(var(--u)*274);bottom:0}[data-fit=phone] #farm:not(.airy) .strip:has(.chip.wet) .hand{display:none}
+[data-fit=phone] #farm .home>img{max-height:calc(var(--u)*64)}[data-fit=phone] #farm .home .lot{max-height:calc(var(--u)*54)}[data-fit=phone] #farm .hand{right:calc(var(--u)*66);max-height:calc(var(--u)*48)}
