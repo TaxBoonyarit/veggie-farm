@@ -670,3 +670,4 @@ textarea{font:500 calc(13px*var(--k))/1.4 ui-monospace,monospace;user-select:tex
 [data-fit=wide] .barn .feeder .pair{grid-column:3}.namer input{min-height:44px}:root:not(.mouse) .barn .stock button{min-height:44px}
 .mouse .range{scrollbar-width:thin;scrollbar-color:rgba(18,56,38,.5) transparent}.mouse .range::-webkit-scrollbar{display:block;height:9px}
 @media (max-width:350px){.market .hits .btn{min-width:calc(var(--u)*72);padding:3px 5px}.market .hits li>img{width:42px}}
+.wetnote{margin:0;color:var(--ink);font-size:var(--t14);font-weight:600;text-align:center}

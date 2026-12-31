@@ -7,10 +7,11 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const n = (v) => Math.floor(v).toLocaleString('en-US');
 export const img = (name, cls = '', alt = '') => `<img class="${cls}" src="art/${name}.svg" alt="${esc(alt)}" draggable="false">`;
 export function clock(sec, spoken) { // spoken = ข้อความสำหรับโปรแกรมอ่านจอ
-  const t = Math.ceil(sec);
+  const t = sec > 0 ? Math.max(1, Math.ceil(sec - 0.3)) : 0; // เกมเดินทุก 1 วินาทีพอดี เผื่อเศษไว้ เลขจะได้ไม่ค้างแล้วข้ามทีละ 2
   if (t < 60) return t + ' วิ';
   if (t < 600 && !spoken) return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); // ต่ำกว่า 10 นาทีนับเป็นวินาที จะได้เห็นว่าเวลาเดิน
-  if (t < 3600) return Math.ceil(t / 60) + ' นาที';
+  if (t <= 3540) return Math.ceil(t / 60) + ' นาที';
+  if (t < 3600) return '1 ชม.';
   const h = Math.floor(t / 3600), m = Math.ceil((t % 3600) / 60);
   return m === 60 ? h + 1 + ' ชม.' : h + ' ชม.' + (m ? ' ' + m + ' น.' : '');
 }
@@ -245,7 +246,7 @@ export function shop(s, ui) {
       const q = ui.qty;
       return `<div class="card row"><span class="pic">${img('icon-' + k)}</span><div class="info"><h2>${c.name}</h2><p>โตใน ${seedTime(c.time)} · มี ${s.seeds[k] || 0}</p><p>ขายได้ ${n(E.priceOf(s, k))} กำไร ${n(E.priceOf(s, k) - c.cost)}</p></div>${btn('buy:' + k, `<span>ซื้อ ${q}</span>${coin(c.cost * q)}`, 'gold tall', s.coins < c.cost * q ? 'data-poor' : '')}</div>`;
     }).join('');
-    body = `<div class="qty" role="group" aria-label="จำนวนที่ซื้อ">${[1, 5, 10].map((q) => `<button type="button" data-act="qty:${q}" class="${ui.qty === q ? 'on' : ''}" aria-pressed="${ui.qty === q}">ทีละ ${q}</button>`).join('')}</div>` + body;
+    body = `<div class="qty" role="group" aria-label="จำนวนที่ซื้อ">${[1, 5, 10].map((q) => `<button type="button" data-act="qty:${q}" class="${ui.qty === q ? 'on' : ''}" aria-pressed="${ui.qty === q}">ทีละ ${q}</button>`).join('')}</div><p class="wetnote">เวลาโตนับตอนรดน้ำแล้ว</p>` + body;
   } else if (tab === 'sell') {
     const all = have.reduce((a, k) => a + (E.spare(s, k) ? E.priceOf(s, k, E.spare(s, k)) : 0), 0) + D.HERD.reduce((a, k) => a + E.goodPrice(s, k, E.spare(s, k)) + E.goodPrice(s, k, s.meadow.gold[k] || 0, true), 0);
     body = have.length ? have.map((k) => {
@@ -564,7 +565,7 @@ ${ui.canBuzz ? '' : '<p class="note">ไอคอนบนหน้าจอโ�
 // ตัดบรรทัดเอง (<br>) ให้แต่ละบรรทัดสั้นพอสำหรับจอกว้าง 320 คำจะได้ไม่ขาดกลางคำ
 export const TUTOR = [
   { at: '.plot.empty', text: 'แตะแปลงว่าง 3 แปลง<br>เพื่อปลูกผักบุ้ง' },
-  { at: '.plot.thirsty', text: 'เห็นหยดน้ำ แตะเพื่อรดน้ำ<br>ผักจะโตเร็วขึ้น 2 เท่า' },
+  { at: '.plot.thirsty', text: 'เห็นหยดน้ำ แตะเพื่อรดน้ำ<br>ผักจะโตเร็วขึ้นมาก' },
   { at: '.plot.ripe', text: 'พอขึ้นว่า “เก็บได้”<br>แตะหรือลากนิ้วผ่านเพื่อเก็บ' },
   { at: '.ticket.ready', text: 'ป้าแดงสั่งผักบุ้ง 3 กำ<br>ครบแล้ว แตะส่งรับเงินเลย' },
   { at: '#nav-dress', text: 'สุ่มสัตว์เลี้ยงฟรีวันละครั้ง<br>แตะ “แต่งตัว” ไปรับตัวแรก' }

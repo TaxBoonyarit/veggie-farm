@@ -23,8 +23,25 @@ if (long) { const k = await S.webSkew(); sure = k !== null; skew = k || 0; seen 
 function pass() { // เดินเวลา คืน null ระหว่างรอคำตอบเวลาเว็บ
   const t = Date.now(), jump = Math.abs(t - seen) > FAR;
   seen = t;
-  if (jump && !asking) { asking = true; S.webSkew().then((k) => { if (k !== null) { skew = k; sure = true; vet(); } seen = Date.now(); asking = false; wake(); }); }
+  if (jump && !asking) { asking = true; S.webSkew().then((k) => { if (k !== null) { skew = k; sure = true; vet(); } seen = Date.now(); asking = false; wake(); redo(); }); }
   return asking ? null : E.advance(s, time());
+}
+// แตะตอนเพิ่งกลับมาและเวลาที่หายไปยังไม่ได้เดิน: เก็บคำสั่งไว้ทำหลังเดินเวลาเสร็จ ไม่งั้นผักที่เพิ่งปลูกจะได้เวลาย้อนหลังไปด้วย
+let waiting = null;
+const FREE = ['close', 'open', 'seed', 'page']; // ปุ่มที่ไม่แตะผักหรือสัตว์ ไม่ต้องรอ
+function late(k, i) { // คืน true ถ้าต้องรอ
+  if (FREE.includes(String(k).split(':')[0])) return false;
+  if (!asking && Date.now() - seen > 2500) wake();
+  if (!asking) return false;
+  if (k) waiting = { act: k }; else if (waiting && waiting.plots) waiting.plots.add(i); else waiting = { plots: new Set([i]) };
+  return true;
+}
+function redo() {
+  const w = waiting; waiting = null;
+  if (!w) return;
+  if (w.plots) { if (!ui.screen) for (const i of w.plots) { const kind = intent(i); if (LIVE.includes(kind)) onPlot(kind, i, w.plots.size === 1); } return; }
+  if (modal) return; // ปุ่มอยู่ใต้กล่องที่ขึ้นมาบอกเรื่องระหว่างไม่อยู่ ให้อ่านก่อน
+  const b = [...document.querySelectorAll('[data-act]')].find((q) => q.dataset.act === w.act && !q.disabled); if (b) b.click();
 }
 function penTalk(r) { // เรื่องในคอก: ป่วย ตาย มีลูก บอกทุกครั้ง ของที่คนเลี้ยงเก็บให้บอกเฉพาะตอนไม่อยู่
   const p = r.pen; if (!p) return;
@@ -199,7 +216,11 @@ addEventListener('popstate', () => { step = false; if (!modal && !ui.screen) ret
 function tutorStep() {
   if (s.tut === 0 && s.plots.filter((p) => p.k).length >= 3) s.tut = 1;
   if (s.tut === 1 && s.plots.every((p) => !p.k || E.isWet(s, p) || E.isRipe(p))) s.tut = 2;
-  if (s.tut === 2 && (s.basket.bung || 0) >= 3) s.tut = 3;
+  if (s.tut === 2 && (s.basket.bung || 0) >= 3) { // จบช่วงโตเร็วพิเศษ ผักที่ปลูกค้างไว้ต้องเหลือเวลาเท่าเดิม เลขจะได้ไม่เด้งขึ้น
+    const left = s.plots.map((p) => E.leftOf(s, p));
+    s.tut = 3;
+    s.plots.forEach((p, i) => { if (p.k && !E.isRipe(p)) p.done = Math.max(p.done, D.CROPS[p.k].time - left[i] * E.speedOf(s, p)); });
+  }
   if (s.tut === 3 && s.total.orders) s.tut = 4;
   if (s.tut === 4 && s.total.draws) s.tut = 99;
 }
@@ -276,9 +297,9 @@ const buzz = (n) => { if (s.set.buzz && navigator.vibrate) try { navigator.vibra
 // ---------- บันทึก ----------
 // เขียนเฉพาะตอนมีอะไรเปลี่ยนจริง: 2 = คนเล่นทำ, 1 = เกมทำเอง (เช่นงานคนสวน) ซึ่งต้องไม่ทับแท็บที่คนกำลังเล่นอยู่
 let canSave = true, dirty = 0;
-function keep(by = 2) { if (by === 2) C.touch(); dirty = Math.max(dirty, by); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
+function keep(by = 2) { if (by === 2) C.touch(); dirty = Math.max(dirty, by); if (!saveT) saveT = setTimeout(flush, 250); } // แตะรัวก็ยังบันทึกทุก 250 มิลลิวินาที
 function flush() {
-  clearTimeout(saveT);
+  clearTimeout(saveT); saveT = 0;
   if (dirty === 1) adopt();
   if (!dirty) return;
   if (S.save(s)) { dirty = 0; canSave = true; }
@@ -505,10 +526,11 @@ farm.addEventListener('pointerdown', (e) => {
   A.wake();
   if (slip(e, '#' + b.dataset.plot)) return;
   adopt();
+  if (!asking && Date.now() - seen > 2500) wake(); // เดินเวลาก่อนดูว่าแปลงนี้ต้องทำอะไร
   const i = +b.dataset.plot, kind = intent(i);
   g = { id: e.pointerId, kind, last: i, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, far: false };
   if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
-  if (LIVE.includes(kind)) onPlot(kind, i, true);
+  if (LIVE.includes(kind) && !late('', i)) onPlot(kind, i, true);
 });
 addEventListener('pointermove', (e) => {
   if (!g || g.id !== e.pointerId) return;
@@ -519,7 +541,7 @@ addEventListener('pointermove', (e) => {
     const el = document.elementFromPoint(x + (dx * j) / n, y + (dy * j) / n), b = el && el.closest && el.closest('[data-plot]');
     if (!b || +b.dataset.plot === g.last) continue;
     g.last = +b.dataset.plot;
-    if (LIVE.includes(g.kind)) onPlot(g.kind, g.last, false);
+    if (LIVE.includes(g.kind) && !late('', g.last)) onPlot(g.kind, g.last, false);
   }
 });
 addEventListener('pointerup', (e) => {
@@ -841,6 +863,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'), p = e.target.closest('[data-plot]');
   if (performance.now() < deaf || (e.detail && slip(e, b ? (b.closest('.top') ? 'top' : b.dataset.act) : p ? '#' + p.dataset.plot : ''))) return;
   adopt();
+  if ((b ? !b.disabled : p) && late(b && b.dataset.act, p && +p.dataset.plot)) { tapped = null; return; }
   if (b && !b.disabled) {
     const [k, ...a] = b.dataset.act.split(':');
     if (k !== 'reset') ui.sure = false;

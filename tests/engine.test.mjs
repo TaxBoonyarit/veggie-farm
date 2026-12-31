@@ -702,3 +702,12 @@ test('ทุ่ง: ขายตัวสุดท้ายหรือตาย
   const a = mk(); E.sellAnimal(a, 'cow', 0); assert.equal(a.orders.length, 3); assert.ok(a.orders.every((o) => o.need.every((q) => D.CROPS[q.k])));
   const b = mk(); b.goods.cow = 2; E.sellAnimal(b, 'cow', 0); assert.equal(b.orders[1].id, 2);
 });
+test('เวลานับถอยหลังตรงกับตอนเก็บได้จริง แม้โตข้ามวันเปลี่ยนฤดู', () => {
+  for (let w = 0; w < 4; w++) for (const k of D.CROP_KEYS) for (const before of [60, 7200, 20000]) for (const wet of [true, false]) {
+    const at = D.SEASON.from + w * 7 * 864e5 - before * 1000, s = E.newState(at, () => 0.5);
+    s.tut = 99; Object.assign(s.plots[0], { k, wet });
+    const left = E.leftOf(s, s.plots[0]);
+    E.advance(s, at + (left - 0.5) * 1000, () => 0.5); assert.equal(E.isRipe(s.plots[0]), false, k + w);
+    E.advance(s, at + (left + 0.5) * 1000, () => 0.5); assert.equal(E.isRipe(s.plots[0]), true, k + w);
+  }
+});

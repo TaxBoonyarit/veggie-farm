@@ -73,7 +73,18 @@ export function boostOf(s, p) {
   return { soil, gear, season, all: Math.round(((1 + soil / 100) * (1 + gear / 100) * (1 + season / 100) - 1) * 100) };
 }
 export const isRipe = (p) => !!p.k && p.done >= D.CROPS[p.k].time;
-export const leftOf = (s, p) => (p.k ? Math.max(0, (D.CROPS[p.k].time - p.done) / speedOf(s, p)) : 0);
+export function leftOf(s, p) { // วินาทีที่เหลือ ถ้าโตข้ามวันเปลี่ยนฤดูให้คิดทีละฤดู เหมือนที่ advance เดินจริง
+  if (!p.k) return 0;
+  let need = D.CROPS[p.k].time - p.done, sum = 0, at = s.at, q = p, v = speedOf(s, p);
+  while (need > 0) {
+    const end = seasonEnd(at), room = (end - at) / 1000;
+    if (need / v <= room) return sum + need / v;
+    need -= room * v; sum += room;
+    if (seasonAt(at).k === 'rain') q = { ...q, wet: true };
+    at = end; v = speedOf({ ...s, at }, q);
+  }
+  return sum;
+}
 export const stageOf = (p) => { const t = p.done / D.CROPS[p.k].time; return t >= 1 ? 3 : t >= 0.4 ? 2 : 1; };
 
 function grow(s, dt, job) {
