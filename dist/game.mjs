@@ -285,11 +285,11 @@ function hint() {
   if (s.level >= D.PEN_LV && !E.herdOf(s).length && s.coins >= D.ANIMALS.hen.cost) return 'แตะรูปไก่ที่แถบล่าง เพื่อเริ่มเลี้ยงสัตว์';
   return 'แตะแปลงที่กำลังโตเพื่อดูรายละเอียดหรือใส่ปุ๋ย';
 }
-const lacks = (r) => (r.held ? 'ผักที่เหลือลูกค้าสั่งไว้ แตะทีละตัวถ้าจะให้' : `ขาด${Object.entries(r.more).map(([k, q]) => `${D.CROPS[k].name} ${q}`).join(' ')}`); // ตัวที่ยังหิวเพราะอะไร
+const lacks = (r) => `ขาด${Object.entries(r.more).map(([f, q]) => `${D.FEEDS[f].name} ${q}`).join(' ')}`; // ตัวที่ยังหิวเพราะอะไร
 const WHY = {
   coins: (r) => `เหรียญไม่พอ ขาดอีก ${Math.ceil(r.need - s.coins).toLocaleString('en-US')}`, level: () => 'ยังไม่ปลดล็อก เก็บเลเวลเพิ่มก่อน', house: () => 'แปลงเต็มแล้ว อัปบ้านเพื่อเปิดเพิ่ม', full: () => 'เปิดครบทุกแปลงแล้ว', max: () => 'ดีที่สุดแล้ว',
   none: () => 'ไม่มีของชิ้นนี้', name: () => 'ใช้ตัวอักษรไทย อังกฤษ หรือตัวเลข', plenty: () => 'มีเยอะแล้ว ใช้ก่อนค่อยซื้อเพิ่ม', petted: () => 'วันนี้ลูบไปแล้ว พรุ่งนี้มาใหม่', grow: () => 'ใช้ได้กับแปลงที่กำลังโตเท่านั้น', fed: () => 'รอบนี้ใส่ปุ๋ยไปแล้ว', veg: () => 'แปลงนี้ยังไม่มีผัก', x2: () => 'แปลงนี้ใช้ยาไปแล้ว', wet: () => 'ทุกแปลงชุ่มน้ำอยู่แล้ว',
-  food: (r) => (r.more ? lacks(r) : `${D.CROPS[r.k].name}ไม่พอ ขาดอีก ${r.need}`), pen: () => 'คอกเต็มแล้ว', widest: () => 'คอกใหญ่สุดแล้ว', sick: () => 'ป่วยอยู่ ให้ยาก่อน', well: () => 'ตัวนี้ไม่ได้ป่วย', baby: () => 'ยังเป็นลูกอยู่ รอโตก่อน', first: () => 'เก็บของก่อนแล้วค่อยขาย', quest: () => 'ภารกิจยังไม่ครบ', gone: () => 'ตัวนี้ไม่อยู่ในคอกแล้ว', noherd: () => 'ยังไม่มีสัตว์ในคอก', vita: () => 'วิตามินยังออกฤทธิ์อยู่', med: () => 'ไม่มียา', pellet: () => 'ไม่มีอาหารเม็ด', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
+  food: (r) => (r.more ? lacks(r) : `${D.FEEDS[r.f].name}ไม่พอ ขาดอีก ${r.need}`), greens: (r) => (r.held ? 'ผักที่มีลูกค้าสั่งไว้' : 'ผักไม่พอทำอาหาร'), trough: () => 'รางเต็มแล้ว', pen: () => 'คอกเต็มแล้ว', widest: () => 'คอกใหญ่สุดแล้ว', sick: () => 'ป่วยอยู่ ให้ยาก่อน', well: () => 'ตัวนี้ไม่ได้ป่วย', baby: () => 'ยังเป็นลูกอยู่ รอโตก่อน', first: () => 'เก็บของก่อนแล้วค่อยขาย', quest: () => 'ภารกิจยังไม่ครบ', gone: () => 'ตัวนี้ไม่อยู่ในคอกแล้ว', noherd: () => 'ยังไม่มีสัตว์ในคอก', vita: () => 'วิตามินยังออกฤทธิ์อยู่', med: () => 'ไม่มียา', pellet: () => 'ไม่มีอาหารเม็ด', fedup: () => 'อิ่มแล้ว', unripe: () => 'ยังไม่มีของให้เก็บ',
   hired: () => 'จ้างคนสวนไว้แล้ว รอครบวันก่อน', onduty: () => 'จ้างไว้แล้ว รอครบวันก่อน', nopet: () => 'ต้องใส่สัตว์เลี้ยงก่อน ถึงจะใส่เครื่องประดับได้', raining: () => 'สปริงเกลอร์ยังทำงานอยู่', daily: () => 'วันนี้ซื้อครบแล้ว พรุ่งนี้ซื้อได้ใหม่', short: () => 'ของยังไม่ครบ', locked: () => 'ยังไม่มีชิ้นนี้'
 };
 function fail(r) { A.play('no'); const t = (WHY[r.why] || (() => 'ทำไม่ได้ตอนนี้'))(r); say(t); if (ui.screen) toast(t); render(); }
@@ -714,20 +714,23 @@ const ACTS = {
     if (m === 'none') return;
     grab(k, +i);
     if ((m === 'grow' || m === 'baby') && !E.petted(s, k, +i)) return ACTS.petit(k);
-    const lack = m === 'hungry' && (s.basket[q.eat] || 0) < q.n;
+    const lack = m === 'hungry' && E.troughOf(s, q.food) < q.bags;
     if (m === 'grow' || m === 'sick' || m === 'baby' || lack) { return popup(V.animalBox(s, k, +i)); }
     const r = m === 'ready' ? E.take(s, k, +i) : E.feed(s, k, +i);
     if (!r.ok) return fail(r);
     A.play(r.gold ? 'win1' : m === 'ready' ? 'pick' : 'plant'); buzz(12);
     if (m === 'ready') floatText(beastEl(k, i), V.img((r.gold ? 'gold-' : 'good-') + k), 'got');
-    toast(m === 'ready' ? (r.gold ? `ได้${q.good}ทอง ขายได้ 2 เท่า` : `ได้${q.good} 1 ${q.unit}`) : `${q.name}กิน${D.CROPS[r.k].name} ${r.n} ${D.CROPS[r.k].unit}`);
+    toast(m === 'ready' ? (r.gold ? `ได้${q.good}ทอง ขายได้ 2 เท่า` : `ได้${q.good} 1 ${q.unit}`) + (r.ate ? ' กินต่อแล้ว' : '') : `${q.name}กิน${D.FEEDS[r.f].name} ${r.n} ถุง`);
     levels(r.ups); done();
   },
-  adopt(k) { const r = E.adopt(s, k); if (!r.ok) { modal = null; return fail(r); } modal = null; A.play('up'); toast(`ได้${D.ANIMALS[k].name}แล้ว ให้อาหารเลย`); done(); },
+  adopt(k) { const r = E.adopt(s, k); if (!r.ok) { modal = null; return fail(r); } modal = null; A.play('up'); toast(`ได้${D.ANIMALS[k].name}แล้ว ${r.gift ? 'แถมอาหารให้ด้วย' : 'ให้อาหารเลย'}`); done(); },
   seek() { const el = $('.beast.sick') || $('.beast.ready') || $('.beast.hungry'); if (el) el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); A.play('tap'); }, // พาไปหาตัวที่รออยู่นอกจอ
   market() { popup(V.market(s)); },
   coats() { popup(V.coats(s)); },
   cares() { popup(V.cares(s)); },
+  kitchen() { popup(V.kitchen(s)); },
+  cook(f, c, all) { const r = E.cook(s, f, +c, !!all); if (!r.ok) return fail(r); A.play('up'); buzz(12); toast(`ได้${D.FEEDS[f].name} ${r.n} ถุง`); modal = V.kitchen(s); done(); }, // อยู่ในครัวต่อ เผื่อทำอีก
+  cookfeed(k, _, all) { const i = still(k); act(i < 0 ? gone : E.cookFeed(s, k, i, !!all), 'plant', () => `${D.ANIMALS[k].name}กิน${D.FEEDS[D.ANIMALS[k].food].name}แล้ว`); },
   askbeast(k) { popup(V.askAnimal(s, k)); },
   petit(k) { // ลูบจากในทุ่งหรือจากกล่อง
     const i = still(k), r = i < 0 ? gone : E.petIt(s, k, i);
@@ -756,10 +759,10 @@ const ACTS = {
   hirevet() { const r = E.hireVet(s); act(r, 'level', () => (r.n ? `รักษาให้แล้ว ${r.n} ตัว` : `${D.VET.name}เริ่มเฝ้าคอกแล้ว`)); },
   hirekeep() { const r = E.hireKeeper(s); if (r.ok) levels(r.ups); act(r, 'level', () => `${D.KEEPER.name}เริ่มงานแล้ว`); },
   feedall() {
-    const r = E.feedAll(s); if (!r.ok) return fail(r);
+    const r = E.feedAll(s); if (!r.ok) return r.why === 'food' ? popup(V.kitchen(s)) : fail(r); // ในรางไม่มีเลย พาไปทำ
     A.play('plant'); buzz(12); toast(`ให้อาหาร ${r.n} ตัวแล้ว${r.more ? ' ' + lacks(r) : ''}`); done();
   },
-  takeall() { const r = E.takeAll(s); if (!r.ok) return fail(r); A.play(r.gold ? 'win1' : 'pick'); buzz(16); toast('ได้' + Object.entries(r.got).map(([k, q]) => `${D.ANIMALS[k].good} ${q}`).join(' ') + (r.gold ? ` เป็นของทอง ${r.gold}` : '')); levels(r.ups); done(); },
+  takeall() { const r = E.takeAll(s); if (!r.ok) return fail(r); A.play(r.gold ? 'win1' : 'pick'); buzz(16); toast('ได้' + Object.entries(r.got).map(([k, q]) => `${D.ANIMALS[k].good} ${q}`).join(' ') + (r.gold ? ` เป็นของทอง ${r.gold}` : '') + (r.ate ? ` กินต่อแล้ว ${r.ate} ตัว` : '')); levels(r.ups); done(); },
   sellall() { modal = V.askSpare(s); A.play('tap'); },
   soldall() { modal = null; const r = E.sellSpare(s); if (!r.ok) return fail(r); A.play('coin'); toast(`ขาย ${r.n} ชิ้น ได้ ${r.got.toLocaleString('en-US')} เหรียญ`); done(); },
   item(k) { const r = E.buyItem(s, k); if (!r.ok) return fail(r); A.play('coin'); toast(`ได้${D.ITEMS[k].name} 1 ชิ้น`); done(); },
@@ -958,6 +961,7 @@ setInterval(() => {
   tutorStep();
   if (!modal && !ui.screen) nudge();
   measure = true;
+  if (modal && modal.startsWith('<section class="modal kitchen"')) modal = V.kitchen(s); // คนเลี้ยงสัตว์ทำอาหารหรือให้กินระหว่างเปิดครัวอยู่ ตัวเลขต้องตรง
   if (ui.phase !== 'shake' && (modal || ui.screen !== 'set')) render();
 }, 1000);
 setInterval(flush, 15000);

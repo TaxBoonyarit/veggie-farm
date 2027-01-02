@@ -1,6 +1,6 @@
 // เซฟในเครื่อง + รหัสสำรองเซฟ ชื่อคีย์ขึ้นต้นด้วยชื่อเกม เพราะเกมอื่นบนโดเมนเดียวกันใช้พื้นที่ร่วมกัน
 import * as D from './data.mjs';
-import { newState, makeOrder, newPal, fitPals, cleanName } from './engine.mjs';
+import { newState, makeOrder, newPal, fitPals, cleanName, giveFeed } from './engine.mjs';
 
 export const KEY = 'veggie-farm:save';
 const BAK = KEY + ':bak', BROKEN = KEY + ':broken', SIDE = KEY + ':side';
@@ -95,6 +95,8 @@ export function revive(raw, now, rnd) {
     for (const p of M.pals[k]) if (p.c) M.seen[k + p.c] = 1;
   }
   fitPals(s);
+  const fd = raw.feed && typeof raw.feed === 'object' ? raw.feed : {};
+  s.feed = { ...counts(fd, D.FEED_KEYS, D.FEED_MAX), gift: fd.gift === true }; giveFeed(s);
   pack(s);
   const qu = raw.quest && typeof raw.quest === 'object' ? raw.quest : null;
   s.quest = qu ? { n: int(qu.n, 0, D.QUESTS.length, 0), on: qu.on === true, from: int(qu.from, 0, 1e12, 0), took: date(qu.took) } : { n: s.level < D.QUEST_LV ? 0 : D.QUESTS.length, on: false, from: 0, took: '' };
@@ -171,7 +173,7 @@ function read(t) { // ok = ลายเซ็นถูก, raw = เนื้อ
   try { return { ok: !!m && sign(j) === m[1], raw: JSON.parse(j) }; } catch { return { ok: false, raw: null }; }
 }
 // เกม 0.12.0 ลงไปทิ้งช่องที่ไม่รู้จัก แท็บหรือเครื่องที่ยังเป็นรุ่นเก่าจึงเคยลบหัวใจลูกค้า จดไว้อีกที่ แล้วเติมคืนเมื่อเซฟของฟาร์มเดียวกันกลับมาโดยไม่มีช่องนั้น
-const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'meadow', 'home', 'event', 'season'], HERD = ['barn', 'goods', 'made', 'ranch', 'meadow', 'home'];
+const EXTRA = ['pals', 'boss', 'swapDay', 'barn', 'goods', 'made', 'ranch', 'meadow', 'feed', 'home', 'event', 'season'], HERD = ['barn', 'goods', 'made', 'ranch', 'meadow', 'feed', 'home'];
 function mend(raw, code) { // code = มาจากรหัสหรือเซฟออนไลน์ ไม่เติมสัตว์ให้ เพราะอาจเป็นเซฟของอีกเครื่องที่ยังไม่ได้จ่ายค่าสัตว์
   if (!raw || typeof raw !== 'object' || raw.made !== undefined) return raw;
   const c = read(get(SIDE)), q = c && c.ok && c.raw;

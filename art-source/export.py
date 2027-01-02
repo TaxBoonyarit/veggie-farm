@@ -172,4 +172,5 @@ for k in HD.GROWN:
 for k in ('duck', 'cow', 'buffalo'): put(f'sick-{k}', AB, AS + HD.ill(k))
 put('good-duck', '4 2 52 58', AN.PROD['duck']()); put('good-cow', '6 0 48 60', AN.PROD['cow']()); put('good-buffalo', '6 0 48 60', HD.bufmilk())
 for k, (vb, f) in HD.MEADOW.items(): put(k, vb, f())
+put('feed-mash', '-2 0 104 104', RC.mash()); put('feed-hay', '-2 0 104 104', RC.hay(crops['pumpkin'](True)))  # อาหารสัตว์ 0.20
 print(len(os.listdir(OUT)), 'files', total // 1024, 'KB')

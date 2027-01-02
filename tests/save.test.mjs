@@ -49,7 +49,7 @@ function rich() { // เซฟช่วงท้ายเกมที่ทุ�
   for (const k in s.total) s.total[k] = 77;
   s.bugs = [{ k: 'locust', from: 'สวน ข' }];
   s.helper = { until: T0 + 6e6, left: 30, cap: 72, got: { bung: 4 }, paid: 12, owe: 3 };
-  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.barn = { hen: [{ fed: true, done: 600 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 90 }] }; s.goods = { hen: 2 }; s.event = { ny27: 1 }; s.season = { w: 4, n: 120, got: { kite: 1 }, due: { frog: 1 } }; s.home = { up: 2, own: { fence: 1, pond: 0, roof3: 1, suit2: 1, suit4: 1, kite: 1 }, roof: 3, suit: 2, free: '2026-12-29' }; s.made = { hen: 5, sheep: 1 }; s.ranch = { size: { hen: 1 }, bag: { pellet: 3, med: 1 }, vita: T0 + 9e6, vet: T0 + 5e6, calm: T0 + 7e6, sold: 250, keep: { until: T0 + 4e6, got: { hen: 2 }, paid: 30, owe: 4 }, hen: [{ hung: 0, sick: false, left: 0, baby: 0, born: false }, { hung: 86400, sick: true, left: 500, baby: 0, born: true }], sheep: [{ hung: 0, sick: false, left: 0, baby: 900, born: true }] }; s.meadow = { pals: { hen: [{ n: 'ทองดี', l: 20, d: 20811, c: 0 }, { n: '', l: 3, d: 0, c: 2 }], sheep: [{ n: '', l: 0, d: 0, c: 1 }] }, gold: { hen: 1 }, shine: { hen: 2 }, seen: { hen2: 1, sheep1: 1 }, buf: null }; s.quest = { n: 3, on: false, from: 0, took: '2026-12-24' }; s.pals = { a: 6, j: 2 }; s.boss = '2026-12-24'; s.swapDay = '2026-12-24'; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
+  s.set = { sound: false, buzz: false, music: false }; s.met = true; s.barn = { hen: [{ fed: true, done: 600 }, { fed: false, done: 0 }], sheep: [{ fed: true, done: 90 }] }; s.goods = { hen: 2 }; s.event = { ny27: 1 }; s.season = { w: 4, n: 120, got: { kite: 1 }, due: { frog: 1 } }; s.home = { up: 2, own: { fence: 1, pond: 0, roof3: 1, suit2: 1, suit4: 1, kite: 1 }, roof: 3, suit: 2, free: '2026-12-29' }; s.made = { hen: 5, sheep: 1 }; s.ranch = { size: { hen: 1 }, bag: { pellet: 3, med: 1 }, vita: T0 + 9e6, vet: T0 + 5e6, calm: T0 + 7e6, sold: 250, keep: { until: T0 + 4e6, got: { hen: 2 }, paid: 30, owe: 4 }, hen: [{ hung: 0, sick: false, left: 0, baby: 0, born: false }, { hung: 86400, sick: true, left: 500, baby: 0, born: true }], sheep: [{ hung: 0, sick: false, left: 0, baby: 900, born: true }] }; s.meadow = { pals: { hen: [{ n: 'ทองดี', l: 20, d: 20811, c: 0 }, { n: '', l: 3, d: 0, c: 2 }], sheep: [{ n: '', l: 0, d: 0, c: 1 }] }, gold: { hen: 1 }, shine: { hen: 2 }, seen: { hen2: 1, sheep1: 1 }, buf: null }; s.feed = { mash: 40, hay: 7, gift: true }; s.quest = { n: 3, on: false, from: 0, took: '2026-12-24' }; s.pals = { a: 6, j: 2 }; s.boss = '2026-12-24'; s.swapDay = '2026-12-24'; s.guard = { k: 1, until: T0 + 6e6 }; s.police = T0 + 5e6; s.loot = 321;
   return s;
 }
 test('ทุกฟิลด์ในเซฟอยู่ครบหลังบันทึก โหลด และย้ายเครื่อง', () => {
@@ -256,4 +256,10 @@ test('ควาย: เกมก่อน 0.19 ตัดทิ้ง กลั�
   const back = revive(cut, T0); // ข้อความเซฟที่เกมรุ่นเก่าเขียน
   assert.equal(back.barn.buffalo.length, 2); assert.deepEqual([back.goods.buffalo, back.made.buffalo, back.ranch.size.buffalo, back.meadow.pals.buffalo[1].n], [2, 9, 1, 'ทุย']);
   E.sellAnimal(s, 'buffalo', 0); E.sellAnimal(s, 'buffalo', 0); assert.equal(fromCode(toCode(s), T0).barn.buffalo, undefined);
+});
+
+test('เซฟก่อน 0.20 ที่มีสัตว์ได้อาหาร 3 มื้อครั้งเดียว โหลดซ้ำหรือผ่านเกมรุ่นเก่าแล้วไม่ได้อีก', () => {
+  const s = rich(); delete s.feed; const a = revive(plain(s), T0); assert.deepEqual(a.feed, { mash: 6, hay: 3, gift: true });
+  a.feed.mash = 1; assert.equal(revive(plain(a), T0).feed.mash, 1); assert.deepEqual(revive({ ...plain(s), feed: 'x' }, T0).feed, { mash: 6, hay: 3, gift: true }); assert.equal(revive({ ...plain(a), feed: { mash: 1e9, hay: -4, gift: true } }, T0).feed.mash, 300);
+  const none = rich(); none.barn = {}; delete none.feed; assert.deepEqual(revive(plain(none), T0).feed, { gift: false });
 });

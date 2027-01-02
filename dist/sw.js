@@ -1,5 +1,5 @@
 // เล่นออฟไลน์ได้: โค้ดเอาของใหม่จากเน็ตก่อน ภาพ ฟอนต์ และไอคอนใช้ที่เก็บไว้ก่อน
-const VERSION = '0.19.5';
+const VERSION = '0.20.0';
 const PREFIX = 'veggie-farm-', CACHE = PREFIX + VERSION; // โดเมนนี้มีเกมอื่นด้วย ลบเฉพาะแคชที่ขึ้นต้นด้วยชื่อเกมนี้
 const same = async (res, sum) => { // เนื้อไฟล์ตรงกับลายนิ้วมือของรุ่นใหม่ไหม
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer()));

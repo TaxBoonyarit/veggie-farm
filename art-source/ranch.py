@@ -1,7 +1,7 @@
 """คอกสัตว์ 0.15: ลูกสัตว์ สัตว์ป่วย หมอสัตว์ คนเลี้ยงสัตว์ และของดูแลสัตว์"""
 import re
 from ink import *
-import animals as A, farmer as F
+import animals as A, farmer as F, more as MO
 from animals import g, face, puff, eyes, cheeks, G, AU, BR, RD, W
 from people import bg, brow, nose, blush, openeyes, smile, body, headless, HAI, SKI
 def chick():
@@ -41,6 +41,19 @@ def keeper():
 def feed():
     o=sh('M16 34C14 52 12 74 17 90C34 96 66 96 83 90C88 74 86 52 84 34C62 40 38 40 16 34Z','#E8B96A',AU,2.4,'#C08A3C',(40,56),.9)+sh('M16 34C20 28 22 20 20 14C40 20 60 20 80 14C78 20 80 28 84 34C62 40 38 40 16 34Z','#C08A3C',AU,2.4,'#96662A',(44,22),.88)
     return o+sh(ell(50,65,20),'#FFFBEA',AU,1.8,'#EFE3B8',(46,60),.9)+g(27,42,.36,A.hen())+''.join(sh(ell(x,y,4,3),'#A5601F',BR,1.4,None,None,1,(.2,.4)) for x,y in ((14,97),(24,99),(80,98),(90,95)))
+def sack(body, dark, top, line):  # ถุงผ้าเปิดปาก เห็นของข้างใน
+    return sh('M16 40C13 56 12 76 17 91C34 97 66 97 83 91C88 76 87 56 84 40C62 46 38 46 16 40Z', body, line, 2.4, dark, (40, 58), .9), sh('M12 36C12 29 30 25 50 25C70 25 88 29 88 36C88 43 70 48 50 48C30 48 12 43 12 36Z', top, line, 2.4)
+def mash():  # ข้าวโพดบด
+    b, t = sack('#F3D9A0', '#D9B56A', '#D9B56A', AU)
+    heap = sh('M19 37C24 22 36 12 50 11C65 12 77 23 81 37C66 44 34 44 19 37Z', '#FFD34D', AU, 2.2, '#F0A92B', (42, 20), .9)
+    dots = ''.join(sh(ell(x, y, 3.6, 3), '#FFF0A8', AU, 1.2) for x, y in ((34, 30), (45, 20), (56, 27), (66, 32), (48, 34), (58, 18)))
+    return b + t + heap + dots + sh(ell(50, 70, 19), '#FFFBEA', AU, 1.8, '#EFE3B8', (46, 65), .9) + g(30, 50, .34, MO.corn()) + ''.join(sh(ell(x, y, 3.6, 2.8), '#FFD34D', AU, 1.3) for x, y in ((9, 97), (20, 99), (82, 99), (92, 95)))
+def hay(label):  # หญ้าหมัก
+    b, t = sack('#CFE3B4', '#9CBF78', '#7FA65A', G)
+    heap = sh('M17 37C22 20 36 11 50 11C66 11 78 21 83 37C66 45 34 45 17 37Z', '#8CC152', G, 2.2, '#5F9A3A', (42, 20), .9)
+    blades = P(''.join(f'M{x} {y}q{a} {b2} {c} {d}' for x, y, a, b2, c, d in ((28, 33, 2, -9, 10, -12), (40, 26, 4, -8, 12, -9), (52, 32, 5, -8, 13, -8), (64, 34, -2, -9, -9, -13), (46, 36, -4, -5, -11, -6), (60, 22, 3, -6, 11, -5), (22, 30, 0, -6, 4, -10))), 'none', f'stroke="{G}" stroke-width="2" stroke-linecap="round"')
+    gold = ''.join(sh(ell(x, y, 3, 2.5), '#FFD34D', AU, 1.1) for x, y in ((36, 22), (56, 29), (70, 30)))
+    return b + t + heap + blades + gold + sh(ell(50, 70, 19), '#FFFBEA', G, 1.8, '#DDE8C4', (46, 65), .9) + g(31, 53, .34, label) + P('M6 97l9 -5M14 99l8 -3M80 99l10 -5M88 99l7 -2', 'none', f'stroke="{G}" stroke-width="2.4" stroke-linecap="round"')
 def med():
     o=sh('M32 26H68V36C80 42 82 50 82 58V86C82 93 78 96 72 96H28C22 96 18 93 18 86V58C18 50 20 42 32 36Z','#F7FBFF','#2F5672',2.4,'#CFE0EA',(42,50),.9)+sh(rrect(28,8,44,19,6),'#4FA8E0','#17456B',2.3,'#2F83BB',(44,14),.86)
     return o+sh(rrect(18,52,64,32,2),'#FFFFFF','#2F5672',1.6)+P(rrect(44,54,12,28,2)+rrect(36,62,28,12,2),'#3FA047')
