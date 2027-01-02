@@ -1,5 +1,5 @@
 // ตัวเลขและชื่อทั้งหมดของเกม แก้สมดุลที่ไฟล์นี้ไฟล์เดียว
-export const VERSION = '0.19.4';
+export const VERSION = '0.19.5';
 
 const MIN = 60, HOUR = 3600;
 

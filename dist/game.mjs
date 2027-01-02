@@ -107,17 +107,28 @@ function sync(a, b) {
     let o = a.childNodes[i];
     if (ids.size) while (o && o.dataset && o.dataset.uid && !ids.has(o.dataset.uid)) { o.remove(); o = a.childNodes[i]; }
     if (o && n.dataset && n.dataset.uid && (!o.dataset || o.dataset.uid !== n.dataset.uid)) { const same = [...a.children].find((q) => q.dataset.uid === n.dataset.uid); if (!same) return a.insertBefore(n, o); a.insertBefore(same, o); o = same; }
-    if (!o) return a.append(n);
-    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (n.nodeName === 'SECTION' && o.className !== n.className)) return o.replaceWith(n);
-    if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
-    if (n.nodeType !== 1) return;
-    for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
-    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name) && name !== 'data-live') o.removeAttribute(name);
-    if (n.nodeName !== 'TEXTAREA') sync(o, n);
+    match(a, o, n);
   });
   while (a.childNodes.length > list.length) a.lastChild.remove();
 }
-function paint(el, html) { const t = document.createElement('template'); t.innerHTML = html; sync(el, t.content); }
+function match(a, o, n) { // แก้ชิ้นเดิม o ในกล่อง a ให้เหมือน n
+  if (!o) return a.append(n);
+  if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (n.nodeName === 'SECTION' && o.className !== n.className)) return o.replaceWith(n);
+  if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+  if (n.nodeType !== 1 || o.isEqualNode(n)) return; // เหมือนเดิมทั้งก้อน ไม่ต้องไล่ข้างใน
+  for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+  for (const { name } of [...o.attributes]) if (!n.hasAttribute(name) && name !== 'data-live') o.removeAttribute(name);
+  if (n.nodeName !== 'TEXTAREA') sync(o, n);
+}
+const parse = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
+// HTML เหมือนที่วาดล่าสุดไม่ต้องแปลงเป็น DOM ซ้ำ โค้ดที่อื่นจึงห้ามแก้ DOM ในหน้าฟาร์มหรือหน้าต่างเอง ยกเว้นค่าที่ตั้งใหม่ทุกครั้งหลังวาด (placeTutor)
+let overWas = '', farmWas = [];
+function paintOver(html) { if (html !== overWas) { overWas = html; sync(over, parse(html)); } }
+function paintFarm(...list) { // list = ส่วนละ 1 กล่องเรียงกัน ยกเว้นส่วนสุดท้าย (ป้ายสอน) ที่มีบ้างไม่มีบ้าง
+  if (list.at(-1) !== farmWas.at(-1)) sync(farm, parse(list.join('')));
+  else list.forEach((html, i) => { if (html !== farmWas[i]) match(farm, farm.childNodes[i], parse(html).firstChild); });
+  farmWas = list;
+}
 
 const VEIL = '<button type="button" class="veil" data-act="close" aria-label="ปิด" tabindex="-1"></button>';
 function overHtml() {
@@ -160,9 +171,14 @@ function fit() {
   farm.classList.toggle('tiny', best.pw < 76); // แปลงเล็ก ป้ายเวลาเหลือแค่ชั่วโมง
 }
 // รูปร่างจอ: phone = แนวตั้ง, tab = แท็บเล็ตแนวตั้ง, wide = แนวนอนและคอม, low = มือถือแนวนอน (จอเตี้ย)
+const hover = matchMedia('(hover:hover) and (pointer:fine)');
+let shaped = '', measure = true, wasFit = ''; // measure = ต้องวัดจอใหม่ ตั้งทุกวินาทีและตอนจอเปลี่ยนขนาด การแตะระหว่างนั้นไม่ต้องวัดซ้ำ เพราะการอ่านขนาดบังคับให้จัดหน้าใหม่ทันที
 function shape() {
-  const w = innerWidth, h = innerHeight, side = w >= 560 && w > h * 1.12, fit = side ? (h < 500 ? 'low' : 'wide') : w >= 600 && h >= 700 ? 'tab' : 'phone';
-  const pc = fit === 'wide' && matchMedia('(hover:hover) and (pointer:fine)').matches, root = document.documentElement; // คอมใช้เมาส์และนั่งห่างจอ ไม่ต้องขยายเต็มจอแบบแท็บเล็ต
+  const w = innerWidth, h = innerHeight, now = [w, h, hover.matches].join();
+  if (now === shaped) return;
+  shaped = now;
+  const side = w >= 560 && w > h * 1.12, fit = side ? (h < 500 ? 'low' : 'wide') : w >= 600 && h >= 700 ? 'tab' : 'phone';
+  const pc = fit === 'wide' && hover.matches, root = document.documentElement; // คอมใช้เมาส์และนั่งห่างจอ ไม่ต้องขยายเต็มจอแบบแท็บเล็ต
   const cut = (all, want) => (all - want < 150 ? all : Math.round(want)), W = pc ? cut(w, Math.max(1200, w * 0.76)) : w, H = pc ? cut(h, Math.max(740, h * 0.84)) : h;
   const u = pc ? Math.min(1.45, Math.max(1, Math.min(H / 700, W / 1100))) : Math.min(2.8, Math.max(1, Math.min(h / 560, w / 860)));
   ui.most = pc ? 122 * u : 420; ui.few = pc ? 156 * u : 420; // แปลงน้อย ให้ใหญ่ขึ้นหน่อยจะได้ไม่โล่ง
@@ -173,18 +189,22 @@ function shape() {
   ui.fit = document.documentElement.dataset.fit = fit; ui.all = fit === 'tab' || fit === 'wide'; fitted = '';
 }
 function render() {
-  shape();
+  const look = measure;
+  if (look) { shape(); measure = false; }
   const full = !modal && ['shop', 'order', 'dress', 'draw', 'up', 'visit', 'barn'].includes(ui.screen);
   const t = clockSky(), root = document.documentElement.dataset;
   if (root.time !== t) root.time = t;
   if (root.season !== E.seasonAt(s.at).k) root.season = E.seasonAt(s.at).k;
-  if (!full) paint(farm, V.strip(s, t) + V.tickets(s) + V.questBar(s) + V.field(s, ui.page, ui) + V.dock(s, ui) + tutorHtml());
-  if (!full) fit();
+  if (!full) {
+    const quest = V.questBar(s), now = [shaped, ui.page, ui.aim, ui.fresh, s.plots.length, s.house, s.level, s.tut, quest.replace(/\d+/g, '')].join(); // ทุกอย่างที่เปลี่ยนความสูงของแต่ละส่วนหรือจำนวนแปลง
+    paintFarm(V.strip(s, t), V.tickets(s), quest, V.field(s, ui.page, ui), V.dock(s, ui), tutorHtml());
+    if (look || now !== wasFit) { wasFit = now; fit(); }
+  }
   farm.inert = !!(modal || ui.screen);
   farm.classList.toggle('hush', !!(modal || ui.screen)); // มีหน้าต่างทับอยู่ พักภาพเคลื่อนไหวข้างหลัง ประหยัดแบต
   if (!full) sprout();
   farm.classList.toggle('aiming', !!ui.aim);
-  paint(over, overHtml());
+  paintOver(overHtml());
   over.classList.toggle('on', !!(modal || ui.screen));
   if (ui.screen === 'barn') { const l = $('.lawn'), u = ui.fit === 'low' ? 0.9 : $('.hills').clientHeight / 84; if (l && u && M.fit(l.clientWidth / u, l.clientHeight / u)) { M.arrange(s); return render(); } }
   if (!step && (modal || ui.screen)) { step = true; try { history.pushState({ farm: 1 }, ''); } catch { /* เบราว์เซอร์ไม่ให้เพิ่มประวัติ */ } }
@@ -198,7 +218,11 @@ function sprout() {
   const now = { page: ui.page };
   for (const el of farm.querySelectorAll('.plot[data-plot]')) {
     const v = $('.veg', el), i = el.dataset.plot; now[i] = v ? v.getAttribute('src') : '';
-    if (v && looks.page === ui.page && looks[i] !== undefined && looks[i] !== now[i] && !calm.matches) v.animate([{ transform: 'scale(.35,.2)' }, { transform: 'scale(.9,1.16)', offset: 0.5 }, { transform: 'scale(1.07,.93)', offset: 0.75 }, { transform: 'scale(1)' }], { duration: 460, easing: 'ease-out' });
+    if (v && looks.page === ui.page && looks[i] !== undefined && looks[i] !== now[i] && !calm.matches) {
+      const a = v.animate([{ transform: 'scale(.35,.2)' }, { transform: 'scale(.9,1.16)', offset: 0.5 }, { transform: 'scale(1.07,.93)', offset: 0.75 }, { transform: 'scale(1)' }], { duration: 460, easing: 'ease-out' });
+      // ผักสุกมีท่าไหวอยู่แล้ว พอเด้งซ้อน Chrome ย้ายท่าไหวมาให้ซีพียูทำ 60 ครั้งต่อวินาทีและไม่ย้ายกลับเอง เด้งจบแล้วพักหนึ่งเฟรมให้กลับไปที่การ์ดจอ
+      a.onfinish = () => { a.cancel(); v.style.animationPlayState = 'paused'; requestAnimationFrame(() => requestAnimationFrame(() => { v.style.animationPlayState = ''; })); };
+    }
   }
   looks = now;
 }
@@ -933,6 +957,7 @@ setInterval(() => {
   if (help.ok) { say('ป้าแดงแบ่งเมล็ดผักบุ้งให้ 3 เมล็ด ลองใหม่อีกครั้งนะ'); keep(1); }
   tutorStep();
   if (!modal && !ui.screen) nudge();
+  measure = true;
   if (ui.phase !== 'shake' && (modal || ui.screen !== 'set')) render();
 }, 1000);
 setInterval(flush, 15000);
@@ -951,8 +976,24 @@ document.addEventListener('visibilitychange', () => {
   if (Date.now() - met > 30000) cloud(true);
 });
 addEventListener('pagehide', flush);
-addEventListener('resize', () => render());
+addEventListener('resize', () => { measure = true; render(); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+// เปิดหน้าแต่งตัวกับคอกครั้งแรกไม่กระตุก: ตอนว่างมือเปิดไฟล์ภาพของสองหน้านี้ทีละภาพแล้วถือไว้ ไม่ถอดภาพล่วงหน้า แตะจออยู่หรือมีหน้าอื่นเปิดอยู่ก็รอก่อน
+const kept = []; let felt = 0;
+for (const k of ['pointerdown', 'pointerup']) addEventListener(k, () => { felt = performance.now(); }, { passive: true, capture: true });
+function warm(list) {
+  const next = () => setTimeout(go, 160);
+  const go = () => {
+    if (!list.length) return;
+    if (document.hidden || modal || ui.screen || performance.now() - felt < 1500) return setTimeout(go, 1000);
+    const i = new Image(); kept.push(i); i.onload = i.onerror = next; i.src = list.shift();
+  };
+  go();
+}
+setTimeout(() => {
+  const html = V.dress(s, ui) + (s.level >= D.PEN_LV ? V.barn(s, clockSky(), performance.now()) : '');
+  warm([...new Set(html.match(/art\/[\w-]+\.svg/g))]);
+}, 4000);
 // ภาพทั้งหมดถูกเก็บไว้ในเครื่องโดย sw.js อยู่แล้ว ที่นี่แค่ดาวน์โหลดเผื่อเครื่องที่ใช้ sw ไม่ได้ ไม่ถอดภาพล่วงหน้า เพราะทำให้เกมกระตุกช่วงแรก
 if (!('serviceWorker' in navigator)) setTimeout(async () => {
   try { for (const f of Object.keys(await (await fetch('files.json')).json())) if (f.startsWith('art/')) await fetch(f, { priority: 'low' }).then((r) => r.blob()); } catch { /* ออฟไลน์ ไม่ต้องโหลดล่วงหน้า */ }
