@@ -352,7 +352,7 @@
 "audio.mjs":"09c7331b0d7f2eb5",
 "card.mjs":"268239cb300fe4d4",
 "cloud.mjs":"042740f3ba6d5fda",
-"data.mjs":"eb68dc0759429d1e",
+"data.mjs":"4fca370c158e04fe",
 "engine.mjs":"86fe5c7902c13697",
 "font/mali-latin-500-normal.woff2":"74ae6de371023f92",
 "font/mali-latin-600-normal.woff2":"577bddaf44fbcd2e",
@@ -365,10 +365,10 @@
 "icon/icon-192.png":"144800e75635d615",
 "icon/icon-512.png":"f5d649880b538f84",
 "icon/icon-mask-512.png":"7cff8f4b4e0ff2d1",
-"index.html":"1129895de590fc07",
+"index.html":"c27dd4038a0777e4",
 "ledger.mjs":"21497346ce409d59",
 "manifest.webmanifest":"2c7f613b897af5f2",
 "meadow.mjs":"044780c57444d063",
 "save.mjs":"233572ff544b0f3a",
-"style.css":"6884d05b8c2044eb",
-"view.mjs":"059e67b44c2230dc"}
+"style.css":"fe6345cf0c4c1fd3",
+"view.mjs":"7f6e3d7b6a68b740"}

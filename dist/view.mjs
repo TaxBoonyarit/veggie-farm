@@ -332,15 +332,14 @@ const safe = (s) => E.guardOn(s) || E.policeOn(s);
 export function helper(s, ui = {}) {
   const tab = ui.tab === 'guard' ? 'guard' : 'pick', bar = `${tabs([['pick', 'คนสวน', 'item-helper'], ['guard', 'ยามและตำรวจ', 'item-guard']], tab)}`;
   if (tab === 'guard') return guards(s, ui, bar);
-  const on = E.helperOn(s), h = s.helper, cap = E.helperCap(s), seeds = D.CROP_KEYS.some((k) => s.seeds[k]);
+  const on = E.helperOn(s), h = s.helper, cap = E.helperCap(s), sum = (o) => Object.values(o || {}).reduce((a, c) => a + c, 0), seeds = sum(s.seeds);
+  const pay = h && h.paid !== null && (h.paid || h.owe) ? `ค่าแรง ${n(h.paid)}${h.owe ? ` ค้าง ${n(h.owe)}` : ''}` : '', got = h ? sum(h.got) : 0;
   return `<section class="sheet hire" aria-label="จ้างคนสวน"><header><h1>จ้างคน</h1>${X}</header>${bar}
 <div class="look"><span class="pose">${img('helper')}</span><div>${on
-    ? `<p class="left">${D.HELPER.name}ทำงานอยู่</p><p>เหลืออีก ${clock((h.until - s.at) / 1000, true)}</p><span class="bar"><span style="${fill(1 - (h.until - s.at) / (D.HELPER.hours * 36e5))}"></span></span><p>ปิดเกมไว้เก็บได้อีก ${cap} แปลง</p>`
-    : `<p class="left">จ้าง${D.HELPER.name} 1 วัน</p><p>เก็บผัก รดน้ำ และปลูกซ้ำ<br>ปิดเกมไว้ก็ทำให้</p><p>ปิดเกมแต่ละครั้งเก็บได้ ${cap} แปลง</p>`}</div></div>
-<h2>ค่าแรงต่อแปลงที่เก็บ (เหรียญ)</h2><p>ไม่ต้องจ่ายล่วงหน้า หัก 1 ใน 4 ของกำไรผัก</p><div class="pile">${E.unlocked(s).map((k) => `<span aria-label="${D.CROPS[k].name} ${E.wageOf(k)} เหรียญ">${img('icon-' + k)}<b>${E.wageOf(k)}</b></span>`).join('')}</div>${h && h.paid !== null && (h.paid || h.owe) ? `<p>${on ? 'วันนี้' : 'รอบที่แล้ว'}จ่ายไปแล้ว ${n(h.paid)} เหรียญ${h.owe ? ` ค้างอยู่ ${n(h.owe)} จะหักเมื่อมีเหรียญ` : ''}</p>` : ''}
-${h && Object.keys(h.got).length ? `<h2>${on ? 'ผักที่ได้' : 'รอบที่แล้วเก็บให้'}</h2>${pile(h.got)}` : ''}
-<h2>เมล็ดที่ใช้ปลูกซ้ำ</h2>${seeds ? pile(s.seeds) : '<p>ไม่มีเมล็ดเหลือ เก็บแล้วแปลงจะว่าง</p>'}
-<div class="pair">${btn('open:shop:seed', 'ซื้อเมล็ดเพิ่ม', 'white')}${on ? btn('close', 'ตกลง', 'gold') : btn('hire', 'จ้างวันนี้', 'gold')}</div></section>`;
+    ? `<p class="left">${D.HELPER.name}ทำงานอยู่</p><p>เหลืออีก ${clock((h.until - s.at) / 1000, true)}</p><span class="bar"><span style="${fill(1 - (h.until - s.at) / (D.HELPER.hours * 36e5))}"></span></span><p>ปิดเกมเก็บได้อีก ${cap} แปลง</p>`
+    : `<p class="left">จ้าง${D.HELPER.name} 1 วัน</p><p>เก็บ รดน้ำ ปลูกซ้ำให้<br>ปิดเกมเก็บได้ ${cap} แปลง<br>ค่าแรง 1 ใน 4 ของกำไร</p>`}</div></div>
+${on && got ? pile(h.got) : ''}<ul class="jobline">${got || pay ? `<li><span>${on ? 'วันนี้' : 'รอบที่แล้ว'}</span><b>${[got ? `ผัก ${n(got)}` : '', pay].filter(Boolean).join(' · ')}</b></li>` : ''}<li class="${seeds ? '' : 'low'}"><span>เมล็ดปลูกซ้ำ</span><b>${seeds ? n(seeds) : 'หมด แปลงจะว่าง'}</b></li></ul>
+<div class="pair">${btn('open:shop:seed', 'ซื้อเมล็ด', 'white')}${on ? btn('close', 'ตกลง', 'gold') : btn('hire', 'จ้างเลย', 'gold')}</div></section>`;
 }
 function guards(s, ui, bar) {
   const g = E.guardOn(s) ? s.guard : null, low = s.level < D.PRANK.lv, out = !ui.cloud;
